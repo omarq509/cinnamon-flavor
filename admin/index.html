@@ -7,19 +7,26 @@
 <meta name="theme-color" content="#253722">
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css?v=3">
+<link rel="stylesheet" href="../style.css?build=release-v3-1">
 <script defer src="../config.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
-<script defer src="../shared.js"></script>
-<script defer src="admin.js"></script>
+<script defer src="../vendor/supabase.js"></script>
+<script defer src="../menu-data.js"></script>
+<script defer src="../shared.js?build=release-v3-1"></script>
+<script defer src="../options.js?build=release-v3-1"></script>
+<script defer src="../orders-core.js?build=release-v3-1"></script>
+<script defer src="../orders-api.js?build=release-v3-1"></script>
+<script defer src="orders-admin.js?build=release-v3-1"></script>
+<script defer src="options-admin.js?build=release-v3-1"></script>
+<script defer src="admin.js?build=release-v3-1"></script>
 </head>
 <body class="admin-bg">
-<header class="admin-top"><div class="wrap"><div class="admin-brand"><span class="mini-mark" aria-hidden="true"></span><span>سينامون فليفر<small>إدارة المنيو</small></span></div><div class="admin-actions"><a href="../" target="_blank" rel="noopener">عرض المنيو ↗</a><button id="logout" hidden>خروج</button></div></div></header>
+<header class="admin-top"><div class="wrap"><div class="admin-brand"><span class="mini-mark" aria-hidden="true"></span><span>سينامون فليفر<small>لوحة المدير</small></span></div><div class="admin-actions"><label id="preview-role-label" hidden>معاينة <select id="preview-role"><option value="owner">مدير</option><option value="staff">موظف</option></select></label><a href="../" target="_blank" rel="noopener">عرض المنيو ↗</a><button id="logout" hidden>خروج</button></div></div></header>
 <main class="wrap admin-main">
+<div id="admin-preview-banner" class="preview-banner" hidden><span>نسخة معاينة · الطلبات والتعديلات محفوظة في متصفحك فقط.</span><button type="button" id="preview-sample-orders" class="btn btn-secondary">إضافة طلبات تجريبية للرسم</button></div>
 <section id="login" class="login-shell">
 <form id="login-form" class="login-card">
 <img class="logo" src="../assets/images/logo.png" alt="سينامون فليفر">
-<h1>تسجيل دخول المالك</h1><p class="subtle">أدخل البريد الإلكتروني وكلمة المرور لإدارة القائمة.</p>
+<h1>تسجيل دخول الإدارة</h1><p class="subtle">أدخل البريد الإلكتروني وكلمة المرور لعرض الطلبات وإدارة المنيو.</p>
 <label class="field">البريد الإلكتروني<input id="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" dir="ltr" placeholder="name@example.com" required></label>
 <label class="field">كلمة المرور<input id="password" type="password" autocomplete="current-password" dir="ltr" required></label>
 <button id="login-button" type="submit" class="btn btn-primary btn-block">تسجيل الدخول</button>
@@ -27,28 +34,104 @@
 </form>
 </section>
 <section id="dashboard" hidden>
-<div class="dash-heading"><div><h1>لوحة التحكم</h1><p class="subtle">أدر منتجاتك وأسعارك وتوفرها من مكان واحد.</p></div></div>
+<div class="manager-layout">
+  <nav class="manager-nav" aria-label="أقسام لوحة المدير">
+    <button type="button" class="manager-tab current" data-manager-view="orders-panel" aria-current="page">الطلبات <span id="new-order-count" class="manager-count" hidden></span></button>
+    <button type="button" class="manager-tab" data-manager-view="invoices-panel">المعلومات والفواتير</button>
+    <button type="button" class="manager-tab" data-manager-view="management-panel">الإدارة</button>
+  </nav>
+  <div class="manager-content">
+<section id="orders-panel" class="panel records-panel" >
+<div class="panel-title records-heading"><h1>الطلبات</h1><div class="record-toolbar">
+<button type="button" id="orders-chart" class="btn btn-primary" disabled>الرسم البياني</button>
+<button type="button" id="orders-refresh" class="btn btn-secondary">تحديث</button></div></div>
+<div class="order-status-tabs" aria-label="حالة الطلبات" >
+<button class="btn btn-secondary" data-status="active">الجارية</button><button class="btn btn-secondary" data-status="new">الجديدة</button><button class="btn btn-secondary" data-status="preparing">قيد التجهيز</button><button class="btn btn-secondary" data-status="delivered">المكتملة</button><button class="btn btn-secondary" data-status="">الكل</button></div>
+<form id="orders-filters" class="records-filters">
+<div class="filters-main"><label class="field">بحث برقم الطلب أو الجوال أو بيانات السيارة<input name="q" type="search" maxlength="100" placeholder="رقم الطلب، الجوال، اللوحة أو السيارة"></label>
+<button type="submit" class="btn btn-primary">تطبيق البحث</button></div>
+<details class="advanced-filters"><summary>بحث متقدم</summary><div class="filters-grid">
+<label class="field">من تاريخ ووقت<input name="from" type="datetime-local"></label>
+<label class="field">إلى تاريخ ووقت<input name="to" type="datetime-local"></label>
+<label class="field">الحالة<select name="status"><option value="">كل الحالات</option><option value="active" selected>الجارية</option><option value="new">جديد</option><option value="preparing">قيد التجهيز</option><option value="delivered">تم التسليم</option></select></label>
+<label class="field">الاستلام<select name="mode"><option value="">كل الطرق</option><option value="table">محلي</option><option value="car">من السيارة</option></select></label>
+<label class="field">أقل إجمالي بالريال<input name="min_total" type="number" min="0" step="0.01"></label>
+<label class="field">أعلى إجمالي بالريال<input name="max_total" type="number" min="0" step="0.01"></label>
+<label class="field">منتج أو خيار<input name="item" type="search" maxlength="100" placeholder="اسم المنتج أو المحصول أو الخيار"></label>
+<label class="field">ترتيب النتائج<select name="sort"><option value="date_desc">الأحدث</option><option value="date_asc">الأقدم</option><option value="total_desc">الأعلى إجماليًا</option><option value="total_asc">الأقل إجماليًا</option></select></label>
+</div><p class="field-hint">التاريخ والوقت بتوقيت السعودية.</p></details>
+<button type="button" id="orders-clear" class="btn btn-secondary">مسح الفلاتر</button>
+</form>
+<div id="orders-applied" class="applied-filters" aria-label="الفلاتر المطبقة"></div>
+<p id="orders-error" class="error" role="alert" hidden></p>
+<p id="orders-notice" class="success" role="status" hidden></p>
+<div id="orders-metrics" class="records-metrics"></div>
+<div class="records-display"><label class="field">طريقة العرض<select id="orders-layout"><option value="compact">بطاقات مختصرة</option><option value="detailed">بطاقات بالتفاصيل</option><option value="table" >جدول</option></select></label><button type="button" id="orders-columns" class="btn btn-secondary">تخصيص الأعمدة</button><span id="orders-page-label" role="status"></span></div>
+<div id="orders-results" class="records-results" aria-live="polite"></div>
+<div class="records-pagination"><button type="button" id="orders-previous" class="btn btn-secondary">السابق</button><span id="orders-page"></span><button type="button" id="orders-next" class="btn btn-secondary">التالي</button></div>
+</section><section id="invoices-panel" class="panel records-panel" hidden>
+<div class="panel-title records-heading"><h1>المعلومات والفواتير</h1><div class="record-toolbar">
+<button type="button" id="invoices-chart" class="btn btn-primary" disabled>الرسم البياني</button>
+<button type="button" id="invoices-refresh" class="btn btn-secondary">تحديث</button></div></div>
+<div class="order-status-tabs" aria-label="حالة الطلبات" hidden>
+<button class="btn btn-secondary" data-status="active">الجارية</button><button class="btn btn-secondary" data-status="new">الجديدة</button><button class="btn btn-secondary" data-status="preparing">قيد التجهيز</button><button class="btn btn-secondary" data-status="delivered">المكتملة</button><button class="btn btn-secondary" data-status="">الكل</button></div>
+<form id="invoices-filters" class="records-filters">
+<div class="filters-main"><label class="field">بحث برقم الطلب أو الجوال أو بيانات السيارة<input name="q" type="search" maxlength="100" placeholder="رقم الطلب، الجوال، اللوحة أو السيارة"></label>
+<button type="submit" class="btn btn-primary">تطبيق البحث</button></div>
+<details class="advanced-filters"><summary>بحث متقدم</summary><div class="filters-grid">
+<label class="field">من تاريخ ووقت<input name="from" type="datetime-local"></label>
+<label class="field">إلى تاريخ ووقت<input name="to" type="datetime-local"></label>
+<label class="field">الحالة<select name="status"><option value="">كل الحالات</option><option value="active" >الجارية</option><option value="new">جديد</option><option value="preparing">قيد التجهيز</option><option value="delivered">تم التسليم</option></select></label>
+<label class="field">الاستلام<select name="mode"><option value="">كل الطرق</option><option value="table">محلي</option><option value="car">من السيارة</option></select></label>
+<label class="field">أقل إجمالي بالريال<input name="min_total" type="number" min="0" step="0.01"></label>
+<label class="field">أعلى إجمالي بالريال<input name="max_total" type="number" min="0" step="0.01"></label>
+<label class="field">منتج أو خيار<input name="item" type="search" maxlength="100" placeholder="اسم المنتج أو المحصول أو الخيار"></label>
+<label class="field">ترتيب النتائج<select name="sort"><option value="date_desc">الأحدث</option><option value="date_asc">الأقدم</option><option value="total_desc">الأعلى إجماليًا</option><option value="total_asc">الأقل إجماليًا</option></select></label>
+</div><p class="field-hint">التاريخ والوقت بتوقيت السعودية.</p></details>
+<button type="button" id="invoices-clear" class="btn btn-secondary">مسح الفلاتر</button>
+</form>
+<div id="invoices-applied" class="applied-filters" aria-label="الفلاتر المطبقة"></div>
+<p id="invoices-error" class="error" role="alert" hidden></p>
+<p id="invoices-notice" class="success" role="status" hidden></p>
+<div id="invoices-metrics" class="records-metrics"></div>
+<div class="records-display"><label class="field">طريقة العرض<select id="invoices-layout"><option value="compact">بطاقات مختصرة</option><option value="detailed">بطاقات بالتفاصيل</option><option value="table" selected>جدول</option></select></label><button type="button" id="invoices-columns" class="btn btn-secondary">تخصيص الأعمدة</button><span id="invoices-page-label" role="status"></span></div>
+<div id="invoices-results" class="records-results" aria-live="polite"></div>
+<div class="records-pagination"><button type="button" id="invoices-previous" class="btn btn-secondary">السابق</button><span id="invoices-page"></span><button type="button" id="invoices-next" class="btn btn-secondary">التالي</button></div>
+</section>
+    <section id="management-panel" hidden>
+      <div class="dash-heading"><div><h1>إدارة المنيو</h1><p class="subtle">الأصناف والأسعار والأقسام</p></div></div>
 <div class="metrics"><div class="metric"><strong id="metric-products">—</strong><span>الأصناف</span></div><div class="metric"><strong id="metric-visible">—</strong><span>المتاحة</span></div><div class="metric"><strong id="metric-cats">—</strong><span>الأقسام</span></div></div>
 <div id="notice" class="success" role="status" hidden></div>
-<div class="dash-tabs" aria-label="لوحة التحكم"><button class="btn btn-secondary current" data-panel="products-panel">المنتجات</button><button class="btn btn-secondary" data-panel="categories-panel">الأقسام</button><button class="btn btn-secondary" data-panel="settings-panel">الحساب</button></div>
+<div class="dash-tabs" aria-label="أقسام الإدارة"><button class="btn btn-secondary current" data-panel="products-panel" aria-pressed="true">المنتجات</button><button class="btn btn-secondary" data-panel="categories-panel" aria-pressed="false">الأقسام</button><button class="btn btn-secondary" data-panel="options-panel" aria-pressed="false">خيارات المنتجات</button><button id="account-settings-tab" class="btn btn-secondary" data-panel="settings-panel" aria-pressed="false">الحساب</button></div>
 <section id="products-panel" class="panel">
 <div class="panel-title"><h2>المنتجات</h2><button id="add-product" class="btn btn-primary">+ إضافة منتج</button></div>
 <div class="filter-row"><input class="search" id="search" type="search" placeholder="ابحث عن اسم منتج..." aria-label="بحث عن منتج"><select id="category-filter" aria-label="تصفية حسب القسم"></select></div>
+<div class="bulk-options-toolbar"><span id="selected-products-count">لم تحدد منتجات</span><button type="button" id="bulk-options" class="btn btn-secondary" disabled>ربط خيارات بالمنتجات المحددة</button><button type="button" id="clear-products" class="btn btn-secondary" disabled>مسح التحديد</button></div>
 <div id="product-list" class="admin-list"></div>
 </section>
 <section id="categories-panel" class="panel" hidden>
 <div class="panel-title"><h2>الأقسام</h2><button id="add-category" class="btn btn-primary">+ إضافة قسم</button></div><div id="category-list" class="admin-list"></div>
 </section>
+<section id="options-panel" class="panel" hidden>
+<div class="panel-title"><h2>خيارات المنتجات</h2><button type="button" id="add-option-group" class="btn btn-primary">إضافة مجموعة</button></div>
+<p class="subtle">أنشئ مجموعة خيارات وحدد الأصناف المرتبطة بها.</p>
+<div id="option-group-list" class="admin-list"></div>
+</section>
 <section id="settings-panel" class="panel" hidden>
-<div class="panel-title"><h2>تغيير كلمة المرور</h2></div>
+<section id="staff-settings"><div class="panel-title"><h2>صلاحيات الموظفين</h2></div>
+<p class="subtle">اربط حسابًا مسجلًا مسبقًا. الموظف يتابع الطلبات والفواتير ويحدّث حالتها.</p>
+<form id="staff-form" class="staff-form"><label class="field">البريد الإلكتروني<input id="staff-email" type="email" required dir="ltr"></label><button type="submit" class="btn btn-primary">إضافة موظف</button></form><div id="staff-list"></div><p id="staff-error" class="error" role="alert" hidden></p></section>
+<div id="password-settings"><div class="panel-title"><h2>تغيير كلمة المرور</h2></div>
 <form class="password-form" id="change-password">
 <label class="field">كلمة المرور الحالية<input id="current-password" type="password" autocomplete="current-password" required></label>
 <label class="field">كلمة المرور الجديدة<input id="new-password" type="password" minlength="12" autocomplete="new-password" required></label>
 <label class="field">تأكيد كلمة المرور الجديدة<input id="confirm-password" type="password" minlength="12" autocomplete="new-password" required></label>
 <button type="submit" class="btn btn-primary">حفظ كلمة المرور</button>
 </form>
-</section>
-<p class="admin-footer">CINNAMON FLAVOR · لوحة الإدارة</p>
+</div></section>
+    </section>
+  </div>
+</div>
 </section>
 </main>
 <dialog id="product-dialog" class="dialog">
@@ -57,6 +140,9 @@
 <label class="field">اسم المنتج<input id="product-name" maxlength="100" required></label>
 <label class="field">ملاحظة للزبون (اختياري)<textarea id="product-note" maxlength="250" rows="3" placeholder="مثال: متوفر بحليب الشوفان" aria-describedby="product-note-hint"></textarea><small id="product-note-hint" class="field-hint">تظهر أسفل اسم المنتج بخط صغير. اتركها فارغة لإخفائها.</small></label>
 <label class="field">القسم<select id="product-category" required></select></label>
+<fieldset class="product-crop-field">
+<legend>مجموعات خيارات المنتج</legend><div id="product-groups"></div>
+</fieldset>
 <div class="two-fields"><label class="field">السعر (ريال سعودي)<input id="product-price" type="number" min="0" max="99999" step="0.01" required></label><label class="field">ترتيب العرض<input id="product-position" type="number" min="0" max="99999" step="1" required></label></div>
 <label class="field">صورة المنتج<input type="file" id="product-image" accept="image/jpeg,image/png,image/webp"></label>
 <img id="product-preview" class="image-preview" alt="معاينة صورة المنتج" hidden>
@@ -68,5 +154,62 @@
 <dialog id="category-dialog" class="dialog"><form id="category-form"><div class="dialog-head"><h2 id="category-dialog-title">إضافة قسم</h2><button type="button" data-close="category-dialog" aria-label="إغلاق">×</button></div>
 <label class="field">اسم القسم<input id="category-name" maxlength="80" required></label><label class="field">ترتيب العرض<input id="category-position" type="number" min="0" max="99999" step="1" required></label><label class="field flex-field"><input id="category-visible" type="checkbox" checked>عرض القسم للزبائن</label>
 <div id="category-error" class="error" role="alert" hidden></div><div class="dialog-actions"><button class="btn btn-secondary" type="button" data-close="category-dialog">إلغاء</button><button class="btn btn-primary" type="submit">حفظ القسم</button></div></form></dialog>
+<dialog id="option-group-dialog" class="dialog option-group-dialog" aria-labelledby="option-group-title">
+<form id="option-group-form">
+<div class="dialog-head"><h2 id="option-group-title">مجموعة خيارات</h2><button type="button" data-close="option-group-dialog" aria-label="إغلاق">×</button></div>
+<label class="field">اسم المجموعة<input id="option-group-name" maxlength="80" required></label>
+<div class="two-fields">
+<label class="field">نوع الاختيار<select id="option-group-mode"><option value="single">اختيار واحد</option><option value="multiple">اختيار متعدد</option></select></label>
+<label class="field">ترتيب العرض<input id="option-group-position" type="number" min="0" step="1" required></label>
+</div>
+<label class="field flex-field"><input id="option-group-required" type="checkbox">الاختيار إجباري</label>
+<div class="two-fields">
+<label class="field">الحد الأدنى عند الاختيار<input id="option-group-min" type="number" min="0" max="20" step="1" required></label>
+<label class="field">الحد الأقصى<input id="option-group-max" type="number" min="1" max="20" step="1" required></label>
+</div>
+<label class="field flex-field"><input id="option-group-visible" type="checkbox" checked>إتاحة المجموعة للزبائن</label>
+<div class="panel-title"><h3>الخيارات</h3><button type="button" id="add-choice" class="btn btn-secondary">إضافة خيار</button></div>
+<div id="option-choices"></div>
+<p id="option-group-error" class="error" role="alert" hidden></p>
+<div class="dialog-actions"><button type="button" class="btn btn-secondary" data-close="option-group-dialog">إلغاء</button><button type="submit" class="btn btn-primary">حفظ المجموعة</button></div>
+</form>
+</dialog>
+<dialog id="bulk-options-dialog" class="dialog" aria-labelledby="bulk-options-title"><form id="bulk-options-form">
+<div class="dialog-head"><h2 id="bulk-options-title">ربط مجموعات الخيارات</h2><button type="button" data-close="bulk-options-dialog" aria-label="إغلاق">×</button></div>
+<p id="bulk-options-count"></p>
+<label class="field">المجموعة<select id="bulk-group" required></select></label>
+<label class="field">العملية<select id="bulk-operation"><option value="add">ربط المجموعة</option><option value="remove">فك ارتباط المجموعة</option></select></label>
+<p id="bulk-error" class="error" role="alert" hidden></p>
+<button class="btn btn-primary btn-block" type="submit">حفظ الربط</button>
+</form></dialog>
+<dialog id="invoice-dialog" class="dialog order-dialog" aria-labelledby="invoice-title">
+  <div class="dialog-head"><h2 id="invoice-title">تفاصيل الفاتورة</h2><button type="button" id="print-invoice" class="btn btn-secondary">طباعة</button><button type="button" id="close-invoice" aria-label="إغلاق">×</button></div>
+  <dl id="invoice-info" class="invoice-info"></dl>
+  <div class="invoice-items-wrap">
+    <table class="invoice-items">
+      <thead><tr><th scope="col">الصنف</th><th scope="col">الكمية</th><th scope="col">سعر الوحدة</th><th scope="col">المجموع</th></tr></thead>
+      <tbody id="invoice-items"></tbody>
+    </table>
+  </div>
+  <div class="order-total"><strong>الإجمالي</strong><span id="invoice-total"></span></div>
+  <h3>سجل حالة الطلب</h3><ol id="invoice-history" class="invoice-history"></ol>
+</dialog>
+<dialog id="chart-dialog" class="dialog chart-dialog" aria-labelledby="chart-title">
+<div class="dialog-head"><h2 id="chart-title">الرسم البياني لنتائج البحث</h2><button type="button" data-close="chart-dialog" aria-label="إغلاق">×</button></div>
+<p id="chart-scope" class="subtle"></p>
+<div class="two-fields">
+<label class="field">القياس<select id="chart-metric"><option value="count">عدد الطلبات</option><option value="total_halalas">إجمالي الطلبات</option><option value="phones">أرقام الجوال المختلفة</option></select></label>
+<label class="field">التجميع<select id="chart-group"><option value="day">حسب اليوم</option><option value="hour">حسب الساعة</option><option value="status">حسب الحالة</option><option value="mode">حسب الاستلام</option></select></label>
+</div>
+<p id="chart-error" class="error" role="alert" hidden></p>
+<p id="chart-phone-hint" class="field-hint" hidden>كل عمود يحسب أرقام الجوال المختلفة داخله. قد يظهر الرقم نفسه في أكثر من عمود.</p>
+<div id="chart-summary" class="records-metrics"></div>
+<div id="chart-bars" class="chart-bars" role="img"></div>
+<details class="chart-values"><summary>جدول الأرقام</summary><div class="records-table-wrap"><table class="records-table"><thead><tr><th scope="col">الفئة</th><th scope="col">عدد الطلبات</th><th scope="col">الإجمالي</th><th scope="col">أرقام الجوال المختلفة</th></tr></thead><tbody id="chart-data"></tbody></table></div></details>
+</dialog>
+<dialog id="columns-dialog" class="dialog" aria-labelledby="columns-title">
+<div class="dialog-head"><h2 id="columns-title">تخصيص الأعمدة</h2><button type="button" data-close="columns-dialog" aria-label="إغلاق">×</button></div>
+<div id="column-list"></div><p id="columns-error" class="error" role="alert" hidden></p><button id="save-columns" type="button" class="btn btn-primary btn-block">حفظ العرض</button>
+</dialog>
 </body>
 </html>

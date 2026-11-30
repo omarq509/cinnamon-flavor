@@ -9,16 +9,25 @@
 <meta property="og:description" content="تصفح قائمة المشروبات والحلى وأسعارها.">
 <title>سينامون فليفر | قائمة الطعام</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?build=release-v3-1">
 <script defer src="config.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+<script defer src="vendor/supabase.js"></script>
 <script defer src="menu-data.js"></script>
-<script defer src="shared.js"></script>
-<script defer src="menu.js?v=2"></script>
+<script defer src="shared.js?build=release-v3-1"></script>
+<script defer src="options.js?build=release-v3-1"></script>
+<script defer src="orders-core.js?build=release-v3-1"></script>
+<script defer src="orders-api.js?build=release-v3-1"></script>
+<script defer src="checkout.js?build=release-v3-1"></script>
+<script defer src="menu.js?build=release-v3-1"></script>
 </head>
 <body class="guest">
 <header class="top"><div class="wrap top-content"><a class="wordmark" href="./"><span class="mini-mark" aria-hidden="true"></span><span>CINNAMON<br>FLAVOR</span></a><span class="top-label">قائمة المقهى <span>MENU</span></span></div></header>
+<div id="preview-banner" class="wrap preview-banner" hidden>
+  <span>نسخة معاينة · الطلبات تجريبية على متصفحك</span>
+  <a href="admin/" target="_blank" rel="noopener">فتح لوحة المدير ↗</a>
+</div>
 <main>
+<div class="wrap latest-tracking" id="latest-tracking" hidden><a href="track.html">تتبّع آخر طلب</a></div>
 <section class="intro wrap">
 <div class="intro-text"><img class="logo" src="assets/images/logo.png" alt="سينامون فليفر"><p class="intro-line">قهوة وحلى، على ذوقك.</p></div>
 <div class="intro-art"><img src="assets/images/hero.webp" alt="سينابون من سينامون فليفر"><span>منيو سينامون فليفر</span></div>
@@ -31,6 +40,69 @@
 </section>
 </main>
 <footer class="wrap foot"><img src="assets/images/logo.png" alt="سينامون فليفر"><span>CINNAMON FLAVOR</span></footer>
+<aside class="floating-order" id="order-dock" aria-label="طلبك" hidden>
+  <section class="floating-summary" id="order-dock-summary" hidden>
+    <div class="floating-summary-head"><strong>طلبك</strong><span id="order-dock-total"></span></div>
+    <ul id="order-dock-items" class="floating-items"></ul>
+  </section>
+  <p class="sr-only" id="order-announcement" role="status"></p>
+  <button type="button" id="order-start" class="btn btn-primary floating-order-button" aria-haspopup="dialog">اطلب الآن</button>
+</aside>
+<dialog id="order-method" class="dialog order-dialog" aria-labelledby="order-method-title">
+  <div class="dialog-head">
+    <h2 id="order-method-title">كيف تستلم طلبك؟</h2>
+    <button type="button" data-order-close="order-method" aria-label="إغلاق">×</button>
+  </div>
+  <form id="order-method-form">
+    <fieldset class="order-methods">
+      <legend class="sr-only">طريقة الاستلام</legend>
+      <label><input type="radio" name="mode" value="table" required><span>محلي</span><small>داخل المقهى</small></label>
+      <label><input type="radio" name="mode" value="car" required><span>من السيارة</span><small>التسليم عند سيارتك</small></label>
+    </fieldset>
+    <div id="order-details" hidden>
+      <label class="field">رقم الجوال<input id="order-phone" type="tel" inputmode="tel" autocomplete="tel-national" dir="ltr" placeholder="05XXXXXXXX" maxlength="18" required></label>
+      <div id="car-details" hidden>
+        <label class="field">رقم اللوحة<input id="order-plate" type="text" maxlength="20" placeholder="مثال: أ ب ج ١٢٣٤"></label>
+        <label class="field">نوع السيارة<input id="order-car" type="text" maxlength="50" placeholder="مثال: تويوتا كامري"></label>
+      </div>
+    </div>
+    <p id="order-method-error" class="error" role="alert" hidden></p>
+    <button class="btn btn-primary btn-block" type="submit">متابعة</button>
+  </form>
+</dialog>
+<dialog id="options-dialog" class="dialog order-dialog" aria-labelledby="options-dialog-title">
+<div class="dialog-head"><h2 id="options-dialog-title">خيارات المنتج</h2><button type="button" data-order-close="options-dialog" aria-label="إغلاق">×</button></div>
+<p id="options-product" class="subtle"></p>
+<form id="options-form">
+<div id="options-groups"></div>
+<div class="order-total"><strong>سعر الوحدة</strong><span id="options-price"></span></div>
+<p id="options-error" class="error" role="alert" hidden></p>
+<button type="submit" class="btn btn-primary btn-block">أضف للطلب</button>
+</form>
+</dialog>
+<dialog id="order-cart" class="dialog order-dialog order-drawer" aria-labelledby="order-cart-title">
+  <div class="dialog-head">
+    <h2 id="order-cart-title">مراجعة الطلب</h2>
+    <button type="button" data-order-close="order-cart" aria-label="إغلاق">×</button>
+  </div>
+  <div class="order-pickup-panel">
+    <p id="cart-pickup"></p>
+    <button type="button" id="edit-order-details" class="btn btn-secondary">تعديل</button>
+  </div>
+  <div id="cart-items" class="cart-items"></div>
+  <div class="order-total"><strong>الإجمالي</strong><span id="cart-total"></span></div>
+  <p id="cart-error" class="error" role="alert" hidden></p>
+  <button type="button" id="send-order" class="btn btn-primary btn-block">إرسال الطلب</button>
+</dialog>
+<dialog id="order-receipt" class="dialog order-dialog" aria-labelledby="order-receipt-title">
+  <div class="dialog-head"><h2 id="order-receipt-title">وصل طلبك</h2><button type="button" data-order-close="order-receipt" aria-label="إغلاق">×</button></div>
+  <p id="order-receipt-number" class="receipt-number"></p>
+  <p id="order-receipt-pickup"></p>
+  <div class="receipt-actions">
+    <a id="order-track" class="btn btn-primary btn-block" href="track.html">تتبّع طلبي</a>
+    <button type="button" class="btn btn-secondary btn-block" data-order-close="order-receipt">العودة للمنيو</button>
+  </div>
+</dialog>
 <dialog id="image-viewer" class="image-viewer" aria-label="صورة المنتج المكبرة">
   <button type="button" class="image-viewer-close" aria-label="إغلاق الصورة" autofocus>×</button>
   <img id="image-viewer-photo" class="image-viewer-photo" alt="">

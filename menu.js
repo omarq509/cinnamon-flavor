@@ -2,7 +2,9 @@
 (async () => {
   const {make,imageUrl,priceNode,loadMenu,initialMenu,formatNumber,client}=CF;
   const tabs=document.querySelector("#tabs"), grid=document.querySelector("#products"), heading=document.querySelector("#category-title"), count=document.querySelector("#count"), message=document.querySelector("#menu-message");
-  let data,selected;
+  let data,selected,checkout;
+  const previewBanner = document.querySelector("#preview-banner");
+  previewBanner.hidden = !CF.preview;
   const viewer=document.querySelector("#image-viewer"), largeImage=document.querySelector("#image-viewer-photo");
   let photoTrigger=null;
   function openPhoto(img,trigger) {
@@ -24,6 +26,7 @@
     photoTrigger=null;
   });
   function display() {
+    checkout?.updateDock();
     const c=data.categories.find(c=>c.id===selected) || data.categories[0];
     if (!c) { heading.textContent="المنيو"; grid.replaceChildren(make("p","empty","لا توجد أصناف متاحة حاليًا.")); count.textContent=""; tabs.replaceChildren(); return; }
     selected=c.id;
@@ -58,19 +61,45 @@
       const text=make("div","product-copy");
       text.append(make("h2","",p.name));
       if(typeof p.note==="string" && p.note.trim())text.append(make("p","product-note",p.note.trim()));
-      body.append(text,priceNode(p.price));card.append(body);return card;
+      const options = CFOptions.groupsFor(p, data.groups || []);
+      if (options.length) {
+        const list = make("ul", "product-crops");
+        list.append(...options.map(group => make("li", "", group.name + " · " + group.choices.filter(choice => choice.visible).map(choice => choice.name).join("، "))));
+        text.append(list);
+      }
+      const actions = make("div", "product-actions");
+      actions.append(priceNode(p.price));
+      const add = checkout?.productAction(p, options);
+      if (add) actions.append(add);
+      body.append(text, actions);
+      card.append(body);
+      return card;
     }));
     if(!products.length)grid.append(make("p","empty","لا توجد أصناف متاحة في هذا القسم حاليًا."));
   }
   try {
-    if(client){data=await loadMenu(false);try{localStorage.setItem("cf-menu-cache",JSON.stringify(data));}catch{}}
+    if(CF.preview) data = await loadMenu(false);
+    else if(client){data=await loadMenu(false);try{localStorage.setItem("cf-menu-cache",JSON.stringify(data));}catch{}}
     else{data=initialMenu(); if(CF.connected)throw Error("تعذر تحميل الاتصال");}
   }catch{
     try{data=JSON.parse(localStorage.getItem("cf-menu-cache"))||initialMenu();}catch{data=initialMenu();}
     message.hidden=false;message.textContent="تعذّر تحديث القائمة حاليًا. الأسعار المعروضة من النسخة المتاحة على هذا الجهاز.";
   }
   try{selected=decodeURIComponent(location.hash.slice(1));}catch{}
+  checkout = CFCheckout.bind({
+    products: () => data.products,
+    groups: () => data.groups || [],
+    onStart: display,
+    refreshMenu: async () => { data = await loadMenu(false); display(); }
+  });
   display();
+  if(CF.preview){
+    window.addEventListener("storage", async event => {
+      if(event.key !== CF.previewMenuKey) return;
+      data = await loadMenu(false);
+      display();
+    });
+  }
   if(client){
     async function refresh(){
       if(document.hidden)return;

@@ -1,8 +1,8 @@
 "use strict";
 (() => {
-  const {client,make,imageUrl,priceNode,formatNumber,loadMenu}=CF;
+  const {client,preview,make,imageUrl,priceNode,formatNumber,loadMenu,changePreviewMenu}=CF;
   const $=id=>document.getElementById(id);
-  let data={categories:[],products:[]}, currentUser=null, editingProduct=null, editingCategory=null;
+  let data={categories:[],products:[],groups:[]}, currentUser=null, editingProduct=null, editingCategory=null;
   function error(id,msg){const n=$(id);n.textContent=msg||"";n.hidden=!msg;}
   function notice(msg,failed=false){const n=$("notice");n.className=failed?"error":"success";n.textContent=msg;n.hidden=false;}
   function setBusy(form,yes){for(const b of form.querySelectorAll("button[type=submit]"))b.disabled=yes;}
@@ -15,11 +15,33 @@
     if(owner.error||!owner.data)throw Error("هذا الحساب لا يملك صلاحية إدارة المنيو.");
     return u;
   }
-  function showLogin(){currentUser=null;$("login").hidden=false;$("dashboard").hidden=true;$("logout").hidden=true;}
+  function showLogin(){
+    currentUser=null;
+    CFOrdersAdmin.stop();
+    $("login").hidden=false;
+    $("dashboard").hidden=true;
+    $("logout").hidden=true;
+  }
   async function enter(){
-    currentUser=await requireOwner();
-    data=await loadMenu(true);
-    $("login").hidden=true;$("dashboard").hidden=false;$("logout").hidden=false;render();error("login-error","");
+    const identity = await CFOrders.session();
+    const user = preview ? {id: "preview"} : (await client.auth.getUser()).data.user;
+    currentUser = {...user, role: identity.role};
+    document.querySelector('[data-manager-view="management-panel"]').hidden = identity.role !== "owner";
+    $("preview-role-label").hidden = !preview;
+    $("preview-sample-orders").hidden = identity.role !== "owner";
+    $("login").hidden = true;
+    $("dashboard").hidden = false;
+    $("logout").hidden = preview;
+    CFOrdersAdmin.start(currentUser);
+    if (identity.role !== "owner") return;
+    try {
+      data = await loadMenu(true);
+      render();
+      await renderStaff();
+    } catch (err) {
+      notice(textError(err), true);
+    }
+    error("login-error", "");
   }
   $("login-form").addEventListener("submit",async e=>{
     e.preventDefault();error("login-error","");setBusy(e.target,true);
@@ -34,7 +56,7 @@
     finally{setBusy(e.target,false);}
   });
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});
-  document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>{for(const t of document.querySelectorAll("[data-panel]")){const yes=t===b;t.classList.toggle("current",yes);$(t.dataset.panel).hidden=!yes;}});
+  document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>{for(const t of document.querySelectorAll("[data-panel]")){const yes=t===b;t.classList.toggle("current",yes);t.setAttribute("aria-pressed",String(yes));$(t.dataset.panel).hidden=!yes;}});
   document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).close());
   function button(label,kind,action){const b=make("button","btn btn-"+kind,label);b.type="button";b.addEventListener("click",async()=>{b.disabled=true;try{await action();}catch(e){notice(textError(e),true);}finally{b.disabled=false;}});return b;}
   function option(value,label){const o=make("option","",label);o.value=value;return o;}
@@ -49,7 +71,7 @@
     $("metric-cats").textContent=formatNumber.format(data.categories.length);
     categoryOptions($("category-filter"),true,$("category-filter").value);
     $("add-product").disabled=!data.categories.length;
-    renderProducts();renderCategories();
+    renderProducts();renderCategories();optionsAdmin.render();updateProductSelection();
   }
   function renderProducts(){
     const search=$("search").value.trim().toLowerCase(),category=$("category-filter").value;
@@ -59,13 +81,25 @@
       const main=make("div","row-main");const c=data.categories.find(c=>c.id===p.category_id);
       main.append(make("h3","",p.name),make("small","",c?.name||""));
       if(typeof p.note==="string"&&p.note.trim())main.append(make("p","product-note admin-note",p.note.trim()));
+      const groups = data.groups.filter(group => p.option_group_ids?.includes(group.id));
+      if (groups.length) main.append(make("p", "order-crop-name", groups.map(group => group.name).join(" · ")));
+      const select = make("input");
+      select.type = "checkbox";
+      select.checked = selectedProducts.has(p.id);
+      select.setAttribute("aria-label", "تحديد " + p.name);
+      select.addEventListener("change", () => {
+        if (select.checked) selectedProducts.add(p.id);
+        else selectedProducts.delete(p.id);
+        updateProductSelection();
+      });
+      main.prepend(select);
       main.append(priceNode(p.price),badge(p.visible&&c?.visible));
       const actions=make("div","row-buttons");
       actions.append(button("تعديل","secondary",()=>openProduct(p)),button(p.visible?"إخفاء":"إظهار","secondary",async()=>{
-        await mutate(client.from("cf_menu_products").update({visible:!p.visible}).eq("id",p.id));await reload("تم تحديث التوفر.");
+        await saveEntry("products",p.id,{visible:!p.visible});await reload("تم تحديث التوفر.");
       }),button("حذف","danger",async()=>{
         if(!confirm("حذف "+p.name+"؟"))return;
-        await mutate(client.from("cf_menu_products").delete().eq("id",p.id));await reload("تم حذف المنتج.");
+        await saveEntry("products",p.id,null);await reload("تم حذف المنتج.");
       }));
       row.append(img,main,actions);return row;
     });
@@ -78,11 +112,11 @@
       main.append(make("h3","",c.name),make("small","",formatNumber.format(data.products.filter(p=>p.category_id===c.id).length)+" أصناف · ترتيب "+formatNumber.format(c.position)),badge(c.visible));
       const actions=make("div","row-buttons");
       actions.append(button("تعديل","secondary",()=>openCategory(c)),button(c.visible?"إخفاء":"إظهار","secondary",async()=>{
-        await mutate(client.from("cf_menu_categories").update({visible:!c.visible}).eq("id",c.id));await reload("تم تحديث القسم.");
+        await saveEntry("categories",c.id,{visible:!c.visible});await reload("تم تحديث القسم.");
       }),button("حذف","danger",async()=>{
         if(data.products.some(p=>p.category_id===c.id))throw Error("انقل منتجات القسم أو احذفها قبل حذف القسم.");
         if(!confirm("حذف قسم "+c.name+"؟"))return;
-        await mutate(client.from("cf_menu_categories").delete().eq("id",c.id));await reload("تم حذف القسم.");
+        await saveEntry("categories",c.id,null);await reload("تم حذف القسم.");
       }));
       row.append(main,actions);return row;
     }));
@@ -93,7 +127,32 @@
     if(!result.data?.length)throw Error("لم يُحفظ التعديل. تحقق من الصلاحية.");
     return result.data;
   }
-  async function reload(msg){data=await loadMenu(true);render();notice(msg);}
+  async function saveEntry(collection, id, values) {
+    if (preview) return changePreviewMenu(collection, id, values);
+    const tables = {products: "cf_menu_products", categories: "cf_menu_categories", groups: "cf_option_groups"};
+    const table = client.from(tables[collection]);
+    if (!values) return mutate(table.delete().eq("id", id));
+    return mutate(id ? table.update(values).eq("id", id) : table.insert(values));
+  }
+  async function previewImage(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(Error("تعذّر قراءة الصورة."));
+      reader.readAsDataURL(blob);
+    });
+  }
+  async function reload(msg){data=await loadMenu(true);for(const id of selectedProducts)if(!data.products.some(p=>p.id===id))selectedProducts.delete(id);render();notice(msg);}
+  const selectedProducts = new Set();
+  function updateProductSelection() {
+    $("selected-products-count").textContent = selectedProducts.size ? formatNumber.format(selectedProducts.size) + " منتجات محددة" : "لم تحدد منتجات";
+    $("bulk-options").disabled = selectedProducts.size === 0 || data.groups.length === 0;
+    $("clear-products").disabled = selectedProducts.size === 0;
+  }
+  $("clear-products").onclick = () => { selectedProducts.clear(); renderProducts(); updateProductSelection(); };
+  const optionsAdmin = CFOptionAdmin.bind({
+    getData: () => data, reload, saveEntry, selectedProducts, updateProductSelection
+  });
   $("search").oninput=renderProducts;$("category-filter").onchange=renderProducts;
   $("add-product").onclick=()=>openProduct(null);$("add-category").onclick=()=>openCategory(null);
   function openProduct(p){
@@ -101,6 +160,15 @@
     $("product-dialog-title").textContent=p?"تعديل المنتج":"إضافة منتج";
     categoryOptions($("product-category"),false,p?.category_id||$("category-filter").value||data.categories[0]?.id);
     $("product-note").value=p?.note||"";
+    $("product-groups").replaceChildren(...data.groups.map(group => {
+      const label = make("label", "crop-checkbox");
+      const input = make("input");
+      input.type = "checkbox"; input.name = "option_group_id"; input.value = group.id;
+      input.checked = p?.option_group_ids?.includes(group.id) || false;
+      label.append(input, make("span", "", group.name + (group.visible ? "" : " (مخفية)")));
+      return label;
+    }));
+    if (!data.groups.length) $("product-groups").append(make("p", "field-hint", "أضف مجموعة من قسم خيارات المنتجات."));
     $("product-name").value=p?.name||"";$("product-price").value=p?.price??"";
     $("product-position").value=p?.position??Math.max(-1,...data.products.filter(x=>x.category_id===$("product-category").value).map(x=>x.position))+1;
     $("product-visible").checked=p?.visible??true;$("remove-image").checked=false;$("remove-image").disabled=!p?.image;
@@ -133,16 +201,23 @@
       let image=$("remove-image").checked?null:editingProduct?.image||null;
       const file=$("product-image").files[0];
       if(file){
-        const blob=await optimize(file),path=crypto.randomUUID()+".webp";
-        const up=await client.storage.from("cf-menu-images").upload(path,blob,{contentType:"image/webp",upsert:false,cacheControl:"31536000"});
-        if(up.error)throw up.error;
-        uploaded=path;image="storage:"+path;
+        const blob = await optimize(file);
+        if (preview) image = await previewImage(blob);
+        else {
+          const path = crypto.randomUUID() + ".webp";
+          const up = await client.storage.from("cf-menu-images").upload(path, blob, {contentType:"image/webp",upsert:false,cacheControl:"31536000"});
+          if (up.error) throw up.error;
+          uploaded = path;
+          image = "storage:" + path;
+        }
       }
       const note=$("product-note").value.trim();
       if([...note].length>250)throw Error("الملاحظة يجب ألا تتجاوز 250 حرفًا.");
-      const values={name,price,position,note:note||null,category_id:$("product-category").value,visible:$("product-visible").checked,image};
-      await mutate(editingProduct?client.from("cf_menu_products").update(values).eq("id",editingProduct.id):client.from("cf_menu_products").insert(values));committed=true;
-      $("product-dialog").close();await reload("تم حفظ المنتج ونشر التعديلات.");
+      const option_group_ids = new FormData(e.target).getAll("option_group_id");
+      if (option_group_ids.length > 20) throw Error("الحد الأعلى ٢٠ مجموعة خيارات للمنتج.");
+      const values={name,price,position,note:note||null,category_id:$("product-category").value,visible:$("product-visible").checked,image,option_group_ids};
+      await saveEntry("products",editingProduct?.id,values);committed=true;
+      $("product-dialog").close();await reload("تم حفظ المنتج.");
     }catch(err){if(uploaded&&!committed)await client.storage.from("cf-menu-images").remove([uploaded]);error("product-error",textError(err));if(committed)notice("تم الحفظ، لكن تعذّر تحديث العرض. أعد تحميل الصفحة.",true);}
     finally{setBusy(e.target,false);}
   };
@@ -155,7 +230,7 @@
       const name=$("category-name").value.trim(),position=$("category-position").valueAsNumber;
       if(!name||!Number.isInteger(position)||position<0)throw Error("تأكد من اسم القسم وترتيب العرض.");
       const values={name,position,visible:$("category-visible").checked};
-      await mutate(editingCategory?client.from("cf_menu_categories").update(values).eq("id",editingCategory.id):client.from("cf_menu_categories").insert(values));
+      await saveEntry("categories",editingCategory?.id,values);
       $("category-dialog").close();await reload("تم حفظ القسم.");
     }catch(err){error("category-error",textError(err));}finally{setBusy(e.target,false);}
   };
@@ -172,7 +247,65 @@
       e.target.reset();notice("تم تغيير كلمة المرور.");
     }catch(err){notice(textError(err),true);}finally{setBusy(e.target,false);}
   };
-  if(client){
+  async function renderStaff() {
+    let rows;
+    if (preview) rows = JSON.parse(localStorage.getItem("cf-staff-preview") || "[]");
+    else {
+      const result = await client.rpc("cf_staff_list");
+      if (result.error) throw result.error;
+      rows = result.data;
+    }
+    $("staff-list").replaceChildren(...rows.map(row => {
+      const box = make("div"), email = make("bdi", "", row.email);
+      const remove = button("إلغاء الصلاحية", "danger", async () => {
+        if (preview) localStorage.setItem("cf-staff-preview", JSON.stringify(rows.filter(item => item.email !== row.email)));
+        else {
+          const result = await client.rpc("cf_set_staff", {p_email: row.email, p_enabled: false});
+          if (result.error) throw result.error;
+        }
+        await renderStaff();
+      });
+      box.append(email, remove); return box;
+    }));
+  }
+  $("staff-form").onsubmit = async event => {
+    event.preventDefault(); setBusy(event.target, true); error("staff-error", "");
+    const email = $("staff-email").value.trim().toLowerCase();
+    try {
+      if (preview) {
+        const rows = JSON.parse(localStorage.getItem("cf-staff-preview") || "[]");
+        if (!rows.some(row => row.email === email)) rows.push({email});
+        localStorage.setItem("cf-staff-preview", JSON.stringify(rows));
+      } else {
+        const result = await client.rpc("cf_set_staff", {p_email: email, p_enabled: true});
+        if (result.error) throw result.error;
+      }
+      event.target.reset(); await renderStaff();
+    } catch (err) {
+      error("staff-error", err.message?.includes("CF_STAFF_ACCOUNT") ? "أنشئ حساب الموظف أولًا في نظام تسجيل الدخول، ثم أضف بريده هنا." : "تعذّر تعديل الصلاحية. راجع البريد وحاول مجددًا.");
+    } finally { setBusy(event.target, false); }
+  };
+  $("preview-sample-orders").onclick = async event => {
+    const control = event.currentTarget;
+    control.disabled = true;
+    try {
+      await CFOrders.addSampleOrders();
+      control.textContent = "تمت إضافة ٤٢ طلبًا تجريبيًا";
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      control.textContent = "إضافة طلبات تجريبية للرسم";
+    } catch (err) {
+      const error = $("orders-error"); error.textContent = textError(err); error.hidden = false;
+    }
+    finally { control.disabled = false; }
+  };
+  $("preview-role").onchange = async event => {
+    CFOrders.setPreviewRole(event.target.value); await enter();
+  };
+  if(preview){
+    $("admin-preview-banner").hidden = false;
+    $("password-settings").hidden = true;
+    enter();
+  }else if(client){
     client.auth.getSession().then(async r=>{
       if(r.data.session)try{await enter();}catch(err){await client.auth.signOut();showLogin();error("login-error",textError(err));}
     });

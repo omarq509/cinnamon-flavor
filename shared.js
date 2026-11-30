@@ -1,7 +1,9 @@
 "use strict";
 (() => {
   const config = window.CF_CONFIG || {};
-  const connected = /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(config.supabaseUrl || "") && !!config.supabaseKey;
+  const preview = config.preview === true && ["localhost", "127.0.0.1", "::1"].includes(location.hostname);
+  const previewMenuKey = "cinnamon-menu-preview-v1";
+  const connected = !preview && /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(config.supabaseUrl || "") && !!config.supabaseKey;
   const client = connected && window.supabase ? window.supabase.createClient(config.supabaseUrl, config.supabaseKey, {
     auth: { storageKey: "cf-menu-auth", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   }) : null;
@@ -18,6 +20,7 @@
   function imageUrl(image) {
     if (typeof image !== "string") return null;
     if (/^local:[a-z0-9-]+\.webp$/.test(image)) return root + "assets/images/" + image.slice(6);
+    if (preview && /^data:image\/webp;base64,/.test(image)) return image;
     if (client && /^storage:[a-f0-9-]+\.webp$/.test(image)) return client.storage.from("cf-menu-images").getPublicUrl(image.slice(8)).data.publicUrl;
     return null;
   }
@@ -33,20 +36,84 @@
     return error?.message || "تعذّر الاتصال. حاول مرة أخرى.";
   }
   async function loadMenu(owner = false) {
+    if (preview) {
+      const data = readPreviewMenu();
+      if (owner) return data;
+      const categories = data.categories.filter(category => category.visible);
+      const allowed = new Set(categories.map(category => category.id));
+      return {
+        categories,
+        products: data.products.filter(product => product.visible && allowed.has(product.category_id)),
+        groups: data.groups.filter(group => group.visible)
+      };
+    }
     if (!client) throw Error("لم يتم إعداد الاتصال بـ Supabase.");
     let cats = client.from("cf_menu_categories").select("*").order("position").order("id");
     let products = client.from("cf_menu_products").select("*").order("position").order("id");
-    if (!owner) { cats = cats.eq("visible",true); products = products.eq("visible",true); }
-    const [a,b] = await Promise.all([cats,products]);
-    if (a.error) throw a.error;
-    if (b.error) throw b.error;
-    return { categories:a.data, products:b.data };
+    let groups = client.from("cf_option_groups").select("*").order("position").order("id");
+    if (!owner) {
+      cats = cats.eq("visible", true);
+      products = products.eq("visible", true);
+      groups = groups.eq("visible", true);
+    }
+    const [a, b, c] = await Promise.all([cats, products, groups]);
+    for (const result of [a, b, c]) if (result.error) throw result.error;
+    return {categories: a.data, products: b.data, groups: c.data};
   }
+  const initialCrops = [
+    {id:"08a83311-842c-4566-b83c-8d15c9712896", name:"محصول إثيوبي", visible:true},
+    {id:"ec6b3e2f-3096-4bbf-80ac-8edca4d64af1", name:"محصول يمني", visible:true}
+  ];
   function initialMenu() {
-    return {
+    return migrateOptions({
+      crops: initialCrops,
       categories: window.MENU_DATA.map((c,i)=>({id:c.id,name:c.name,position:i,visible:true})),
-      products: window.MENU_DATA.flatMap(c=>c.items.map((p,i)=>({id:c.id+"-"+i,category_id:c.id,name:p.name,price:p.price,note:p.note||null,image:p.image?"local:"+p.image:null,position:i,visible:true})))
-    };
+      products: window.MENU_DATA.flatMap(c=>c.items.map((p,i)=>({id:c.id+"-"+i,category_id:c.id,name:p.name,price:p.price,note:p.note||null,image:p.image?"local:"+p.image:null,position:i,visible:true,crop_ids:p.name==="قهوة V60"?initialCrops.map(crop=>crop.id):[]})))
+    });
   }
-  window.CF = {client,connected,make,imageUrl,priceNode,loadMenu,initialMenu,formatNumber,getError};
+  function migrateOptions(data) {
+    const groupId = "d9065695-8ccd-4508-a60c-72e80bfae845";
+    if (!data.groups) {
+      const crops = data.crops || initialCrops;
+      const links = [...new Map(data.products.filter(product => product.crop_ids?.length)
+        .map(product => [[...product.crop_ids].sort().join(","), product.crop_ids])).entries()];
+      data.groups = links.map(([key, ids], index) => ({
+        id: index === 0 ? groupId : crypto.randomUUID(), name: index ? "المحاصيل " + (index + 1) : "المحاصيل",
+        mode: "single", required: true, min_select: 1, max_select: 1, position: index, visible: true,
+        legacy_key: key,
+        choices: crops.filter(crop => ids.includes(crop.id)).map(crop => ({
+          id: crypto.randomUUID(), name: crop.name, visible: crop.visible, extra_halalas: 0
+        }))
+      }));
+      for (const product of data.products) {
+        const key = [...(product.crop_ids || [])].sort().join(",");
+        product.option_group_ids = data.groups.filter(group => group.legacy_key === key).map(group => group.id);
+      }
+    }
+    for (const product of data.products) product.option_group_ids ??= [];
+    return data;
+  }
+  function readPreviewMenu() {
+    const saved = localStorage.getItem(previewMenuKey);
+    const data = JSON.parse(saved || "null") || initialMenu();
+    const before = JSON.stringify(data);
+    migrateOptions(data);
+    if (!saved || JSON.stringify(data) !== before) localStorage.setItem(previewMenuKey, JSON.stringify(data));
+    data.categories.sort((a,b) => a.position - b.position);
+    data.products.sort((a,b) => a.position - b.position);
+    data.groups.sort((a,b) => a.position - b.position);
+    return data;
+  }
+  function changePreviewMenu(collection, id, values) {
+    const data = readPreviewMenu();
+    const rows = data[collection];
+    const index = rows.findIndex(row => row.id === id);
+    if (id && index < 0) throw Error("لم يعد العنصر موجودًا.");
+    if (!values) rows.splice(index, 1);
+    else if (id) rows[index] = {...rows[index], ...values};
+    else rows.push({...values, id: crypto.randomUUID()});
+    localStorage.setItem(previewMenuKey, JSON.stringify(data));
+  }
+
+  window.CF = {client,connected,preview,previewMenuKey,changePreviewMenu,make,imageUrl,priceNode,loadMenu,initialMenu,formatNumber,getError};
 })();

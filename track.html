@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#253722">
+<title>تتبّع طلبك | سينامون فليفر</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?build=release-v3-1">
+<script defer src="config.js"></script>
+<script defer src="vendor/supabase.js"></script>
+<script defer src="shared.js?build=release-v3-1"></script>
+<script defer src="options.js?build=release-v3-1"></script>
+<script defer src="orders-core.js?build=release-v3-1"></script>
+<script defer src="orders-api.js?build=release-v3-1"></script>
+<script defer src="tracking.js"></script>
+</head>
+<body>
+<header class="top"><div class="wrap top-content"><a class="wordmark" href="./"><span class="mini-mark" aria-hidden="true"></span><span>CINNAMON<br>FLAVOR</span></a><a href="./" class="top-label">المنيو</a></div></header>
+<main class="wrap tracking-main">
+  <section class="tracking-card" aria-labelledby="tracking-title">
+    <h1 id="tracking-title">تتبّع طلبي</h1>
+    <p id="tracking-number" class="receipt-number" hidden></p>
+    <p id="tracking-status" role="status">جارٍ تحميل حالة الطلب…</p>
+    <ol class="tracking-steps" id="tracking-steps" hidden>
+      <li data-step="new">تم استلام الطلب</li>
+      <li data-step="preparing">قيد التجهيز</li>
+      <li data-step="delivered">تم التسليم</li>
+    </ol>
+    <p id="tracking-error" class="error" role="alert" hidden></p>
+    <div class="tracking-actions">
+      <button type="button" id="tracking-copy" class="btn btn-secondary" hidden>نسخ رابط التتبّع</button>
+      <a href="./" class="btn btn-primary">العودة للمنيو</a>
+    </div>
+    <p id="tracking-copy-message" class="subtle" role="status" hidden></p>
+  </section>
+</main>
+</body>
+</html>
