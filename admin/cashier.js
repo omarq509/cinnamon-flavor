@@ -12,7 +12,9 @@
   let products = new Map();
   let user = null, session = 0, menuVersion = 0, saving = false;
   let activeCategory = "";
-  let requestId = null, requestSignature = "", receiptNumber = null, configuredProduct = null;
+  let requestId = null, requestSignature = "", requestShiftId = null, receiptNumber = null, configuredProduct = null;
+
+  const shifts = CFCashierShifts.bind({onChange:renderCart, saleBusy:() => saving});
 
   function message(id, text = "") {
     const element = byId(id);
@@ -97,7 +99,9 @@
     });
     byId("cashier-cart").replaceChildren(...(rows.length ? rows : [make("p", "empty", "اختر صنفًا لبدء البيع.")]));
     byId("cashier-total").replaceChildren(valid || !entries.length ? priceNode(total / 100) : make("span", "", "راجع الأصناف"));
-    save.disabled = saving || !valid;
+    const needsShift = !shifts.activeId() && !requestShiftId;
+    save.disabled = saving || !valid || shifts.working() || needsShift;
+    byId("cashier-save-hint").hidden = !needsShift;
   }
 
   function canAdd(key) {
@@ -211,10 +215,11 @@
     byId("cashier-sale-fields").disabled = value;
     save.textContent = value ? "جارٍ حفظ البيع…" : "حفظ البيع";
     renderProducts(); renderCart();
+    shifts.syncControls();
   }
 
   search.addEventListener("input", renderProducts);
-  byId("cashier-refresh").addEventListener("click", refresh);
+  byId("cashier-refresh").addEventListener("click", () => { refresh(); shifts.refresh(); });
   byId("cashier-open-receipt").addEventListener("click", showReceipt);
   byId("cashier-options-form").addEventListener("change", updateOptionsPrice);
   byId("cashier-options-form").addEventListener("submit", event => {
@@ -229,7 +234,7 @@
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (!user || saving) return;
+    if (!user || saving || shifts.working()) return;
     const phone = normalizePhone(byId("cashier-phone").value);
     const payment_method = new FormData(form).get("cashier-payment");
     if (phone && !/^05[0-9]{8}$/.test(phone)) {
@@ -242,24 +247,36 @@
     const details = {phone:phone || null, payment_method};
     const signature = JSON.stringify([details, items, total]);
     if (signature !== requestSignature) {
+      const shiftId = shifts.activeId();
+      if (!shiftId) {
+        message("cashier-error","افتح وردية لحفظ البيع.");
+        return;
+      }
       requestId = crypto.randomUUID();
       requestSignature = signature;
+      requestShiftId = shiftId;
     }
 
     const current = session;
     message("cashier-error");
     setBusy(true);
     try {
-      const number = await CFOrders.placeCashier(details, items, total, requestId);
+      const number = await CFOrders.placeCashier({...details,cashier_shift_id:requestShiftId}, items, total, requestId);
       if (current !== session) return;
       receiptNumber = number;
-      cart.clear(); form.reset(); requestId = null; requestSignature = "";
+      cart.clear(); form.reset(); requestId = requestShiftId = null; requestSignature = "";
+      shifts.refresh();
       byId("cashier-receipt").hidden = false;
       byId("cashier-success").textContent = "تم حفظ البيع #" + formatNumber.format(number) + ".";
       if (!byId("cashier-panel").hidden) showReceipt();
     } catch (error) {
       if (current !== session) return;
-      if (/CF_ORDER_(PRICE_CHANGED|UNAVAILABLE)/.test(error.message || "")) {
+      if (/CF_SHIFT_(CLOSED|REQUIRED)/.test(error.message || "")) {
+        requestId = requestShiftId = null; requestSignature = "";
+        await shifts.refresh();
+        if (current === session) message("cashier-error","الوردية غير مفتوحة. افتح وردية لحفظ البيع.");
+      } else if (/CF_ORDER_(PRICE_CHANGED|UNAVAILABLE)/.test(error.message || "")) {
+        requestId = requestShiftId = null; requestSignature = "";
         await refresh();
         if (current === session) message("cashier-error", "تغيّر سعر أو توفر صنف. راجع السلة والإجمالي قبل الحفظ.");
       } else message("cashier-error", "تعذّر تأكيد حفظ البيع. أعد المحاولة بنفس البيانات.");
@@ -269,19 +286,20 @@
   });
 
   window.CFCashier = {
-    refresh,
+    refresh() { return Promise.all([refresh(),shifts.refresh()]); },
     setUser(value) {
       user = value;
       session++; menuVersion++;
       menu = {categories:[], products:[], groups:[]};
       products.clear(); cart.clear(); form.reset();
-      receiptNumber = null; requestId = null; requestSignature = "";
+      receiptNumber = null; requestId = requestShiftId = null; requestSignature = "";
       search.value = ""; configuredProduct = null; activeCategory = "";
       renderCategories();
       if (options.open) options.close();
       byId("cashier-receipt").hidden = true;
       message("cashier-menu-error"); message("cashier-error");
       setBusy(false);
+      shifts.setUser(value);
     }
   };
 })();

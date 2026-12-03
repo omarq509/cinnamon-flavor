@@ -4,6 +4,7 @@
   const storageKey = "cinnamon-orders-preview-v1";
   const latestTrackingKey = "cinnamon-latest-tracking-v1";
   const customerKey = "cinnamon-customers-preview";
+  const shiftKey = "cinnamon-cashier-shifts-preview";
   const tokenPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
   let identity = {role: "owner", label: "المدير · معاينة"};
   const statusLabels = {new: "جديد", preparing: "قيد التجهيز", delivered: "تم التسليم"};
@@ -90,14 +91,81 @@
     return {rows: data, count};
   }
 
+  function previewShifts() {
+    return JSON.parse(localStorage.getItem(shiftKey) || "[]");
+  }
+  function previewShiftSales(id) {
+    const sales = {cash_sales_halalas:0,card_sales_halalas:0,sale_count:0};
+    for (const order of localOrders().filter(row => row.cashier_shift_id === id)) {
+      sales.sale_count++;
+      if (order.payment_method === "cash") sales.cash_sales_halalas += order.total_halalas;
+      else if (order.payment_method === "card") sales.card_sales_halalas += order.total_halalas;
+    }
+    return sales;
+  }
+
+  async function cashierRPC(name, args) {
+    const {data, error} = await client.rpc(name, args);
+    if (error) throw error;
+    return data;
+  }
+
+  async function cashierShifts(page = 1) {
+    if (!preview) return cashierRPC("cf_cashier_shifts_status", {p_history_page:page});
+    const rows = previewShifts();
+    const active = rows.find(row => row.cashier_user_id === identity.role && !row.closed_at);
+    const history = rows.filter(row => row.closed_at && (identity.role === "owner" || row.cashier_user_id === identity.role))
+      .sort((a,b) => b.closed_at.localeCompare(a.closed_at));
+    return {active:active ? {...active,...previewShiftSales(active.id)} : null,
+      history:history.slice((page - 1)*30,page*30), history_count:history.length};
+  }
+
+  async function openCashierShift(id, amount) {
+    if (!preview) return cashierRPC("cf_open_cashier_shift", {p_shift_id:id, p_opening_cash_halalas:amount});
+    return lockedWrite(() => {
+      const rows = previewShifts();
+      const saved = rows.find(row => row.id === id);
+      if (saved) {
+        if (saved.cashier_user_id !== identity.role || saved.opening_cash_halalas !== amount) throw Error("CF_SHIFT_CONFLICT");
+        return id;
+      }
+      if (rows.some(row => row.cashier_user_id === identity.role && !row.closed_at)) throw Error("CF_SHIFT_ALREADY_OPEN");
+      rows.push({id, cashier_user_id:identity.role, cashier_label:identity.label, opening_cash_halalas:amount,
+        opened_at:new Date().toISOString(), closed_at:null});
+      localStorage.setItem(shiftKey, JSON.stringify(rows));
+      return id;
+    });
+  }
+
+  async function closeCashierShift(id, amount) {
+    if (!preview) return cashierRPC("cf_close_cashier_shift", {p_shift_id:id, p_counted_cash_halalas:amount});
+    return lockedWrite(() => {
+      const rows = previewShifts();
+      const shift = rows.find(row => row.id === id && row.cashier_user_id === identity.role);
+      if (!shift) throw Error("CF_SHIFT_REQUIRED");
+      if (shift.closed_at) {
+        if (shift.counted_cash_halalas !== amount) throw Error("CF_SHIFT_CLOSED");
+        return;
+      }
+      Object.assign(shift, previewShiftSales(id), {closed_at:new Date().toISOString(),counted_cash_halalas:amount});
+      localStorage.setItem(shiftKey, JSON.stringify(rows));
+    });
+  }
+
   function placePreview(details, items, total, requestId) {
     return lockedWrite(async () => {
       const orders = localOrders();
       const existing = orders.find(order => order.request_id === requestId);
       if (existing) {
         if (existing.phone !== details.phone || (existing.source || "web") !== (details.source || "web")
-          || (existing.payment_method ?? null) !== (details.payment_method ?? null)) throw Error("CF_ORDER_DETAILS");
+          || (existing.payment_method ?? null) !== (details.payment_method ?? null)
+          || (existing.cashier_shift_id ?? null) !== (details.cashier_shift_id ?? null)) throw Error("CF_ORDER_DETAILS");
         return {number: existing.number, token: existing.tracking_token};
+      }
+      if (details.source === "cashier") {
+        const shift = previewShifts().find(row => row.id === details.cashier_shift_id && row.cashier_user_id === identity.role);
+        if (!shift) throw Error("CF_SHIFT_REQUIRED");
+        if (shift.closed_at) throw Error("CF_SHIFT_CLOSED");
       }
       if (details.mode === "car" && !await canOrderFromCar(details.phone)) throw Error("CF_CAR_NOT_ELIGIBLE");
       const menu = await CF.loadMenu();
@@ -147,12 +215,10 @@
       const order = await placePreview({...details, mode:"table", source:"cashier", plate:null, car_model:null}, items, total, requestId);
       return order.number;
     }
-    const {data, error} = await client.rpc("cf_place_cashier_order", {
+    return cashierRPC("cf_place_cashier_order", {
       p_request_id: requestId, p_phone: details.phone, p_items: orderItems(items),
-      p_total_halalas: total, p_payment_method: details.payment_method
+      p_total_halalas: total, p_payment_method: details.payment_method, p_shift_id:details.cashier_shift_id
     });
-    if (error) throw error;
-    return data;
   }
 
   function trackingUrl(token) {
@@ -284,6 +350,6 @@
     };
   }
 
-  window.CFOrders = {placeCashier, canOrderFromCar, searchCustomers, saveCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl, rememberTracking,
+  window.CFOrders = {cashierShifts, openCashierShift, closeCashierShift, placeCashier, canOrderFromCar, searchCustomers, saveCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl, rememberTracking,
     latestTracking, validTrackingToken, statusLabels, transitions};
 })();
