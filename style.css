@@ -513,3 +513,20 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
   #invoice-dialog.cashier-receipt .cashier-print-brand { display:block; font-weight:700; margin:0 0 .5rem }
   #invoice-dialog.cashier-receipt #invoice-history-title, #invoice-dialog.cashier-receipt #invoice-history { display:none }
 }
+
+.cashier-shift { border:1px solid var(--line); border-radius:13px; background:#f5f3ec; padding:.8rem 1rem; margin-bottom:1rem }
+.cashier-shift-header { display:flex; justify-content:space-between; align-items:flex-start; gap:.65rem; flex-wrap:wrap }
+.cashier-shift-header h2 { font-size:1.05rem; color:var(--green); margin:0 }
+.cashier-shift-header p { margin:0; font-size:.84rem }
+.cashier-shift-totals { display:flex; align-items:stretch; flex-wrap:wrap; gap:.5rem; margin:.75rem 0 0 }
+.cashier-shift-totals > div { flex:1 1 7rem; min-width:0; padding:.45rem .65rem; border-radius:9px; background:#fff; border:1px solid var(--line) }
+.cashier-shift-totals dt { color:var(--muted); font-size:.78rem }
+.cashier-shift-totals dd { margin:0; font-weight:700 }
+.cashier-shift-history-dialog { width:min(94%,720px) }
+.cashier-shift-report { padding:.7rem; border:1px solid var(--line); border-radius:11px; background:#f5f3ec }
+.cashier-shift-report h3,.cashier-shift-report p { margin:0 }
+.cashier-shift-report h3 { color:var(--green); font-size:1rem; overflow-wrap:anywhere }
+.cashier-shift-report p { font-size:.84rem }
+#cashier-shift-close-totals { margin:0 0 1rem }
+.cashier-shift-difference { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; font-weight:700; color:var(--green) }
+.cashier-shift-difference.short { color:#8b392c }
