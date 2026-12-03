@@ -36,11 +36,13 @@
     const submit = byId("cashier-shift-submit"), closer = byId("cashier-shift-dialog-close");
     const dialog = byId("cashier-shift-dialog"), historyDialog = byId("cashier-shift-history-dialog");
     let user = null, generation = 0, loadId = 0, known = false, working = false;
+    let enabled = true;
     let historyPage = 1, historyCount = 0;
     let active = null, history = [], modalShift = null, openRequest = null, submittedAmount = null;
 
     function syncControls() {
       action.disabled = !known || working || saleBusy();
+      action.hidden = known && !enabled && !active;
       closer.disabled = submit.disabled = amount.disabled = working;
     }
 
@@ -68,8 +70,8 @@
     function render() {
       action.textContent = active && known ? "إقفال الوردية" : "فتح وردية";
       byId("cashier-shift-status").textContent = !known ? "جارٍ التحقق من الوردية"
-        : active ? "وردية مفتوحة · " + formatNumber.format(active.sale_count) + " عمليات بيع"
-        : "ما فيه وردية مفتوحة لهذا الحساب.";
+        : active ? "وردية مفتوحة · " + formatNumber.format(active.sale_count) + " عمليات بيع" + (enabled ? "" : " · الورديات الجديدة متوقفة")
+        : enabled ? "ما فيه وردية مفتوحة لهذا الحساب." : "الورديات متوقفة · البيع متاح بدون وردية.";
       const totals = byId("cashier-shift-totals");
       totals.hidden = !active || !known;
       totals.replaceChildren(...(active && known ? amountCells(active) : []));
@@ -84,6 +86,7 @@
       try {
         const data = await CFOrders.cashierShifts(historyPage);
         if (request !== loadId) return;
+        enabled = data.enabled;
         active = data.active;
         history = data.history;
         historyCount = data.history_count;
@@ -107,7 +110,7 @@
     }
 
     action.addEventListener("click", () => {
-      if (!known || working || saleBusy()) return;
+      if (!known || working || saleBusy() || (!active && !enabled)) return;
       modalShift = active;
       openRequest = submittedAmount = null;
       byId("cashier-shift-dialog-title").textContent = modalShift ? "إقفال الوردية" : "فتح وردية";
@@ -159,7 +162,7 @@
         if (current === generation) message("cashier-shift-notice",closing ? "تم إقفال الوردية. التقرير في سجل الورديات." : "تم فتح الوردية.");
       } catch (error) {
         if (current !== generation) return;
-        if (/CF_SHIFT_(ALREADY_OPEN|CLOSED|REQUIRED)/.test(error.message || "")) {
+        if (/CF_SHIFT_(ALREADY_OPEN|CLOSED|REQUIRED|DISABLED)/.test(error.message || "")) {
           dialog.close();
           await refresh();
           if (current === generation) message("cashier-shift-error","تغيّرت حالة الوردية. راجع الحالة الحالية.");
@@ -174,7 +177,9 @@
     });
 
     return {
-      activeId:() => known ? active?.id : null,
+      activeId:() => known ? active?.id ?? null : null,
+      canSave:() => known && (Boolean(active) || !enabled),
+      needsShift:() => known && enabled && !active,
       working:() => working,
       refresh,
       syncControls,
@@ -185,6 +190,7 @@
         history = [];
         historyPage = 1; historyCount = 0;
         known = working = false;
+        enabled = true;
         if (dialog.open) dialog.close();
         if (historyDialog.open) historyDialog.close();
         message("cashier-shift-error");

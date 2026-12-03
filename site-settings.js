@@ -77,6 +77,7 @@
   window.CFSettings = {
     carMinimum,
     ...setting("ordering_enabled", "cf-ordering-preview", true),
-    offers: setting("offers_first", "cf-offers-first-preview", false)
+    offers: setting("offers_first", "cf-offers-first-preview", false),
+    shifts: setting("cashier_shifts_enabled", "cf-cashier-shifts-enabled-preview", true)
   };
 })();

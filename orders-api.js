@@ -116,19 +116,20 @@
     const active = rows.find(row => row.cashier_user_id === identity.role && !row.closed_at);
     const history = rows.filter(row => row.closed_at && (identity.role === "owner" || row.cashier_user_id === identity.role))
       .sort((a,b) => b.closed_at.localeCompare(a.closed_at));
-    return {active:active ? {...active,...previewShiftSales(active.id)} : null,
+    return {enabled:await CFSettings.shifts.load(), active:active ? {...active,...previewShiftSales(active.id)} : null,
       history:history.slice((page - 1)*30,page*30), history_count:history.length};
   }
 
   async function openCashierShift(id, amount) {
     if (!preview) return cashierRPC("cf_open_cashier_shift", {p_shift_id:id, p_opening_cash_halalas:amount});
-    return lockedWrite(() => {
+    return lockedWrite(async () => {
       const rows = previewShifts();
       const saved = rows.find(row => row.id === id);
       if (saved) {
         if (saved.cashier_user_id !== identity.role || saved.opening_cash_halalas !== amount) throw Error("CF_SHIFT_CONFLICT");
         return id;
       }
+      if (!await CFSettings.shifts.load()) throw Error("CF_SHIFT_DISABLED");
       if (rows.some(row => row.cashier_user_id === identity.role && !row.closed_at)) throw Error("CF_SHIFT_ALREADY_OPEN");
       rows.push({id, cashier_user_id:identity.role, cashier_label:identity.label, opening_cash_halalas:amount,
         opened_at:new Date().toISOString(), closed_at:null});
@@ -159,13 +160,19 @@
       if (existing) {
         if (existing.phone !== details.phone || (existing.source || "web") !== (details.source || "web")
           || (existing.payment_method ?? null) !== (details.payment_method ?? null)
-          || (existing.cashier_shift_id ?? null) !== (details.cashier_shift_id ?? null)) throw Error("CF_ORDER_DETAILS");
+          || (details.cashier_shift_id && existing.cashier_shift_id !== details.cashier_shift_id)) throw Error("CF_ORDER_DETAILS");
+        if (existing.cashier_shift_id && !previewShifts().some(row => row.id === existing.cashier_shift_id && row.cashier_user_id === identity.role))
+          throw Error("CF_SHIFT_REQUIRED");
         return {number: existing.number, token: existing.tracking_token};
       }
       if (details.source === "cashier") {
-        const shift = previewShifts().find(row => row.id === details.cashier_shift_id && row.cashier_user_id === identity.role);
-        if (!shift) throw Error("CF_SHIFT_REQUIRED");
-        if (shift.closed_at) throw Error("CF_SHIFT_CLOSED");
+        const shifts = previewShifts().filter(row => row.cashier_user_id === identity.role);
+        const shift = details.cashier_shift_id
+          ? shifts.find(row => row.id === details.cashier_shift_id)
+          : shifts.find(row => !row.closed_at);
+        if (!shift && (details.cashier_shift_id || await CFSettings.shifts.load())) throw Error("CF_SHIFT_REQUIRED");
+        if (shift?.closed_at) throw Error("CF_SHIFT_CLOSED");
+        details.cashier_shift_id = shift?.id ?? null;
       }
       if (details.mode === "car" && !await canOrderFromCar(details.phone)) throw Error("CF_CAR_NOT_ELIGIBLE");
       const menu = await CF.loadMenu();
