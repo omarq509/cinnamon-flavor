@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-  const {client,preview,make,imageUrl,priceNode,formatNumber,loadMenu,changePreviewMenu}=CF;
+  const {client,preview,make,imageUrl,productPriceNode,offerPrice,discountRate,formatNumber,loadMenu,changePreviewMenu}=CF;
   const $=id=>document.getElementById(id);
   let data={categories:[],products:[],groups:[]}, currentUser=null, editingProduct=null, editingCategory=null;
   function error(id,msg){const n=$(id);n.textContent=msg||"";n.hidden=!msg;}
@@ -38,7 +38,7 @@
       data = await loadMenu(true);
       render();
       await renderStaff();
-      await loadOrderingSettings();
+      await loadWebsiteSettings();
     } catch (err) {
       notice(textError(err), true);
     }
@@ -56,31 +56,49 @@
     }catch(err){error("login-error",textError(err));}
     finally{setBusy(e.target,false);}
   });
-  let savingOrdering = false;
-  function renderOrderingSettings() {
-    const toggle = $("ordering-enabled");
-    toggle.checked = CFSettings.enabled();
-    toggle.disabled = savingOrdering || !CFSettings.ready() || currentUser?.role !== "owner";
-    $("ordering-status").textContent = !CFSettings.ready() ? "تعذّر قراءة الإعداد. حاول فتح القسم مجددًا." :
-      CFSettings.enabled() ? "الطلبات مفعّلة · يمكن للزبائن الطلب من الموقع." : "منيو فقط · استقبال الطلبات متوقف.";
+  function bindWebsiteSetting(setting, inputId, prefix, enabledText, disabledText) {
+    const toggle = $(inputId);
+    const status = $(prefix + "-status");
+    let saving = false;
+    function renderSetting() {
+      toggle.checked = setting.enabled();
+      toggle.disabled = saving || !setting.ready() || currentUser?.role !== "owner";
+      if (saving) status.textContent = "جارٍ الحفظ…";
+      else if (!setting.ready()) status.textContent = "تعذّر قراءة الإعداد.";
+      else status.textContent = setting.enabled() ? enabledText : disabledText;
+    }
+    async function loadSetting() {
+      try { await setting.load(); error(prefix + "-error", ""); }
+      catch { error(prefix + "-error", "تعذّر تحميل الإعداد. افتح القسم مجددًا للمحاولة."); }
+      renderSetting();
+    }
+    setting.subscribe(renderSetting);
+    toggle.addEventListener("change", async () => {
+      if (saving || currentUser?.role !== "owner") return;
+      const value = toggle.checked;
+      saving = true;
+      toggle.disabled = true;
+      status.textContent = "جارٍ الحفظ…";
+      error(prefix + "-error", "");
+      try { await setting.save(value); }
+      catch {
+        await loadSetting();
+        error(prefix + "-error", "تعذّر تأكيد حفظ الإعداد. حاول مجددًا.");
+      } finally {
+        saving = false;
+        renderSetting();
+      }
+    });
+    return loadSetting;
   }
-  async function loadOrderingSettings() {
-    try { await CFSettings.load(); error("ordering-error", ""); }
-    catch { error("ordering-error", "تعذّر تحميل إعداد الطلبات. حاول فتح القسم مجددًا."); }
-    renderOrderingSettings();
+  const loadOrdering = bindWebsiteSetting(CFSettings, "ordering-enabled", "ordering",
+    "الطلبات مفعّلة · يمكن للزبائن الطلب من الموقع.", "منيو فقط · استقبال الطلبات متوقف.");
+  const loadOffers = bindWebsiteSetting(CFSettings.offers, "offers-first", "offers",
+    "قسم العروض يظهر أعلى المنيو.", "المنتجات المخفّضة تظهر ضمن أقسامها.");
+  function loadWebsiteSettings() {
+    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers()]);
   }
-  CFSettings.subscribe(renderOrderingSettings);
-  document.querySelector('[data-panel="website-settings-panel"]').addEventListener("click", loadOrderingSettings);
-  $("ordering-enabled").addEventListener("change", async event => {
-    if (savingOrdering || currentUser?.role !== "owner") return;
-    const value = event.target.checked;
-    savingOrdering = true; event.target.disabled = true;
-    $("ordering-status").textContent = "جارٍ الحفظ…";
-    error("ordering-error", "");
-    try { await CFSettings.save(value); }
-    catch { await loadOrderingSettings(); error("ordering-error", "تعذّر حفظ الإعداد. لم يتم تأكيد التغيير؛ حاول مجددًا."); }
-    finally { savingOrdering = false; renderOrderingSettings(); }
-  });
+  document.querySelector('[data-panel="website-settings-panel"]').addEventListener("click", loadWebsiteSettings);
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});
   document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>{for(const t of document.querySelectorAll("[data-panel]")){const yes=t===b;t.classList.toggle("current",yes);t.setAttribute("aria-pressed",String(yes));$(t.dataset.panel).hidden=!yes;}});
   document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).close());
@@ -119,9 +137,11 @@
         updateProductSelection();
       });
       main.prepend(select);
-      main.append(priceNode(p.price),badge(p.visible&&c?.visible));
+      main.append(productPriceNode(p),badge(p.visible&&c?.visible));
       const actions=make("div","row-buttons");
-      actions.append(button("تعديل","secondary",()=>openProduct(p)),button(p.visible?"إخفاء":"إظهار","secondary",async()=>{
+      actions.append(button("تعديل","secondary",()=>openProduct(p)),
+        button(offerPrice(p) === null ? "إضافة عرض" : "تعديل العرض", "secondary", () => openProduct(p, true)),
+        button(p.visible?"إخفاء":"إظهار","secondary",async()=>{
         await saveEntry("products",p.id,{visible:!p.visible});await reload("تم تحديث التوفر.");
       }),button("حذف","danger",async()=>{
         if(!confirm("حذف "+p.name+"؟"))return;
@@ -181,7 +201,43 @@
   });
   $("search").oninput=renderProducts;$("category-filter").onchange=renderProducts;
   $("add-product").onclick=()=>openProduct(null);$("add-category").onclick=()=>openCategory(null);
-  function openProduct(p){
+  const offerEnabled = $("product-offer-enabled");
+  const basePrice = $("product-price");
+  const discountedPrice = $("product-offer-price");
+  const offerRate = $("product-offer-rate");
+  let offerInput = offerRate;
+  function showOfferFields() {
+    const enabled = offerEnabled.checked;
+    for (const input of [discountedPrice, offerRate]) {
+      input.closest(".field").hidden = !enabled;
+      input.disabled = !enabled;
+    }
+    discountedPrice.required = enabled;
+    $("product-offer-hint").hidden = !enabled;
+  }
+  function updateOfferFields() {
+    if (!offerEnabled.checked) return;
+    const original = basePrice.valueAsNumber;
+    if (offerInput === offerRate) {
+      const rate = offerRate.valueAsNumber;
+      const halalas = Math.round(original * 100);
+      discountedPrice.value = original > 0 && rate > 0 && rate <= 100
+        ? (Math.round(halalas * (100000000 - Math.round(rate * 1000000)) / 100000000) / 100).toFixed(2)
+        : "";
+    } else {
+      const price = discountedPrice.valueAsNumber;
+      offerRate.value = price >= 0 && price < original ? Number(discountRate(original, price).toFixed(6)) : "";
+    }
+  }
+  offerEnabled.addEventListener("change", showOfferFields);
+  basePrice.addEventListener("input", updateOfferFields);
+  for (const input of [discountedPrice, offerRate]) {
+    input.addEventListener("input", () => {
+      offerInput = input;
+      updateOfferFields();
+    });
+  }
+  function openProduct(p, editOffer = false){
     editingProduct=p;$("product-form").reset();error("product-error","");
     $("product-dialog-title").textContent=p?"تعديل المنتج":"إضافة منتج";
     categoryOptions($("product-category"),false,p?.category_id||$("category-filter").value||data.categories[0]?.id);
@@ -195,11 +251,18 @@
       return label;
     }));
     if (!data.groups.length) $("product-groups").append(make("p", "field-hint", "أضف مجموعة من قسم خيارات المنتجات."));
-    $("product-name").value=p?.name||"";$("product-price").value=p?.price??"";
+    $("product-name").value=p?.name||"";basePrice.value=p?.price??"";
+    const discount = p ? offerPrice(p) : null;
+    offerEnabled.checked = editOffer || discount !== null;
+    discountedPrice.value = discount === null ? "" : discount.toFixed(2);
+    offerRate.value = discount === null ? "" : Number(discountRate(p.price, discount).toFixed(6));
+    offerInput = offerRate;
+    showOfferFields();
     $("product-position").value=p?.position??Math.max(-1,...data.products.filter(x=>x.category_id===$("product-category").value).map(x=>x.position))+1;
     $("product-visible").checked=p?.visible??true;$("remove-image").checked=false;$("remove-image").disabled=!p?.image;
     const existing=imageUrl(p?.image);$("product-preview").hidden=!existing;if(existing)$("product-preview").src=existing;else $("product-preview").removeAttribute("src");
     $("product-dialog").showModal();
+    if (editOffer) discountedPrice.focus();
   }
   let previewURL;
   $("product-image").onchange=()=>{
@@ -224,6 +287,10 @@
     try{
       const name=$("product-name").value.trim(),price=$("product-price").valueAsNumber,position=$("product-position").valueAsNumber;
       if(!name||!Number.isFinite(price)||price<0||!Number.isInteger(position)||position<0)throw Error("تأكد من الاسم والسعر وترتيب العرض.");
+      const offer_price = offerEnabled.checked ? discountedPrice.valueAsNumber : null;
+      if (offerEnabled.checked && (!Number.isFinite(offer_price) || offer_price < 0 || offer_price >= price)) {
+        throw Error("أدخل سعر عرض أقل من السعر الأساسي، أو عدّل نسبة العرض.");
+      }
       let image=$("remove-image").checked?null:editingProduct?.image||null;
       const file=$("product-image").files[0];
       if(file){
@@ -241,7 +308,7 @@
       if([...note].length>250)throw Error("الملاحظة يجب ألا تتجاوز 250 حرفًا.");
       const option_group_ids = new FormData(e.target).getAll("option_group_id");
       if (option_group_ids.length > 20) throw Error("الحد الأعلى ٢٠ مجموعة خيارات للمنتج.");
-      const values={name,price,position,note:note||null,category_id:$("product-category").value,visible:$("product-visible").checked,image,option_group_ids};
+      const values={name,price,offer_price,position,note:note||null,category_id:$("product-category").value,visible:$("product-visible").checked,image,option_group_ids};
       await saveEntry("products",editingProduct?.id,values);committed=true;
       $("product-dialog").close();await reload("تم حفظ المنتج.");
     }catch(err){if(uploaded&&!committed)await client.storage.from("cf-menu-images").remove([uploaded]);error("product-error",textError(err));if(committed)notice("تم الحفظ، لكن تعذّر تحديث العرض. أعد تحميل الصفحة.",true);}
@@ -290,7 +357,7 @@
           if (result.error) throw result.error;
         }
         await renderStaff();
-      await loadOrderingSettings();
+        await loadWebsiteSettings();
       });
       box.append(email, remove); return box;
     }));

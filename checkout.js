@@ -158,7 +158,7 @@
       if (!product) return;
       const available = CFOptions.groupsFor(product, groups()).flatMap(group => group.choices.filter(choice => choice.visible));
       const ids = selectedOptions();
-      const total = Math.round(Number(product.price) * 100) + available.filter(choice => ids.includes(choice.id))
+      const total = Math.round(CF.effectivePrice(product) * 100) + available.filter(choice => ids.includes(choice.id))
         .reduce((sum, choice) => sum + choice.extra_halalas, 0);
       byId("options-price").replaceChildren(priceNode(total / 100));
     }

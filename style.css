@@ -405,3 +405,29 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 }
 
 .ordering-setting{max-width:44rem;padding-block:1rem}.ordering-switch{display:flex;align-items:center;gap:.9rem;font-size:1.15rem;font-weight:700;cursor:pointer;min-height:48px}.ordering-switch input{appearance:none;flex:0 0 3.4rem;width:3.4rem;height:1.9rem;background:#858578;border-radius:2rem;position:relative;cursor:pointer;transition:background .18s}.ordering-switch input::after{content:"";position:absolute;top:.2rem;left:.2rem;width:1.5rem;height:1.5rem;border-radius:50%;background:white;transition:transform .18s}.ordering-switch input:checked{background:#35572a}.ordering-switch input:checked::after{transform:translateX(1.5rem)}.ordering-switch input:focus-visible{outline:3px solid #aa7448;outline-offset:4px}.ordering-switch input:disabled{opacity:.55;cursor:wait}@media(prefers-reduced-motion:reduce){.ordering-switch input,.ordering-switch input::after{transition:none}}
+
+.website-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem 1.5rem;
+}
+.offer-editor { margin: 0 0 1rem; padding: .8rem; border: 1px solid var(--line); border-radius: 12px; min-width: 0 }
+.offer-editor legend { padding-inline: .4rem; font-weight: 700; color: var(--green) }
+.product-offer-switch { margin-bottom: .5rem; font-size: 1rem }
+.offer-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem }
+.offer-fields input { min-width: 0 }
+.offers-section { margin-bottom: 1.25rem }
+.offers-section h2 { color: var(--green); margin: 0; font-size: clamp(1.35rem, 4vw, 1.8rem) }
+.offer-prices { display: flex; align-items: center; flex-wrap: wrap; gap: .15rem .5rem }
+.product-actions .offer-prices { flex-direction: column; align-items: flex-end }
+.offer-original, .offer-original .price { color: #766456; font-size: .85rem }
+.offer-original .price > span { text-decoration: line-through }
+.offer-badge { padding: .15rem .45rem; border-radius: 6px; background: #f2e5d4; color: #684523; font-size: .8rem; font-weight: 700; white-space: nowrap }
+.row-main .offer-prices { margin-block: .25rem }
+@media (max-width: 580px) {
+  .website-settings-grid { grid-template-columns: 1fr; gap: 0 }
+}
+@media (max-width: 420px) {
+  .offer-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .offer-fields .field:first-child { grid-column: 1 / -1 }
+}

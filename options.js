@@ -32,7 +32,7 @@
     }
     if (choices.length !== selected.length) throw Error("أحد الخيارات لم يعد متاحًا.");
     choices.sort((a, b) => a.id.localeCompare(b.id));
-    const base = Math.round(Number(product.price) * 100);
+    const base = Math.round(CF.effectivePrice(product) * 100);
     const extra = choices.reduce((sum, choice) => sum + choice.extra_halalas, 0);
     return {name: product.name, base_halalas: base, unit_halalas: base + extra, selections: choices};
   }

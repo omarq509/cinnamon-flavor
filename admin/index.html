@@ -7,18 +7,18 @@
 <meta name="theme-color" content="#253722">
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css?build=orders-toggle-1">
+<link rel="stylesheet" href="../style.css?build=product-offers-1">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
-<script defer src="../shared.js?build=orders-toggle-1"></script>
-<script defer src="../site-settings.js?build=orders-toggle-1"></script>
-<script defer src="../options.js?build=orders-toggle-1"></script>
-<script defer src="../orders-core.js?build=orders-toggle-1"></script>
-<script defer src="../orders-api.js?build=orders-toggle-1"></script>
-<script defer src="orders-admin.js?build=orders-toggle-1"></script>
-<script defer src="options-admin.js?build=orders-toggle-1"></script>
-<script defer src="admin.js?build=orders-toggle-1"></script>
+<script defer src="../shared.js?build=product-offers-1"></script>
+<script defer src="../site-settings.js?build=product-offers-1"></script>
+<script defer src="../options.js?build=product-offers-1"></script>
+<script defer src="../orders-core.js?build=product-offers-1"></script>
+<script defer src="../orders-api.js?build=product-offers-1"></script>
+<script defer src="orders-admin.js?build=product-offers-1"></script>
+<script defer src="options-admin.js?build=product-offers-1"></script>
+<script defer src="admin.js?build=product-offers-1"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top"><div class="wrap"><div class="admin-brand"><span class="mini-mark" aria-hidden="true"></span><span>سينامون فليفر<small>لوحة المدير</small></span></div><div class="admin-actions"><label id="preview-role-label" hidden>معاينة <select id="preview-role"><option value="owner">مدير</option><option value="staff">موظف</option></select></label><a href="../" target="_blank" rel="noopener">عرض المنيو ↗</a><button id="logout" hidden>خروج</button></div></div></header>
@@ -106,11 +106,19 @@
 <div class="dash-tabs" aria-label="أقسام الإدارة"><button class="btn btn-secondary current" data-panel="products-panel" aria-pressed="true">المنتجات</button><button class="btn btn-secondary" data-panel="categories-panel" aria-pressed="false">الأقسام</button><button class="btn btn-secondary" data-panel="options-panel" aria-pressed="false">خيارات المنتجات</button><button class="btn btn-secondary" data-panel="website-settings-panel" aria-pressed="false">إعدادات الموقع</button><button id="account-settings-tab" class="btn btn-secondary" data-panel="settings-panel" aria-pressed="false">الحساب</button></div>
 <section id="website-settings-panel" class="panel" hidden>
 <h2>إعدادات الموقع</h2>
+<div class="website-settings-grid">
 <div class="ordering-setting">
 <label class="ordering-switch"><input id="ordering-enabled" type="checkbox" role="switch" aria-describedby="ordering-help ordering-status" disabled><span>استقبال الطلبات</span></label>
 <p id="ordering-help" class="subtle">فعّل الطلبات ليظهر زر «اطلب الآن»، أو أوقفها لعرض المنيو فقط. تبقى متابعة الطلبات السابقة متاحة.</p>
 <p id="ordering-status" role="status" aria-live="polite">جارٍ تحميل الإعداد…</p>
 <p id="ordering-error" class="error" role="alert" hidden></p>
+</div>
+<div class="ordering-setting">
+<label class="ordering-switch"><input id="offers-first" type="checkbox" role="switch" aria-describedby="offers-help offers-status" disabled><span>العروض أولًا</span></label>
+<p id="offers-help" class="subtle">اعرض المنتجات المخفّضة في قسم «العروض» أعلى المنيو.</p>
+<p id="offers-status" role="status" aria-live="polite">جارٍ تحميل الإعداد…</p>
+<p id="offers-error" class="error" role="alert" hidden></p>
+</div>
 </div>
 </section>
 <section id="products-panel" class="panel">
@@ -153,7 +161,17 @@
 <fieldset class="product-crop-field">
 <legend>مجموعات خيارات المنتج</legend><div id="product-groups"></div>
 </fieldset>
-<div class="two-fields"><label class="field">السعر (ريال سعودي)<input id="product-price" type="number" min="0" max="99999" step="0.01" required></label><label class="field">ترتيب العرض<input id="product-position" type="number" min="0" max="99999" step="1" required></label></div>
+<fieldset class="offer-editor">
+<legend>السعر والعرض</legend>
+<label class="ordering-switch product-offer-switch"><input id="product-offer-enabled" type="checkbox" role="switch" aria-controls="product-offer-price product-offer-rate"><span>تفعيل عرض</span></label>
+<div class="offer-fields">
+<label class="field">سعر المنتج قبل العرض<input id="product-price" type="number" inputmode="decimal" min="0" max="99999" step="0.01" required></label>
+<label class="field" id="product-offer-price-field" hidden>السعر بعد العرض<input id="product-offer-price" type="number" inputmode="decimal" min="0" max="99999" step="0.01" disabled></label>
+<label class="field" id="product-offer-rate-field" hidden>نسبة العرض (%)<input id="product-offer-rate" type="number" inputmode="decimal" min="0.000001" max="100" step="0.000001" disabled></label>
+</div>
+<p class="field-hint" id="product-offer-hint" hidden>الأسعار بالريال. عدّل سعر العرض أو النسبة ليُحسب الحقل الآخر تلقائيًا.</p>
+</fieldset>
+<label class="field">ترتيب العرض<input id="product-position" type="number" min="0" max="99999" step="1" required></label>
 <label class="field">صورة المنتج<input type="file" id="product-image" accept="image/jpeg,image/png,image/webp"></label>
 <img id="product-preview" class="image-preview" alt="معاينة صورة المنتج" hidden>
 <label class="field flex-field"><input id="remove-image" type="checkbox">حذف الصورة الحالية</label>

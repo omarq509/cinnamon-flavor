@@ -32,6 +32,32 @@
     node.append(make("span", "", formatPrice.format(price)), image);
     return node;
   }
+  function offerPrice(product) {
+    if (product.offer_price == null) return null;
+    const price = Number(product.offer_price);
+    return price >= 0 && price < Number(product.price) ? price : null;
+  }
+  function effectivePrice(product) {
+    return offerPrice(product) ?? Number(product.price);
+  }
+  function discountRate(original, discounted) {
+    const originalHalalas = Math.round(Number(original) * 100);
+    return 100 * (originalHalalas - Math.round(Number(discounted) * 100)) / originalHalalas;
+  }
+  function productPriceNode(product) {
+    const discounted = offerPrice(product);
+    if (discounted === null) return priceNode(product.price);
+    const prices = make("div", "offer-prices");
+    const current = make("span", "offer-current");
+    current.append(make("span", "sr-only", "السعر بعد العرض"), priceNode(discounted));
+    const before = make("del", "offer-original");
+    before.append(make("span", "sr-only", "السعر قبل العرض"), priceNode(product.price));
+    const rate = discountRate(product.price, discounted) / 100;
+    const percent = new Intl.NumberFormat("ar-SA", {style:"percent", maximumFractionDigits:2});
+    const label = rate < 0.0001 ? "خصم أقل من " + percent.format(0.0001) : "خصم " + percent.format(rate);
+    prices.append(current, before, make("span", "offer-badge", label));
+    return prices;
+  }
   function getError(error) {
     return error?.message || "تعذّر الاتصال. حاول مرة أخرى.";
   }
@@ -115,5 +141,5 @@
     localStorage.setItem(previewMenuKey, JSON.stringify(data));
   }
 
-  window.CF = {client,connected,preview,previewMenuKey,changePreviewMenu,make,imageUrl,priceNode,loadMenu,initialMenu,formatNumber,getError};
+  window.CF = {client,connected,preview,previewMenuKey,changePreviewMenu,make,imageUrl,priceNode,productPriceNode,offerPrice,effectivePrice,discountRate,loadMenu,initialMenu,formatNumber,getError};
 })();

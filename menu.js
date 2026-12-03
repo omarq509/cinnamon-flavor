@@ -1,7 +1,10 @@
 "use strict";
 (async () => {
-  const {make,imageUrl,priceNode,loadMenu,initialMenu,formatNumber,client}=CF;
+  const {make,imageUrl,productPriceNode,offerPrice,loadMenu,initialMenu,formatNumber,client}=CF;
   const tabs=document.querySelector("#tabs"), grid=document.querySelector("#products"), heading=document.querySelector("#category-title"), count=document.querySelector("#count"), message=document.querySelector("#menu-message");
+  const offerSection = document.querySelector("#offers-section");
+  const offerGrid = document.querySelector("#offer-products");
+  const offerCount = document.querySelector("#offers-count");
   let data,selected,checkout;
   const previewBanner = document.querySelector("#preview-banner");
   previewBanner.hidden = !CF.preview;
@@ -27,6 +30,13 @@
   });
   function display() {
     checkout?.updateDock();
+    const visibleCategories = new Set(data.categories.map(category => category.id));
+    const offers = CFSettings.offers.enabled()
+      ? data.products.filter(product => visibleCategories.has(product.category_id) && offerPrice(product) !== null)
+      : [];
+    offerSection.hidden = !offers.length;
+    offerCount.textContent = formatNumber.format(offers.length) + " أصناف";
+    offerGrid.replaceChildren(...offers.map(productCard));
     const c=data.categories.find(c=>c.id===selected) || data.categories[0];
     if (!c) { heading.textContent="المنيو"; grid.replaceChildren(make("p","empty","لا توجد أصناف متاحة حاليًا.")); count.textContent=""; tabs.replaceChildren(); return; }
     selected=c.id;
@@ -39,43 +49,44 @@
     heading.textContent=c.name;
     const products=data.products.filter(p=>p.category_id===selected);
     count.textContent=formatNumber.format(products.length)+" أصناف";
-    grid.replaceChildren(...products.map(p=>{
-      const card=make("article","card"), url=imageUrl(p.image);
-      if(url){
-        const photo=make("button","product-photo");
-        photo.type="button";
-        photo.setAttribute("aria-label","تكبير صورة "+p.name);
-        photo.setAttribute("aria-haspopup","dialog");
-        const img=make("img","product-image");
-        img.src=url;img.alt=p.name;img.loading="lazy";img.decoding="async";
-        img.onerror=()=>{photo.remove();card.classList.add("no-photo");};
-        const zoom=make("span","photo-zoom");
-        zoom.setAttribute("aria-hidden","true");
-        zoom.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg>';
-        photo.append(img,zoom);
-        photo.addEventListener("click",()=>openPhoto(img,photo));
-        card.append(photo);
-      }
-      else card.classList.add("no-photo");
-      const body=make("div","card-info");
-      const text=make("div","product-copy");
-      text.append(make("h2","",p.name));
-      if(typeof p.note==="string" && p.note.trim())text.append(make("p","product-note",p.note.trim()));
-      const options = CFOptions.groupsFor(p, data.groups || []);
-      if (options.length) {
-        const list = make("ul", "product-crops");
-        list.append(...options.map(group => make("li", "", group.name + " · " + group.choices.filter(choice => choice.visible).map(choice => choice.name).join("، "))));
-        text.append(list);
-      }
-      const actions = make("div", "product-actions");
-      actions.append(priceNode(p.price));
-      const add = checkout?.productAction(p, options);
-      if (add) actions.append(add);
-      body.append(text, actions);
-      card.append(body);
-      return card;
-    }));
+    grid.replaceChildren(...products.map(productCard));
     if(!products.length)grid.append(make("p","empty","لا توجد أصناف متاحة في هذا القسم حاليًا."));
+  }
+  function productCard(p) {
+    const card=make("article","card"), url=imageUrl(p.image);
+    if(url){
+      const photo=make("button","product-photo");
+      photo.type="button";
+      photo.setAttribute("aria-label","تكبير صورة "+p.name);
+      photo.setAttribute("aria-haspopup","dialog");
+      const img=make("img","product-image");
+      img.src=url;img.alt=p.name;img.loading="lazy";img.decoding="async";
+      img.onerror=()=>{photo.remove();card.classList.add("no-photo");};
+      const zoom=make("span","photo-zoom");
+      zoom.setAttribute("aria-hidden","true");
+      zoom.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg>';
+      photo.append(img,zoom);
+      photo.addEventListener("click",()=>openPhoto(img,photo));
+      card.append(photo);
+    }
+    else card.classList.add("no-photo");
+    const body=make("div","card-info");
+    const text=make("div","product-copy");
+    text.append(make("h2","",p.name));
+    if(typeof p.note==="string" && p.note.trim())text.append(make("p","product-note",p.note.trim()));
+    const options = CFOptions.groupsFor(p, data.groups || []);
+    if (options.length) {
+      const list = make("ul", "product-crops");
+      list.append(...options.map(group => make("li", "", group.name + " · " + group.choices.filter(choice => choice.visible).map(choice => choice.name).join("، "))));
+      text.append(list);
+    }
+    const actions = make("div", "product-actions");
+    actions.append(productPriceNode(p));
+    const add = checkout?.productAction(p, options);
+    if (add) actions.append(add);
+    body.append(text, actions);
+    card.append(body);
+    return card;
   }
   try {
     if(CF.preview) data = await loadMenu(false);
@@ -86,7 +97,7 @@
     message.hidden=false;message.textContent="تعذّر تحديث القائمة حاليًا. الأسعار المعروضة من النسخة المتاحة على هذا الجهاز.";
   }
   try{selected=decodeURIComponent(location.hash.slice(1));}catch{}
-  try { await CFSettings.load(); } catch {}
+  await Promise.allSettled([CFSettings.load(), CFSettings.offers.load()]);
   checkout = CFCheckout.bind({
     products: () => data.products,
     groups: () => data.groups || [],
@@ -95,6 +106,8 @@
   });
   CFSettings.subscribe(enabled => { checkout.setEnabled(enabled); display(); });
   CFSettings.watch();
+  CFSettings.offers.subscribe(display);
+  CFSettings.offers.watch();
   display();
   if(CF.preview){
     window.addEventListener("storage", async event => {
