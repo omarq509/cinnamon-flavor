@@ -58,6 +58,14 @@
     prices.append(current, before, make("span", "offer-badge", label));
     return prices;
   }
+  const digits = value => value.replace(/[٠-٩]/g, char => "٠١٢٣٤٥٦٧٨٩".indexOf(char))
+    .replace(/[۰-۹]/g, char => "۰۱۲۳۴۵۶۷۸۹".indexOf(char));
+
+  function normalizePhone(value) {
+    const cleaned = digits(value).replace(/[\s()-]/g, "");
+    return cleaned.replace(/^(?:\+966|00966|966)(5[0-9]{8})$/, "0$1");
+  }
+
   function getError(error) {
     return error?.message || "تعذّر الاتصال. حاول مرة أخرى.";
   }
@@ -141,5 +149,5 @@
     localStorage.setItem(previewMenuKey, JSON.stringify(data));
   }
 
-  window.CF = {client,connected,preview,previewMenuKey,changePreviewMenu,make,imageUrl,priceNode,productPriceNode,offerPrice,effectivePrice,discountRate,loadMenu,initialMenu,formatNumber,getError};
+  window.CF = {normalizePhone,client,connected,preview,previewMenuKey,changePreviewMenu,make,imageUrl,priceNode,productPriceNode,offerPrice,effectivePrice,discountRate,loadMenu,initialMenu,formatNumber,getError};
 })();

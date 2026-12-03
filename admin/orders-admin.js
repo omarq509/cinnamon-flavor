@@ -239,7 +239,7 @@
       if (order) invoiceContent(order);
     } catch {}
   }
-  async function openInvoice(number) {
+  async function openInvoice(number, onError = () => message(selected + "-error", "تعذّر فتح تفاصيل الطلب.")) {
     selectedInvoice = number;
     const currentSession = session;
     try {
@@ -247,7 +247,7 @@
       if (!stopWatch || currentSession !== session || number !== selectedInvoice) return;
       if (!order) throw Error();
       invoiceContent(order); byId("invoice-dialog").showModal();
-    } catch { message(selected + "-error", "تعذّر فتح تفاصيل الطلب."); }
+    } catch { if (currentSession === session) onError(); }
   }
   byId("close-invoice").onclick = () => byId("invoice-dialog").close();
   byId("invoice-dialog").addEventListener("close", () => { selectedInvoice = null; });
@@ -369,10 +369,12 @@
       if (active) control.setAttribute("aria-current", "page"); else control.removeAttribute("aria-current");
       byId(control.dataset.managerView).hidden = !active;
     }
-    if (view !== "management-panel") refresh(prefix);
+    if (view === "customers-panel") CFCustomersAdmin.refresh();
+    else if (view !== "management-panel") refresh(prefix);
   }
   for (const control of document.querySelectorAll("[data-manager-view]")) control.onclick = () => select(control.dataset.managerView);
   window.CFOrdersAdmin = {
+    openInvoice,
     start(identity = {id: "preview"}) {
       this.stop(); userKey = identity.id || "preview";
       for (const prefix of ["orders", "invoices"]) {

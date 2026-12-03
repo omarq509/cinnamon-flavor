@@ -55,7 +55,27 @@
     return {load, save, watch, enabled: () => enabled, ready: () => ready,
       subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }};
   }
+  const minimumKey = "cf-car-min-local-orders-preview";
+  const carMinimum = {
+    async load() {
+      if (CF.preview) return Number(localStorage.getItem(minimumKey) ?? 4);
+      const {data, error} = await CF.client.from("cf_site_settings").select("car_min_local_orders").eq("id", true).single();
+      if (error) throw error;
+      return data.car_min_local_orders;
+    },
+    async save(value) {
+      if (CF.preview) {
+        localStorage.setItem(minimumKey, String(value));
+        return value;
+      }
+      const {data, error} = await CF.client.from("cf_site_settings")
+        .update({car_min_local_orders: value}).eq("id", true).select("car_min_local_orders").single();
+      if (error) throw error;
+      return data.car_min_local_orders;
+    }
+  };
   window.CFSettings = {
+    carMinimum,
     ...setting("ordering_enabled", "cf-ordering-preview", true),
     offers: setting("offers_first", "cf-offers-first-preview", false)
   };

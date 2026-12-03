@@ -1,0 +1,195 @@
+"use strict";
+(() => {
+  const {make, formatNumber, normalizePhone, priceNode} = CF;
+  const {modes, statusLabels} = CFOrderCore;
+  const byId = id => document.getElementById(id);
+  const dates = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {
+    dateStyle:"medium", timeStyle:"short", timeZone:"Asia/Riyadh"
+  });
+  const dialog = byId("customer-dialog"), history = byId("customer-history-dialog");
+  const form = byId("customer-form"), phoneInput = byId("customer-phone");
+  const save = form.querySelector("button[type=submit]");
+  let owner = false, session = 0, lookup = 0, historyLookup = 0;
+  let query = "", page = 1, pages = 1, historyPage = 1, historyPages = 1;
+  let editing = null, historyPhone = null;
+
+  function message(id, text = "") {
+    const element = byId(id);
+    element.textContent = text;
+    element.hidden = !text;
+  }
+
+  function displayDate(value) {
+    return value ? dates.format(new Date(value)) : "—";
+  }
+
+  function button(text, action) {
+    const control = make("button", "btn btn-secondary", text);
+    control.type = "button";
+    control.addEventListener("click", action);
+    return control;
+  }
+
+  function openEditor(customer = null) {
+    if (!owner) return;
+    editing = customer;
+    phoneInput.value = customer?.phone || "";
+    phoneInput.readOnly = Boolean(customer);
+    byId("customer-car-enabled").checked = customer?.car_enabled_manually || false;
+    byId("customer-dialog-title").textContent = customer ? "تعديل أهلية الزبون" : "إضافة زبون";
+    message("customer-save-error");
+    save.disabled = false;
+    dialog.showModal();
+  }
+
+  function customerCard(customer) {
+    const row = make("article", "admin-row customer-row");
+    const details = make("div", "row-main");
+    const heading = make("h3");
+    const number = make("bdi", "", customer.phone);
+    number.dir = "ltr";
+    const eligibility = customer.car_enabled_manually ? "السيارة · تفعيل يدوي"
+      : customer.car_eligible ? "السيارة · مؤهّل" : "السيارة · غير مؤهّل";
+    heading.append(number, make("span", "badge" + (customer.car_eligible ? "" : " off"), eligibility));
+    details.append(heading,
+      make("small", "", "أول طلب " + displayDate(customer.first_order) + " · آخر طلب " + displayDate(customer.last_order)),
+      make("small", "", "محلية مكتملة " + formatNumber.format(customer.completed_local) + " · إجمالي الطلبات " + formatNumber.format(customer.order_count)));
+    const actions = make("div", "row-buttons");
+    actions.append(button("سجل الطلبات", () => openHistory(customer.phone)), button("تعديل الأهلية", () => openEditor(customer)));
+    row.append(details, actions);
+    return row;
+  }
+
+  async function refresh() {
+    if (!owner) return;
+    const current = ++lookup;
+    message("customers-error");
+    byId("customers-page").textContent = "جارٍ تحميل الزبائن…";
+    byId("customers-previous").disabled = byId("customers-next").disabled = true;
+    try {
+      const result = await CFOrders.searchCustomers(query, page);
+      if (current !== lookup) return;
+      pages = Math.max(1, Math.ceil(result.count / 25));
+      byId("customer-results").replaceChildren(...(result.rows.length ? result.rows.map(customerCard)
+        : [make("p", "empty", "ما فيه زبائن مطابقون.")]));
+      byId("customers-page").textContent = formatNumber.format(result.count) + " زبون · صفحة " + formatNumber.format(page) + " من " + formatNumber.format(pages);
+      byId("customers-previous").disabled = page <= 1;
+      byId("customers-next").disabled = page >= pages;
+    } catch {
+      if (current === lookup) {
+        byId("customers-page").textContent = "";
+        message("customers-error", "تعذّر تحميل الزبائن. اضغط تحديث للمحاولة.");
+      }
+    }
+  }
+
+  async function refreshHistory() {
+    if (!owner || !history.open) return;
+    const current = ++historyLookup;
+    message("customer-history-error");
+    byId("customer-history-page").textContent = "جارٍ تحميل الطلبات…";
+    byId("customer-history-previous").disabled = byId("customer-history-next").disabled = true;
+    try {
+      const result = await CFOrders.customerOrders(historyPhone, historyPage);
+      if (current !== historyLookup || !history.open) return;
+      historyPages = Math.max(1, Math.ceil(result.count / 20));
+      const rows = result.rows.map(order => {
+        const row = make("article", "admin-row");
+        const main = make("div", "row-main");
+        main.append(make("h3", "", "طلب " + formatNumber.format(order.number)),
+          make("small", "", displayDate(order.created_at) + " · " + modes[order.mode] + " · " + statusLabels[order.status]),
+          priceNode(order.total_halalas / 100));
+        row.append(main, button("التفاصيل", () => CFOrdersAdmin.openInvoice(order.number,
+          () => message("customer-history-error", "تعذّر فتح تفاصيل الطلب."))));
+        return row;
+      });
+      byId("customer-history-results").replaceChildren(...(rows.length ? rows : [make("p", "empty", "هذا الزبون ما عنده طلبات.")]));
+      byId("customer-history-page").textContent = "صفحة " + formatNumber.format(historyPage) + " من " + formatNumber.format(historyPages);
+      byId("customer-history-previous").disabled = historyPage <= 1;
+      byId("customer-history-next").disabled = historyPage >= historyPages;
+    } catch {
+      if (current === historyLookup) {
+        byId("customer-history-page").textContent = "";
+        message("customer-history-error", "تعذّر تحميل سجل الطلبات.");
+      }
+    }
+  }
+
+  function openHistory(phone) {
+    if (!owner) return;
+    historyPhone = phone;
+    historyPage = 1;
+    byId("customer-history-phone").textContent = phone;
+    byId("customer-history-results").replaceChildren();
+    history.showModal();
+    refreshHistory();
+  }
+
+  byId("add-customer").onclick = () => openEditor();
+  byId("refresh-customers").onclick = refresh;
+  byId("customers-previous").onclick = () => { if (page > 1) { page--; refresh(); } };
+  byId("customers-next").onclick = () => { if (page < pages) { page++; refresh(); } };
+  byId("customer-history-previous").onclick = () => { if (historyPage > 1) { historyPage--; refreshHistory(); } };
+  byId("customer-history-next").onclick = () => { if (historyPage < historyPages) { historyPage++; refreshHistory(); } };
+  byId("customers-search").addEventListener("submit", event => {
+    event.preventDefault();
+    if (!owner) return;
+    const requested = normalizePhone(byId("customer-query").value);
+    if (!/^\d{0,10}$/.test(requested)) {
+      message("customers-error", "اكتب رقم الجوال أو جزءًا منه.");
+      return;
+    }
+    query = requested;
+    page = 1;
+    refresh();
+  });
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!owner || save.disabled) return;
+    const phone = normalizePhone(phoneInput.value);
+    if (!/^05[0-9]{8}$/.test(phone)) {
+      message("customer-save-error", "أدخل رقم جوال سعودي صحيحًا.");
+      return;
+    }
+    const current = session;
+    const isNew = !editing;
+    save.disabled = true;
+    message("customer-save-error");
+    try {
+      await CFOrders.saveCustomer(phone, byId("customer-car-enabled").checked, isNew);
+      if (current !== session) return;
+      dialog.close();
+      if (isNew) {
+        query = byId("customer-query").value = phone;
+        page = 1;
+      }
+      message("customers-notice", isNew ? "تم حفظ الزبون." : "تم حفظ الأهلية.");
+      refresh();
+    } catch (err) {
+      if (current === session) message("customer-save-error", err.message?.includes("CF_CUSTOMER_EXISTS")
+        ? "هذا الرقم مسجّل. ابحث عنه واضغط «تعديل الأهلية»." : "تعذّر حفظ الزبون. حاول مجددًا.");
+    } finally {
+      if (current === session) save.disabled = false;
+    }
+  });
+  dialog.addEventListener("cancel", event => { if (save.disabled) event.preventDefault(); });
+  for (const control of dialog.querySelectorAll("[data-close]")) {
+    control.addEventListener("click", event => { if (save.disabled) event.stopImmediatePropagation(); });
+  }
+
+  window.CFCustomersAdmin = {
+    refresh,
+    setOwner(value) {
+      owner = value;
+      session++; lookup++; historyLookup++;
+      query = byId("customer-query").value = "";
+      page = 1; pages = 1;
+      for (const modal of [dialog, history]) if (modal.open) modal.close();
+      for (const id of ["customer-results", "customer-history-results"]) byId(id).replaceChildren();
+      for (const id of ["customers-error","customers-notice","customer-save-error","customer-history-error"]) message(id);
+      byId("customer-history-phone").textContent = "";
+      phoneInput.value = "";
+    }
+  };
+})();

@@ -18,6 +18,8 @@
   function showLogin(){
     currentUser=null;
     CFOrdersAdmin.stop();
+    CFCustomersAdmin.setOwner(false);
+    $("car-eligibility-fields").disabled = true;
     $("login").hidden=false;
     $("dashboard").hidden=true;
     $("logout").hidden=true;
@@ -27,6 +29,8 @@
     const user = preview ? {id: "preview"} : (await client.auth.getUser()).data.user;
     currentUser = {...user, role: identity.role};
     document.querySelector('[data-manager-view="management-panel"]').hidden = identity.role !== "owner";
+    document.querySelector('[data-manager-view="customers-panel"]').hidden = identity.role !== "owner";
+    CFCustomersAdmin.setOwner(identity.role === "owner");
     $("preview-role-label").hidden = !preview;
     $("preview-sample-orders").hidden = identity.role !== "owner";
     $("login").hidden = true;
@@ -95,8 +99,43 @@
     "الطلبات مفعّلة · يمكن للزبائن الطلب من الموقع.", "منيو فقط · استقبال الطلبات متوقف.");
   const loadOffers = bindWebsiteSetting(CFSettings.offers, "offers-first", "offers",
     "قسم العروض يظهر أعلى المنيو.", "المنتجات المخفّضة تظهر ضمن أقسامها.");
+  const eligibilityFields = $("car-eligibility-fields");
+  const minimumOrders = $("car-min-local-orders");
+  let readingMinimum = false;
+  async function loadCarMinimum() {
+    if (readingMinimum || !eligibilityFields.disabled) return;
+    const user = currentUser;
+    readingMinimum = true;
+    error("car-eligibility-error", "");
+    try {
+      const value = await CFSettings.carMinimum.load();
+      if (currentUser !== user) return;
+      minimumOrders.value = value;
+      eligibilityFields.disabled = false;
+    } catch {
+      error("car-eligibility-error", "تعذّر تحميل الحد الأدنى. افتح إعدادات الموقع مجددًا.");
+    } finally { readingMinimum = false; }
+  }
+  $("car-eligibility-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (eligibilityFields.disabled || currentUser?.role !== "owner") return;
+    const user = currentUser;
+    eligibilityFields.disabled = true;
+    error("car-eligibility-error", "");
+    error("car-eligibility-notice", "");
+    try {
+      const saved = await CFSettings.carMinimum.save(minimumOrders.valueAsNumber);
+      if (currentUser !== user) return;
+      minimumOrders.value = saved;
+      error("car-eligibility-notice", "تم حفظ الحد الأدنى للطلبات المحلية المكتملة.");
+    } catch {
+      if (currentUser === user) error("car-eligibility-error", "تعذّر حفظ الحد الأدنى. حاول مجددًا.");
+    } finally {
+      if (currentUser === user) eligibilityFields.disabled = false;
+    }
+  });
   function loadWebsiteSettings() {
-    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers()]);
+    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadCarMinimum()]);
   }
   document.querySelector('[data-panel="website-settings-panel"]').addEventListener("click", loadWebsiteSettings);
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});

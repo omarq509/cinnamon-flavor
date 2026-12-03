@@ -3,6 +3,7 @@
   const {client, preview} = CF;
   const storageKey = "cinnamon-orders-preview-v1";
   const latestTrackingKey = "cinnamon-latest-tracking-v1";
+  const customerKey = "cinnamon-customers-preview";
   const tokenPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
   let identity = {role: "owner", label: "المدير · معاينة"};
   const statusLabels = {new: "جديد", preparing: "قيد التجهيز", delivered: "تم التسليم"};
@@ -20,12 +21,81 @@
     localStorage.setItem(storageKey, JSON.stringify(orders));
     window.dispatchEvent(new Event("cf-orders-changed"));
   }
+  function previewCustomers() {
+    return JSON.parse(localStorage.getItem(customerKey) || "[]");
+  }
+
+  async function canOrderFromCar(phone) {
+    if (preview) {
+      const minimum = await CFSettings.carMinimum.load();
+      return previewCustomers().some(row => row.phone === phone && row.car_enabled_manually)
+        || localOrders().filter(order => order.phone === phone && order.mode === "table" && order.status === "delivered").length >= minimum;
+    }
+    const {data, error} = await client.rpc("cf_can_order_from_car", {p_phone: phone});
+    if (error) throw error;
+    return data === true;
+  }
+
+  async function saveCustomer(phone, manuallyEnabled, isNew) {
+    if (preview) return lockedWrite(() => {
+      const rows = previewCustomers();
+      const old = rows.find(row => row.phone === phone);
+      if (old && isNew) throw Error("CF_CUSTOMER_EXISTS");
+      if (old) old.car_enabled_manually = manuallyEnabled;
+      else rows.push({phone, car_enabled_manually: manuallyEnabled, registered_at: new Date().toISOString()});
+      localStorage.setItem(customerKey, JSON.stringify(rows));
+    });
+    const {error} = await client.rpc("cf_save_customer", {p_phone: phone, p_car_enabled_manually: manuallyEnabled, p_new: isNew});
+    if (error) throw error;
+  }
+
+  async function searchCustomers(query, page) {
+    if (preview) {
+      const rows = new Map();
+      for (const customer of previewCustomers()) rows.set(customer.phone, {order_count: 0, completed_local: 0, ...customer});
+      for (const order of localOrders()) {
+        const row = rows.get(order.phone) || {phone: order.phone, order_count: 0, completed_local: 0, car_enabled_manually: false};
+        row.order_count++;
+        if (order.mode === "table" && order.status === "delivered") row.completed_local++;
+        if (!row.first_order || order.created_at < row.first_order) row.first_order = order.created_at;
+        if (!row.last_order || order.created_at > row.last_order) row.last_order = order.created_at;
+        rows.set(order.phone, row);
+      }
+      const minimum = await CFSettings.carMinimum.load();
+      const matching = [...rows.values()].filter(row => row.phone.includes(query)).sort((a, b) =>
+        Number(!a.first_order) - Number(!b.first_order)
+        || (a.first_order || "").localeCompare(b.first_order || "")
+        || (a.registered_at || "").localeCompare(b.registered_at || "")
+        || a.phone.localeCompare(b.phone));
+      return {count: matching.length, rows: matching.slice((page - 1) * 25, page * 25).map(row => ({
+        ...row, car_eligible: row.car_enabled_manually || row.completed_local >= minimum
+      }))};
+    }
+    const {data, error} = await client.rpc("cf_search_customers", {p_query: query, p_page: page});
+    if (error) throw error;
+    return data;
+  }
+
+  async function customerOrders(phone, page) {
+    const offset = (page - 1) * 20;
+    if (preview) {
+      const orders = localOrders().filter(order => order.phone === phone).sort((a, b) => b.number - a.number);
+      return {rows: orders.slice(offset, offset + 20), count: orders.length};
+    }
+    const {data, count, error} = await client.from("cf_orders")
+      .select("number,created_at,mode,status,total_halalas", {count:"exact"}).eq("phone", phone)
+      .order("created_at", {ascending:false}).order("number", {ascending:false}).range(offset, offset + 19);
+    if (error) throw error;
+    return {rows: data, count};
+  }
+
   async function place(details, items, total, requestId) {
     if (preview && window.CFSettings && !CFSettings.enabled()) throw Error("CF_ORDER_DISABLED");
     if (preview) return lockedWrite(async () => {
       const orders = localOrders();
       const existing = orders.find(order => order.request_id === requestId);
       if (existing?.tracking_token) return {number: existing.number, token: existing.tracking_token};
+      if (details.mode === "car" && !await canOrderFromCar(details.phone)) throw Error("CF_CAR_NOT_ELIGIBLE");
       const menu = await CF.loadMenu();
       const priced = items.map(item => {
         const product = menu.products.find(product => product.id === item.product_id);
@@ -186,6 +256,6 @@
     };
   }
 
-  window.CFOrders = {addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl, rememberTracking,
+  window.CFOrders = {canOrderFromCar, searchCustomers, saveCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl, rememberTracking,
     latestTracking, validTrackingToken, statusLabels, transitions};
 })();

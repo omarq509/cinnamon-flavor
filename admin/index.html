@@ -7,18 +7,19 @@
 <meta name="theme-color" content="#253722">
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css?build=menu-order-2">
+<link rel="stylesheet" href="../style.css?build=customer-pickup-1">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
-<script defer src="../shared.js?build=menu-order-2"></script>
-<script defer src="../site-settings.js?build=menu-order-2"></script>
-<script defer src="../options.js?build=menu-order-2"></script>
-<script defer src="../orders-core.js?build=menu-order-2"></script>
-<script defer src="../orders-api.js?build=menu-order-2"></script>
-<script defer src="orders-admin.js?build=menu-order-2"></script>
-<script defer src="options-admin.js?build=menu-order-2"></script>
-<script defer src="admin.js?build=menu-order-2"></script>
+<script defer src="../shared.js?build=customer-pickup-1"></script>
+<script defer src="../site-settings.js?build=customer-pickup-1"></script>
+<script defer src="../options.js?build=customer-pickup-1"></script>
+<script defer src="../orders-core.js?build=customer-pickup-1"></script>
+<script defer src="../orders-api.js?build=customer-pickup-1"></script>
+<script defer src="orders-admin.js?build=customer-pickup-1"></script>
+<script defer src="options-admin.js?build=customer-pickup-1"></script>
+<script defer src="customers-admin.js?build=customer-pickup-1"></script>
+<script defer src="admin.js?build=customer-pickup-1"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top"><div class="wrap"><div class="admin-brand"><span class="mini-mark" aria-hidden="true"></span><span>سينامون فليفر<small>لوحة المدير</small></span></div><div class="admin-actions"><label id="preview-role-label" hidden>معاينة <select id="preview-role"><option value="owner">مدير</option><option value="staff">موظف</option></select></label><a href="../" target="_blank" rel="noopener">عرض المنيو ↗</a><button id="logout" hidden>خروج</button></div></div></header>
@@ -39,6 +40,7 @@
   <nav class="manager-nav" aria-label="أقسام لوحة المدير">
     <button type="button" class="manager-tab current" data-manager-view="orders-panel" aria-current="page">الطلبات <span id="new-order-count" class="manager-count" hidden></span></button>
     <button type="button" class="manager-tab" data-manager-view="invoices-panel">المعلومات والفواتير</button>
+    <button type="button" class="manager-tab" data-manager-view="customers-panel" hidden>الزبائن</button>
     <button type="button" class="manager-tab" data-manager-view="management-panel">الإدارة</button>
   </nav>
   <div class="manager-content">
@@ -99,6 +101,22 @@
 <div id="invoices-results" class="records-results" aria-live="polite"></div>
 <div class="records-pagination"><button type="button" id="invoices-previous" class="btn btn-secondary">السابق</button><span id="invoices-page"></span><button type="button" id="invoices-next" class="btn btn-secondary">التالي</button></div>
 </section>
+    <section id="customers-panel" class="panel records-panel" hidden>
+      <div class="panel-title records-heading"><h1>الزبائن</h1><div class="record-toolbar">
+        <button id="add-customer" type="button" class="btn btn-primary">+ إضافة زبون</button>
+        <button id="refresh-customers" type="button" class="btn btn-secondary">تحديث</button>
+      </div></div>
+      <form id="customers-search" class="records-filters">
+        <div class="filters-main">
+          <label class="field">بحث برقم الجوال<input id="customer-query" type="search" inputmode="tel" dir="ltr" maxlength="20" autocomplete="off"></label>
+          <button type="submit" class="btn btn-primary">بحث</button>
+        </div>
+      </form>
+      <p id="customers-error" class="error" role="alert" hidden></p>
+      <p id="customers-notice" class="success" role="status" hidden></p>
+      <div id="customer-results" class="admin-list"></div>
+      <div class="records-pagination"><button id="customers-previous" type="button" class="btn btn-secondary" disabled>السابق</button><span id="customers-page" role="status"></span><button id="customers-next" type="button" class="btn btn-secondary" disabled>التالي</button></div>
+    </section>
     <section id="management-panel" hidden>
       <div class="dash-heading"><div><h1>إدارة المنيو</h1><p class="subtle">الأصناف والأسعار والأقسام</p></div></div>
 <div class="metrics"><div class="metric"><strong id="metric-products">—</strong><span>الأصناف</span></div><div class="metric"><strong id="metric-visible">—</strong><span>المتاحة</span></div><div class="metric"><strong id="metric-cats">—</strong><span>الأقسام</span></div></div>
@@ -120,6 +138,16 @@
 <p id="offers-error" class="error" role="alert" hidden></p>
 </div>
 </div>
+<form id="car-eligibility-form" class="car-eligibility">
+  <fieldset id="car-eligibility-fields" disabled>
+    <legend>أهلية الطلب من السيارة</legend>
+    <label class="field">الحد الأدنى للطلبات المحلية المكتملة<input id="car-min-local-orders" type="number" min="0" max="2147483647" step="1" inputmode="numeric" required></label>
+    <p class="field-hint">يُحسب الطلب المحلي بعد التسليم. الرقم ٠ يتيح طلب السيارة لكل الأرقام.</p>
+    <button type="submit" class="btn btn-primary">حفظ الحد الأدنى</button>
+  </fieldset>
+  <p id="car-eligibility-error" class="error" role="alert" hidden></p>
+  <p id="car-eligibility-notice" class="success" role="status" hidden></p>
+</form>
 </section>
 <section id="products-panel" class="panel">
 <div class="panel-title"><h2>المنتجات</h2><button id="add-product" class="btn btn-primary">+ إضافة منتج</button></div>
@@ -152,6 +180,23 @@
 </div>
 </section>
 </main>
+<dialog id="customer-dialog" class="dialog" aria-labelledby="customer-dialog-title">
+  <form id="customer-form">
+    <div class="dialog-head"><h2 id="customer-dialog-title">إضافة زبون</h2><button type="button" data-close="customer-dialog" aria-label="إغلاق">×</button></div>
+    <label class="field">رقم الجوال<input id="customer-phone" type="tel" inputmode="tel" autocomplete="off" dir="ltr" maxlength="20" required></label>
+    <label class="field flex-field"><input id="customer-car-enabled" type="checkbox">تفعيل الطلب من السيارة يدويًا</label>
+    <p class="field-hint">عند إيقاف التفعيل اليدوي، تعتمد الأهلية على عدد الطلبات المحلية المكتملة.</p>
+    <p id="customer-save-error" class="error" role="alert" hidden></p>
+    <div class="dialog-actions"><button type="button" data-close="customer-dialog" class="btn btn-secondary">إلغاء</button><button type="submit" class="btn btn-primary">حفظ الزبون</button></div>
+  </form>
+</dialog>
+<dialog id="customer-history-dialog" class="dialog order-dialog" aria-labelledby="customer-history-title">
+  <div class="dialog-head"><h2 id="customer-history-title">سجل طلبات الزبون</h2><button type="button" data-close="customer-history-dialog" aria-label="إغلاق">×</button></div>
+  <bdi id="customer-history-phone" dir="ltr"></bdi>
+  <p id="customer-history-error" class="error" role="alert" hidden></p>
+  <div id="customer-history-results" class="admin-list"></div>
+  <div class="records-pagination"><button id="customer-history-previous" type="button" class="btn btn-secondary" disabled>السابق</button><span id="customer-history-page" role="status"></span><button id="customer-history-next" type="button" class="btn btn-secondary" disabled>التالي</button></div>
+</dialog>
 <dialog id="product-dialog" class="dialog">
 <form id="product-form">
 <div class="dialog-head"><h2 id="product-dialog-title">إضافة منتج</h2><button type="button" data-close="product-dialog" aria-label="إغلاق">×</button></div>

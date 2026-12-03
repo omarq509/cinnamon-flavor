@@ -1,15 +1,7 @@
 "use strict";
 (() => {
-  const {make, formatNumber, priceNode} = CF;
+  const {make, formatNumber, priceNode, normalizePhone} = CF;
   const byId = id => document.getElementById(id);
-  const digits = value => value.replace(/[٠-٩]/g, char => "٠١٢٣٤٥٦٧٨٩".indexOf(char))
-    .replace(/[۰-۹]/g, char => "۰۱۲۳۴۵۶۷۸۹".indexOf(char));
-
-  function normalizePhone(value) {
-    const cleaned = digits(value).replace(/[\s()-]/g, "");
-    return cleaned.replace(/^(?:\+966|00966|966)(5[0-9]{8})$/, "0$1");
-  }
-
   function pickupText(details) {
     if (details.mode === "table") return "محلي · داخل المقهى";
     return "من السيارة · " + details.car_model + " · " + details.plate;
@@ -28,6 +20,9 @@
     const receipt = byId("order-receipt");
     const form = byId("order-method-form");
     const phone = byId("order-phone");
+    const methodSubmit = byId("order-method-submit");
+    const choices = byId("order-mode-options");
+    const methodTitle = byId("order-method-title");
     const plate = byId("order-plate");
     const car = byId("order-car");
     const send = byId("send-order");
@@ -40,6 +35,8 @@
     let optionsProductId = null;
     let reviewLines = [];
     let editing = false;
+    let eligiblePhone = null;
+    let lookupVersion = 0;
     let sending = false;
     let requestId = null;
     let requestSignature = "";
@@ -52,11 +49,31 @@
 
     function methodFields() {
       const mode = new FormData(form).get("mode");
-      byId("order-details").hidden = !mode;
-      phone.disabled = !mode;
-      byId("car-details").hidden = mode !== "car";
-      plate.required = car.required = mode === "car";
+      const showCar = eligiblePhone !== null && mode === "car";
+      byId("car-details").hidden = !showCar;
+      plate.required = car.required = showCar;
       plate.disabled = car.disabled = !plate.required;
+    }
+
+    function resetEligibility() {
+      lookupVersion += 1;
+      eligiblePhone = null;
+      choices.hidden = choices.disabled = true;
+      for (const option of choices.querySelectorAll("input")) option.checked = false;
+      methodTitle.textContent = "رقم جوالك";
+      methodSubmit.textContent = "متابعة";
+      methodSubmit.disabled = false;
+      methodFields();
+    }
+
+    function acceptPickup(mode, cleanPhone, plateText = null, carText = null) {
+      details = {mode, phone: cleanPhone, plate: plateText, car_model: carText};
+      methodDialog.close();
+      updateDock();
+      onStart();
+      if (editing) openCart();
+      else byId("menu-area").scrollIntoView({block: "start"});
+      editing = false;
     }
 
     function currentLines() {
@@ -112,7 +129,7 @@
     function openMethod() {
       if (!enabled) return;
       report("order-method-error");
-      methodFields();
+      resetEligibility();
       methodDialog.showModal();
     }
 
@@ -228,27 +245,54 @@
       if (details) openCart(); else openMethod();
     });
     form.addEventListener("change", methodFields);
-    form.addEventListener("submit", event => {
+    phone.addEventListener("input", () => {
+      resetEligibility();
+      report("order-method-error");
+    });
+    form.addEventListener("submit", async event => {
       event.preventDefault();
-      try {
-        if (!enabled) return;
+      if (!enabled || methodSubmit.disabled) return;
+      report("order-method-error");
+      const cleanPhone = normalizePhone(phone.value);
+      if (!/^05[0-9]{8}$/.test(cleanPhone)) {
+        report("order-method-error", "أدخل رقم جوال سعودي صحيحًا.");
+        return;
+      }
+      if (cleanPhone === eligiblePhone) {
         const mode = new FormData(form).get("mode");
-        const cleanPhone = normalizePhone(phone.value);
-        const plateText = plate.value.trim();
-        const carText = car.value.trim();
-        if (!["table", "car"].includes(mode)) throw Error("اختر طريقة الاستلام.");
-        if (!/^05[0-9]{8}$/.test(cleanPhone)) throw Error("أدخل رقم جوال سعودي صحيحًا.");
-        if (mode === "car" && (plateText.length < 2 || carText.length < 2)) throw Error("أدخل رقم اللوحة ونوع السيارة.");
-        details = {mode, phone: cleanPhone, plate: mode === "car" ? plateText : null,
-          car_model: mode === "car" ? carText : null};
-        methodDialog.close();
-        updateDock();
-        onStart();
-        if (editing) openCart();
-        else byId("menu-area").scrollIntoView({block: "start"});
-        editing = false;
-      } catch (error) {
-        report("order-method-error", error.message);
+        if (mode === "table") acceptPickup(mode, cleanPhone);
+        else if (mode === "car") {
+          const plateText = plate.value.trim(), carText = car.value.trim();
+          if (plateText.length < 2 || carText.length < 2) {
+            report("order-method-error", "أدخل رقم اللوحة ونوع السيارة.");
+            return;
+          }
+          acceptPickup(mode, cleanPhone, plateText, carText);
+        }
+        return;
+      }
+
+      const version = ++lookupVersion;
+      methodSubmit.disabled = true;
+      methodSubmit.textContent = "جارٍ التحقق…";
+      try {
+        const carAvailable = await CFOrders.canOrderFromCar(cleanPhone);
+        if (version !== lookupVersion || !methodDialog.open || !enabled) return;
+        if (!carAvailable) {
+          acceptPickup("table", cleanPhone);
+          return;
+        }
+        eligiblePhone = cleanPhone;
+        choices.hidden = choices.disabled = false;
+        methodTitle.textContent = "كيف تستلم طلبك؟";
+        choices.querySelector("input").focus();
+      } catch {
+        if (version === lookupVersion) report("order-method-error", "تعذّر التحقق من طريقة الاستلام. حاول مرة أخرى.");
+      } finally {
+        if (version === lookupVersion) {
+          methodSubmit.disabled = false;
+          methodSubmit.textContent = "متابعة";
+        }
       }
     });
     edit.addEventListener("click", () => {
@@ -257,6 +301,7 @@
       openMethod();
     });
     methodDialog.addEventListener("close", () => {
+      if (!methodDialog.open) resetEligibility();
       if (!editing) return;
       editing = false;
       if (details && !cartDialog.open) openCart();
@@ -323,6 +368,8 @@
         } else if (/CF_ORDER_(PRICE_CHANGED|UNAVAILABLE)/.test(message)) {
           try { await refreshMenu(); } catch {}
           openCart("تغيّرت الأسعار أو الخيارات المتاحة. راجع الطلب قبل إعادة الإرسال.");
+        } else if (message.includes("CF_CAR_NOT_ELIGIBLE")) {
+          report("cart-error", "الطلب من السيارة غير متاح لهذا الرقم حاليًا. عدّل طريقة الاستلام للمتابعة.");
         } else if (message.includes("CF_ORDER_RATE")) {
           report("cart-error", "أرسلت عدة طلبات خلال وقت قصير. حاول بعد دقيقة.");
         } else if (/CF_ORDER_(DETAILS|ITEMS)/.test(message)) {
@@ -342,6 +389,7 @@
         for (const dialog of [methodDialog, optionsDialog, cartDialog]) if (dialog.open) dialog.close();
         cart.clear(); details = null; requestId = null; requestSignature = ""; reviewLines = [];
         form.reset();
+        resetEligibility();
       }
       updateDock();
     }
