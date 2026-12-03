@@ -18,7 +18,6 @@
   function showLogin(){
     currentUser=null;
     CFOrdersAdmin.stop();
-    $("car-location-fields").disabled = true;
     $("login").hidden=false;
     $("dashboard").hidden=true;
     $("logout").hidden=true;
@@ -96,70 +95,10 @@
     "الطلبات مفعّلة · يمكن للزبائن الطلب من الموقع.", "منيو فقط · استقبال الطلبات متوقف.");
   const loadOffers = bindWebsiteSetting(CFSettings.offers, "offers-first", "offers",
     "قسم العروض يظهر أعلى المنيو.", "المنتجات المخفّضة تظهر ضمن أقسامها.");
-  const carLocationFields = {
-    car_branch_latitude: $("car-branch-latitude"),
-    car_branch_longitude: $("car-branch-longitude"),
-    car_radius_m: $("car-radius-m")
-  };
-  const carArea = CFCarArea.bind();
-  function showCarSettings(values) {
-    for (const [key, field] of Object.entries(carLocationFields)) field.value = values[key];
-    carArea.set(values);
-    $("car-area-saved").textContent = values.car_pickup_area
-      ? "التحقق يعمل حسب حدود المنطقة المحفوظة."
-      : "التحقق يعمل حسب المسافة من الفرع حتى تحفظ حدودًا على الخريطة.";
-  }
-  let loadingCarSettings = false;
-  async function loadCarSettings() {
-    if (loadingCarSettings || !$("car-location-fields").disabled) return;
-    loadingCarSettings = true;
-    error("car-location-save-error", "");
-    try {
-      const values = await CFSettings.carLocation.load();
-      if (currentUser?.role !== "owner") return;
-      showCarSettings(values);
-      $("car-location-fields").disabled = false;
-    } catch {
-      error("car-location-save-error", "تعذّر تحميل نطاق الطلب من السيارة. افتح الإعدادات مجددًا.");
-    } finally {
-      loadingCarSettings = false;
-    }
-  }
-  $("car-location-form").addEventListener("invalid", event => {
-    const advanced = event.target.closest("details");
-    if (advanced) advanced.open = true;
-  }, true);
-  $("car-location-form").addEventListener("submit", async event => {
-    event.preventDefault();
-    if (currentUser?.role !== "owner" || $("car-location-fields").disabled) return;
-    const values = Object.fromEntries(Object.entries(carLocationFields).map(([key, field]) => [key, field.valueAsNumber]));
-    error("car-location-save-status", "");
-    error("car-location-save-error", "");
-    try {
-      values.car_pickup_area = carArea.value();
-    } catch (err) {
-      error("car-location-save-error", err.message);
-      return;
-    }
-    $("car-location-fields").disabled = true;
-    try {
-      showCarSettings(await CFSettings.carLocation.save(values));
-      error("car-location-save-status", values.car_pickup_area ? "تم حفظ حدود منطقة الاستلام." : "تم حفظ نطاق المسافة حول الفرع.");
-    } catch (err) {
-      error("car-location-save-error", err.message?.includes("CF_CAR_AREA_INVALID")
-        ? "حدود المنطقة غير صالحة. تأكد من ترتيب النقاط حول المواقف بدون تقاطع."
-        : "تعذّر تأكيد حفظ النطاق. حاول مجددًا.");
-    } finally {
-      $("car-location-fields").disabled = currentUser?.role !== "owner";
-    }
-  });
   function loadWebsiteSettings() {
-    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadCarSettings()]);
+    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers()]);
   }
-  document.querySelector('[data-panel="website-settings-panel"]').addEventListener("click", () => {
-    loadWebsiteSettings();
-    requestAnimationFrame(carArea.refresh);
-  });
+  document.querySelector('[data-panel="website-settings-panel"]').addEventListener("click", loadWebsiteSettings);
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});
   document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>{for(const t of document.querySelectorAll("[data-panel]")){const yes=t===b;t.classList.toggle("current",yes);t.setAttribute("aria-pressed",String(yes));$(t.dataset.panel).hidden=!yes;}});
   document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).close());
