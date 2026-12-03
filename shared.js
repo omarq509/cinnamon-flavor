@@ -47,7 +47,7 @@
   function productPriceNode(product) {
     const discounted = offerPrice(product);
     if (discounted === null) return priceNode(product.price);
-    const prices = make("div", "offer-prices");
+    const prices = make("span", "offer-prices");
     const current = make("span", "offer-current");
     current.append(make("span", "sr-only", "السعر بعد العرض"), priceNode(discounted));
     const before = make("del", "offer-original");

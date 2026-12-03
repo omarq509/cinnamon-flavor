@@ -7,19 +7,20 @@
 <meta name="theme-color" content="#253722">
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css?build=customer-pickup-1">
+<link rel="stylesheet" href="../style.css?build=cashier-1">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
-<script defer src="../shared.js?build=customer-pickup-1"></script>
-<script defer src="../site-settings.js?build=customer-pickup-1"></script>
-<script defer src="../options.js?build=customer-pickup-1"></script>
-<script defer src="../orders-core.js?build=customer-pickup-1"></script>
-<script defer src="../orders-api.js?build=customer-pickup-1"></script>
-<script defer src="orders-admin.js?build=customer-pickup-1"></script>
-<script defer src="options-admin.js?build=customer-pickup-1"></script>
-<script defer src="customers-admin.js?build=customer-pickup-1"></script>
-<script defer src="admin.js?build=customer-pickup-1"></script>
+<script defer src="../shared.js?build=cashier-1"></script>
+<script defer src="../site-settings.js?build=cashier-1"></script>
+<script defer src="../options.js?build=cashier-1"></script>
+<script defer src="../orders-core.js?build=cashier-1"></script>
+<script defer src="../orders-api.js?build=cashier-1"></script>
+<script defer src="orders-admin.js?build=cashier-1"></script>
+<script defer src="options-admin.js?build=cashier-1"></script>
+<script defer src="customers-admin.js?build=cashier-1"></script>
+<script defer src="cashier.js?build=cashier-1"></script>
+<script defer src="admin.js?build=cashier-1"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top"><div class="wrap"><div class="admin-brand"><span class="mini-mark" aria-hidden="true"></span><span>سينامون فليفر<small>لوحة المدير</small></span></div><div class="admin-actions"><label id="preview-role-label" hidden>معاينة <select id="preview-role"><option value="owner">مدير</option><option value="staff">موظف</option></select></label><a href="../" target="_blank" rel="noopener">عرض المنيو ↗</a><button id="logout" hidden>خروج</button></div></div></header>
@@ -41,6 +42,7 @@
     <button type="button" class="manager-tab current" data-manager-view="orders-panel" aria-current="page">الطلبات <span id="new-order-count" class="manager-count" hidden></span></button>
     <button type="button" class="manager-tab" data-manager-view="invoices-panel">المعلومات والفواتير</button>
     <button type="button" class="manager-tab" data-manager-view="customers-panel" hidden>الزبائن</button>
+    <button type="button" class="manager-tab" data-manager-view="cashier-panel">الكاشير</button>
     <button type="button" class="manager-tab" data-manager-view="management-panel">الإدارة</button>
   </nav>
   <div class="manager-content">
@@ -117,6 +119,42 @@
       <div id="customer-results" class="admin-list"></div>
       <div class="records-pagination"><button id="customers-previous" type="button" class="btn btn-secondary" disabled>السابق</button><span id="customers-page" role="status"></span><button id="customers-next" type="button" class="btn btn-secondary" disabled>التالي</button></div>
     </section>
+    <section id="cashier-panel" class="panel cashier-panel" hidden>
+      <div class="panel-title records-heading"><h1>الكاشير</h1>
+        <button id="cashier-refresh" type="button" class="btn btn-secondary">تحديث الأصناف</button>
+      </div>
+      <p id="cashier-menu-error" class="error" role="alert" hidden></p>
+      <div class="cashier-workspace">
+        <div class="cashier-catalog">
+          <div class="filter-row">
+            <label class="field">بحث عن صنف<input id="cashier-search" type="search" autocomplete="off"></label>
+            <label class="field">القسم<select id="cashier-category"><option value="">كل الأقسام</option></select></label>
+          </div>
+          <div id="cashier-products" class="cashier-products"></div>
+        </div>
+        <section class="cashier-basket" aria-labelledby="cashier-basket-title">
+          <h2 id="cashier-basket-title">البيع الحالي</h2>
+          <div id="cashier-cart" class="cart-items"></div>
+          <div class="order-total"><strong>الإجمالي</strong><span id="cashier-total"></span></div>
+          <form id="cashier-form">
+            <fieldset id="cashier-sale-fields">
+              <label class="field">رقم الجوال (اختياري)<input id="cashier-phone" type="tel" inputmode="tel" autocomplete="off" dir="ltr" placeholder="05XXXXXXXX" maxlength="20"></label>
+              <fieldset class="order-methods cashier-payments">
+                <legend>طريقة الدفع</legend>
+                <label><input type="radio" name="cashier-payment" value="cash" required><span>نقدي</span></label>
+                <label><input type="radio" name="cashier-payment" value="card" required><span>شبكة</span></label>
+              </fieldset>
+              <button id="cashier-save" type="submit" class="btn btn-primary btn-block" disabled>حفظ البيع</button>
+            </fieldset>
+            <p id="cashier-error" class="error" role="alert" hidden></p>
+          </form>
+          <div id="cashier-receipt" class="cashier-receipt-summary" hidden>
+            <p id="cashier-success" class="success" role="status"></p>
+            <button id="cashier-open-receipt" type="button" class="btn btn-secondary">عرض الإيصال وطباعته</button>
+          </div>
+        </section>
+      </div>
+    </section>
     <section id="management-panel" hidden>
       <div class="dash-heading"><div><h1>إدارة المنيو</h1><p class="subtle">الأصناف والأسعار والأقسام</p></div></div>
 <div class="metrics"><div class="metric"><strong id="metric-products">—</strong><span>الأصناف</span></div><div class="metric"><strong id="metric-visible">—</strong><span>المتاحة</span></div><div class="metric"><strong id="metric-cats">—</strong><span>الأقسام</span></div></div>
@@ -180,6 +218,16 @@
 </div>
 </section>
 </main>
+<dialog id="cashier-options-dialog" class="dialog order-dialog" aria-labelledby="cashier-options-title">
+  <div class="dialog-head"><h2 id="cashier-options-title">خيارات الصنف</h2><button type="button" data-close="cashier-options-dialog" aria-label="إغلاق">×</button></div>
+  <p id="cashier-options-product" class="subtle"></p>
+  <form id="cashier-options-form">
+    <div id="cashier-options-groups"></div>
+    <div class="order-total"><strong>سعر الوحدة</strong><span id="cashier-options-price"></span></div>
+    <p id="cashier-options-error" class="error" role="alert" hidden></p>
+    <button type="submit" class="btn btn-primary btn-block">أضف للبيع</button>
+  </form>
+</dialog>
 <dialog id="customer-dialog" class="dialog" aria-labelledby="customer-dialog-title">
   <form id="customer-form">
     <div class="dialog-head"><h2 id="customer-dialog-title">إضافة زبون</h2><button type="button" data-close="customer-dialog" aria-label="إغلاق">×</button></div>
@@ -269,6 +317,7 @@
 <button class="btn btn-primary btn-block" type="submit">حفظ الربط</button>
 </form></dialog>
 <dialog id="invoice-dialog" class="dialog order-dialog" aria-labelledby="invoice-title">
+  <p class="cashier-print-brand">سينامون فليفر</p>
   <div class="dialog-head"><h2 id="invoice-title">تفاصيل الفاتورة</h2><button type="button" id="print-invoice" class="btn btn-secondary">طباعة</button><button type="button" id="close-invoice" aria-label="إغلاق">×</button></div>
   <dl id="invoice-info" class="invoice-info"></dl>
   <div class="invoice-items-wrap">
@@ -278,7 +327,7 @@
     </table>
   </div>
   <div class="order-total"><strong>الإجمالي</strong><span id="invoice-total"></span></div>
-  <h3>سجل حالة الطلب</h3><ol id="invoice-history" class="invoice-history"></ol>
+  <h3 id="invoice-history-title">سجل حالة الطلب</h3><ol id="invoice-history" class="invoice-history"></ol>
 </dialog>
 <dialog id="chart-dialog" class="dialog chart-dialog" aria-labelledby="chart-title">
 <div class="dialog-head"><h2 id="chart-title">الرسم البياني لنتائج البحث</h2><button type="button" data-close="chart-dialog" aria-label="إغلاق">×</button></div>

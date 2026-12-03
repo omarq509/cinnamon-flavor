@@ -459,3 +459,36 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
   .customer-row { align-items:flex-start; flex-direction:column }
   .customer-row .row-buttons { justify-content:flex-start }
 }
+
+.cashier-workspace { display:grid; gap:1.1rem; grid-template-columns:minmax(0,1.4fr) minmax(16rem,1fr); align-items:start }
+.cashier-basket { background:#f5f3ec; border:1px solid var(--line); border-radius:14px; padding:.9rem; min-width:0 }
+.cashier-basket h2 { margin:0 0 .65rem; color:var(--green); font-size:1.15rem }
+.cashier-catalog .filter-row { grid-template-columns:minmax(0,1fr) minmax(8rem,.6fr); gap:.7rem; margin-bottom:.8rem }
+.cashier-catalog .filter-row .field { margin:0 }
+.cashier-products { display:grid; grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr)); gap:.65rem }
+.cashier-product { border:1px solid var(--line); padding:.45rem; border-radius:12px; background:var(--white); display:grid; gap:.4rem; text-align:start; color:var(--ink); min-width:0 }
+.cashier-product:hover:not(:disabled) { border-color:var(--green); box-shadow:0 2px 7px #21372e17 }
+.cashier-product strong { padding-inline:.2rem; overflow-wrap:anywhere }
+.cashier-product .price { margin-inline:.2rem }
+.cashier-photo { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:7px; background:#eeeadf }
+.cashier-product-no-photo { padding-block:.8rem; align-content:center }
+.cashier-product .offer-prices { padding-inline:.2rem }
+.cashier-basket .cart-items { max-height:21rem; overflow:auto; padding-inline-end:.2rem }
+.cashier-basket .cart-line { gap:.55rem }
+.cashier-basket .cart-line-name { min-width:0; overflow-wrap:anywhere }
+#cashier-sale-fields { margin:0; padding:0; border:0; min-width:0 }
+.cashier-payments { margin-bottom:.7rem }
+.cashier-payments legend { font-weight:700; padding:0 }
+.cashier-receipt-summary { margin-top:.7rem }
+.cashier-print-brand { display:none }
+@media(max-width:780px) {
+  .cashier-workspace { grid-template-columns:1fr }
+}
+@media(max-width:440px) {
+  .cashier-products { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .cashier-catalog .filter-row { grid-template-columns:minmax(0,1fr) minmax(6rem,.65fr) }
+}
+@media print {
+  #invoice-dialog.cashier-receipt .cashier-print-brand { display:block; font-weight:700; margin:0 0 .5rem }
+  #invoice-dialog.cashier-receipt #invoice-history-title, #invoice-dialog.cashier-receipt #invoice-history { display:none }
+}

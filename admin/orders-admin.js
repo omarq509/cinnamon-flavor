@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   const {make, priceNode, formatNumber} = CF;
-  const {statusLabels, modes, bucketLabel} = CFOrderCore;
+  const {statusLabels, modes, orderMode, paymentLabels, bucketLabel} = CFOrderCore;
   const byId = id => document.getElementById(id);
   const numberFormat = new Intl.NumberFormat("ar-SA", {maximumFractionDigits: 2});
   const dates = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Riyadh"});
@@ -91,7 +91,7 @@
     if (column === "total") return priceNode(order.total_halalas / 100);
     const text = {
       number: "#" + formatNumber.format(order.number), date: dates.format(new Date(order.created_at)),
-      mode: modes[order.mode], phone: order.phone, car: order.mode === "car" ? pickup(order) : "—",
+      mode: orderMode(order), phone: order.phone || "—", car: order.mode === "car" ? pickup(order) : "—",
       status: statusLabels[order.status], units: formatNumber.format(units(order))
     }[column];
     const node = make(column === "phone" ? "bdi" : "span", column === "status" ? "order-status " + order.status : "", text);
@@ -202,9 +202,13 @@
   }
 
   function invoiceContent(order) {
-    byId("invoice-title").textContent = "فاتورة طلب #" + formatNumber.format(order.number);
+    const cashier = order.source === "cashier";
+    byId("invoice-dialog").classList.toggle("cashier-receipt", cashier);
+    byId("invoice-title").textContent = (cashier ? "إيصال بيع #" : "فاتورة طلب #") + formatNumber.format(order.number);
     const entries = [["الإنشاء بتوقيت السعودية", dates.format(new Date(order.created_at))],
-      ["الاستلام", modes[order.mode]], ["رقم الجوال", order.phone], ["الحالة", statusLabels[order.status]]];
+      [cashier ? "المصدر" : "الاستلام", orderMode(order)], ["الحالة", statusLabels[order.status]]];
+    if (order.phone) entries.push(["رقم الجوال", order.phone]);
+    if (cashier) entries.push(["طريقة الدفع", paymentLabels[order.payment_method]]);
     if (order.mode === "car") entries.push(["رقم اللوحة", order.plate], ["نوع السيارة", order.car_model]);
     if (order.table_number) entries.push(["رقم الطاولة المسجل", formatNumber.format(order.table_number)]);
     byId("invoice-info").replaceChildren(...entries.map(([label, text]) => {
@@ -370,6 +374,7 @@
       byId(control.dataset.managerView).hidden = !active;
     }
     if (view === "customers-panel") CFCustomersAdmin.refresh();
+    else if (view === "cashier-panel") CFCashier.refresh();
     else if (view !== "management-panel") refresh(prefix);
   }
   for (const control of document.querySelectorAll("[data-manager-view]")) control.onclick = () => select(control.dataset.managerView);

@@ -19,6 +19,7 @@
     currentUser=null;
     CFOrdersAdmin.stop();
     CFCustomersAdmin.setOwner(false);
+    CFCashier.setUser(null);
     $("car-eligibility-fields").disabled = true;
     $("login").hidden=false;
     $("dashboard").hidden=true;
@@ -31,6 +32,7 @@
     document.querySelector('[data-manager-view="management-panel"]').hidden = identity.role !== "owner";
     document.querySelector('[data-manager-view="customers-panel"]').hidden = identity.role !== "owner";
     CFCustomersAdmin.setOwner(identity.role === "owner");
+    CFCashier.setUser(currentUser);
     $("preview-role-label").hidden = !preview;
     $("preview-sample-orders").hidden = identity.role !== "owner";
     $("login").hidden = true;

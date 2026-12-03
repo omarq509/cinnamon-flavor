@@ -54,6 +54,7 @@
       const rows = new Map();
       for (const customer of previewCustomers()) rows.set(customer.phone, {order_count: 0, completed_local: 0, ...customer});
       for (const order of localOrders()) {
+        if (!order.phone) continue;
         const row = rows.get(order.phone) || {phone: order.phone, order_count: 0, completed_local: 0, car_enabled_manually: false};
         row.order_count++;
         if (order.mode === "table" && order.status === "delivered") row.completed_local++;
@@ -83,18 +84,21 @@
       return {rows: orders.slice(offset, offset + 20), count: orders.length};
     }
     const {data, count, error} = await client.from("cf_orders")
-      .select("number,created_at,mode,status,total_halalas", {count:"exact"}).eq("phone", phone)
+      .select("number,created_at,mode,status,total_halalas,source", {count:"exact"}).eq("phone", phone)
       .order("created_at", {ascending:false}).order("number", {ascending:false}).range(offset, offset + 19);
     if (error) throw error;
     return {rows: data, count};
   }
 
-  async function place(details, items, total, requestId) {
-    if (preview && window.CFSettings && !CFSettings.enabled()) throw Error("CF_ORDER_DISABLED");
-    if (preview) return lockedWrite(async () => {
+  function placePreview(details, items, total, requestId) {
+    return lockedWrite(async () => {
       const orders = localOrders();
       const existing = orders.find(order => order.request_id === requestId);
-      if (existing?.tracking_token) return {number: existing.number, token: existing.tracking_token};
+      if (existing) {
+        if (existing.phone !== details.phone || (existing.source || "web") !== (details.source || "web")
+          || (existing.payment_method ?? null) !== (details.payment_method ?? null)) throw Error("CF_ORDER_DETAILS");
+        return {number: existing.number, token: existing.tracking_token};
+      }
       if (details.mode === "car" && !await canOrderFromCar(details.phone)) throw Error("CF_CAR_NOT_ELIGIBLE");
       const menu = await CF.loadMenu();
       const priced = items.map(item => {
@@ -111,17 +115,41 @@
       const token = crypto.randomUUID(), now = new Date().toISOString();
       orders.unshift({...details, request_id: requestId, tracking_token: token, number,
         created_at: now, status: "new", version: 1, items: priced, total_halalas: total,
-        history: [{status: "new", at: now, actor: "الزبون"}]});
+        history: [{status: "new", at: now, actor: details.source === "cashier" ? "الكاشير" : "الزبون"}]});
       saveOrders(orders);
       return {number, token};
     });
+  }
+
+  function orderItems(items) {
+    return items.map(({product_id, selections, quantity}) => ({
+      product_id, option_ids: (selections || []).map(choice => choice.id), quantity
+    }));
+  }
+
+  async function place(details, items, total, requestId) {
+    if (preview) {
+      if (!CFSettings.enabled()) throw Error("CF_ORDER_DISABLED");
+      return placePreview(details, items, total, requestId);
+    }
     if (!client) throw Error("تعذّر الاتصال بخدمة الطلبات. حاول مرة أخرى.");
     const {data, error} = await client.rpc("cf_place_order", {
       p_request_id: requestId, p_mode: details.mode, p_phone: details.phone,
       p_plate: details.plate, p_car_model: details.car_model,
-      p_items: items.map(({product_id, selections, quantity}) => ({
-        product_id, option_ids: (selections || []).map(choice => choice.id), quantity
-      })), p_total_halalas: total
+      p_items: orderItems(items), p_total_halalas: total
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  async function placeCashier(details, items, total, requestId) {
+    if (preview) {
+      const order = await placePreview({...details, mode:"table", source:"cashier", plate:null, car_model:null}, items, total, requestId);
+      return order.number;
+    }
+    const {data, error} = await client.rpc("cf_place_cashier_order", {
+      p_request_id: requestId, p_phone: details.phone, p_items: orderItems(items),
+      p_total_halalas: total, p_payment_method: details.payment_method
     });
     if (error) throw error;
     return data;
@@ -168,7 +196,7 @@
 
   async function get(number) {
     if (preview) return localOrders().find(order => order.number === number);
-    const {data, error} = await client.from("cf_orders").select("number,created_at,mode,phone,plate,car_model,table_number,status,items,total_halalas,version,history").eq("number", number).maybeSingle();
+    const {data, error} = await client.from("cf_orders").select("number,created_at,mode,phone,plate,car_model,table_number,status,items,total_halalas,version,history,source,payment_method").eq("number", number).maybeSingle();
     if (error) throw error;
     return data;
   }
@@ -256,6 +284,6 @@
     };
   }
 
-  window.CFOrders = {canOrderFromCar, searchCustomers, saveCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl, rememberTracking,
+  window.CFOrders = {placeCashier, canOrderFromCar, searchCustomers, saveCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl, rememberTracking,
     latestTracking, validTrackingToken, statusLabels, transitions};
 })();

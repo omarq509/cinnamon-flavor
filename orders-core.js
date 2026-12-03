@@ -2,6 +2,10 @@
 (() => {
   const statusLabels = {new: "جديد", preparing: "قيد التجهيز", delivered: "تم التسليم"};
   const modes = {table: "محلي", car: "من السيارة"};
+  const paymentLabels = {cash:"نقدي", card:"شبكة"};
+  function orderMode(order) {
+    return order.source === "cashier" ? "من الكاشير" : modes[order.mode];
+  }
   function normalize(value) {
     return String(value ?? "").toLowerCase()
       .replace(/[٠-٩]/g, char => String("٠١٢٣٤٥٦٧٨٩".indexOf(char)))
@@ -60,18 +64,19 @@
     const buckets = new Map();
     const phones = new Set();
     for (const order of matched) {
-      phones.add(order.phone);
+      if (order.phone) phones.add(order.phone);
       summary.total_halalas += order.total_halalas;
       summary.units += order.items.reduce((sum, row) => sum + row.quantity, 0);
       summary[order.status]++;
       const key = bucketKey(order, filter.group_by);
       const value = buckets.get(key) || {key, count: 0, total_halalas: 0, uniquePhones: new Set()};
-      value.uniquePhones.add(order.phone); value.count++; value.total_halalas += order.total_halalas; buckets.set(key, value);
+      if (order.phone) value.uniquePhones.add(order.phone);
+      value.count++; value.total_halalas += order.total_halalas; buckets.set(key, value);
     }
     summary.phones = phones.size;
     return {summary, new_count: orders.filter(order => order.status === "new").length, rows: matched.slice((page - 1) * pageSize, page * pageSize),
       buckets: [...buckets.values()].map(({uniquePhones, ...bucket}) => ({...bucket, phones: uniquePhones.size})).sort((a, b) => a.key.localeCompare(b.key)),
       latest_number: orders.reduce((maximum, order) => Math.max(maximum, order.number), 0)};
   }
-  window.CFOrderCore = {normalize, itemText, search, validateFilter, bucketLabel, statusLabels, modes};
+  window.CFOrderCore = {orderMode, paymentLabels, normalize, itemText, search, validateFilter, bucketLabel, statusLabels, modes};
 })();

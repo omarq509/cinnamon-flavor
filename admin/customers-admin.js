@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   const {make, formatNumber, normalizePhone, priceNode} = CF;
-  const {modes, statusLabels} = CFOrderCore;
+  const {orderMode, statusLabels} = CFOrderCore;
   const byId = id => document.getElementById(id);
   const dates = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {
     dateStyle:"medium", timeStyle:"short", timeZone:"Asia/Riyadh"
@@ -97,7 +97,7 @@
         const row = make("article", "admin-row");
         const main = make("div", "row-main");
         main.append(make("h3", "", "طلب " + formatNumber.format(order.number)),
-          make("small", "", displayDate(order.created_at) + " · " + modes[order.mode] + " · " + statusLabels[order.status]),
+          make("small", "", displayDate(order.created_at) + " · " + orderMode(order) + " · " + statusLabels[order.status]),
           priceNode(order.total_halalas / 100));
         row.append(main, button("التفاصيل", () => CFOrdersAdmin.openInvoice(order.number,
           () => message("customer-history-error", "تعذّر فتح تفاصيل الطلب."))));
