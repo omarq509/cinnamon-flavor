@@ -101,6 +101,8 @@
     "الطلبات مفعّلة · يمكن للزبائن الطلب من الموقع.", "منيو فقط · استقبال الطلبات متوقف.");
   const loadOffers = bindWebsiteSetting(CFSettings.offers, "offers-first", "offers",
     "قسم العروض يظهر أعلى المنيو.", "المنتجات المخفّضة تظهر ضمن أقسامها.");
+  const loadCashierShifts = bindWebsiteSetting(CFSettings.shifts, "cashier-shifts-enabled", "cashier-shifts",
+    "الورديات مفعّلة · يلزم فتح وردية لحفظ البيع.", "الورديات متوقفة · يمكن حفظ البيع دون فتح وردية.");
   const eligibilityFields = $("car-eligibility-fields");
   const minimumOrders = $("car-min-local-orders");
   let readingMinimum = false;
@@ -137,7 +139,7 @@
     }
   });
   function loadWebsiteSettings() {
-    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadCarMinimum()]);
+    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadCashierShifts(), loadCarMinimum()]);
   }
   document.querySelector('[data-panel="website-settings-panel"]').addEventListener("click", loadWebsiteSettings);
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});

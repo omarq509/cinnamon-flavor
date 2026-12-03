@@ -7,21 +7,21 @@
 <meta name="theme-color" content="#253722">
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css?build=cashier-shift-1">
+<link rel="stylesheet" href="../style.css?build=shift-toggle-1">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
-<script defer src="../shared.js?build=cashier-shift-1"></script>
-<script defer src="../site-settings.js?build=cashier-shift-1"></script>
-<script defer src="../options.js?build=cashier-shift-1"></script>
-<script defer src="../orders-core.js?build=cashier-shift-1"></script>
-<script defer src="../orders-api.js?build=cashier-shift-1"></script>
-<script defer src="orders-admin.js?build=cashier-shift-1"></script>
-<script defer src="options-admin.js?build=cashier-shift-1"></script>
-<script defer src="customers-admin.js?build=cashier-shift-1"></script>
-<script defer src="cashier-shifts.js?build=cashier-shift-1"></script>
-<script defer src="cashier.js?build=cashier-shift-1"></script>
-<script defer src="admin.js?build=cashier-shift-1"></script>
+<script defer src="../shared.js?build=shift-toggle-1"></script>
+<script defer src="../site-settings.js?build=shift-toggle-1"></script>
+<script defer src="../options.js?build=shift-toggle-1"></script>
+<script defer src="../orders-core.js?build=shift-toggle-1"></script>
+<script defer src="../orders-api.js?build=shift-toggle-1"></script>
+<script defer src="orders-admin.js?build=shift-toggle-1"></script>
+<script defer src="options-admin.js?build=shift-toggle-1"></script>
+<script defer src="customers-admin.js?build=shift-toggle-1"></script>
+<script defer src="cashier-shifts.js?build=shift-toggle-1"></script>
+<script defer src="cashier.js?build=shift-toggle-1"></script>
+<script defer src="admin.js?build=shift-toggle-1"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top">
@@ -190,6 +190,12 @@
 <p id="offers-help" class="subtle">اعرض المنتجات المخفّضة في قسم «العروض» أعلى المنيو.</p>
 <p id="offers-status" role="status" aria-live="polite">جارٍ تحميل الإعداد…</p>
 <p id="offers-error" class="error" role="alert" hidden></p>
+</div>
+<div class="ordering-setting">
+<label class="ordering-switch"><input id="cashier-shifts-enabled" type="checkbox" role="switch" aria-describedby="cashier-shifts-help cashier-shifts-status" disabled><span>ورديات الكاشير</span></label>
+<p id="cashier-shifts-help" class="subtle">عند إيقافها، البيع متاح دون فتح وردية. الورديات المفتوحة تستمر حتى يقفلها الموظف.</p>
+<p id="cashier-shifts-status" role="status" aria-live="polite">جارٍ تحميل الإعداد…</p>
+<p id="cashier-shifts-error" class="error" role="alert" hidden></p>
 </div>
 </div>
 <form id="car-eligibility-form" class="car-eligibility">

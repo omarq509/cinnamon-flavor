@@ -99,9 +99,8 @@
     });
     byId("cashier-cart").replaceChildren(...(rows.length ? rows : [make("p", "empty", "اختر صنفًا لبدء البيع.")]));
     byId("cashier-total").replaceChildren(valid || !entries.length ? priceNode(total / 100) : make("span", "", "راجع الأصناف"));
-    const needsShift = !shifts.activeId() && !requestShiftId;
-    save.disabled = saving || !valid || shifts.working() || needsShift;
-    byId("cashier-save-hint").hidden = !needsShift;
+    save.disabled = saving || !valid || shifts.working() || (!shifts.canSave() && !requestId);
+    byId("cashier-save-hint").hidden = !shifts.needsShift();
   }
 
   function canAdd(key) {
@@ -248,8 +247,8 @@
     const signature = JSON.stringify([details, items, total]);
     if (signature !== requestSignature) {
       const shiftId = shifts.activeId();
-      if (!shiftId) {
-        message("cashier-error","افتح وردية لحفظ البيع.");
+      if (!shifts.canSave()) {
+        message("cashier-error",shifts.needsShift() ? "افتح وردية لحفظ البيع." : "حدّث حالة الورديات ثم أعد المحاولة.");
         return;
       }
       requestId = crypto.randomUUID();
@@ -285,8 +284,15 @@
     }
   });
 
+  CFSettings.shifts.subscribe(() => {
+    if (user && !byId("cashier-panel").hidden) shifts.refresh();
+  });
+
   window.CFCashier = {
-    refresh() { return Promise.all([refresh(),shifts.refresh()]); },
+    refresh() {
+      CFSettings.shifts.watch();
+      return Promise.all([refresh(),shifts.refresh()]);
+    },
     setUser(value) {
       user = value;
       session++; menuVersion++;
