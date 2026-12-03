@@ -35,6 +35,7 @@
     const closeCart = cartDialog.querySelector("[data-order-close]");
     const summary = byId("order-dock-summary");
     const cart = new Map();
+    let enabled = window.CFSettings ? CFSettings.enabled() : true;
     let details = null;
     let optionsProductId = null;
     let reviewLines = [];
@@ -74,7 +75,7 @@
     }
 
     function updateDock() {
-      dock.hidden = !CF.preview && !CF.client;
+      dock.hidden = !enabled || (!CF.preview && !CF.client);
       const {lines} = currentLines();
       const units = lines.reduce((sum, item) => sum + item.quantity, 0);
       summary.hidden = units === 0;
@@ -109,12 +110,14 @@
     }
 
     function openMethod() {
+      if (!enabled) return;
       report("order-method-error");
       methodFields();
       methodDialog.showModal();
     }
 
     function openOptions(product, availableGroups) {
+      if (!enabled) return;
       optionsProductId = product.id;
       byId("options-product").textContent = product.name;
       report("options-error");
@@ -162,6 +165,7 @@
     byId("options-form").addEventListener("change", updateOptionPrice);
     byId("options-form").addEventListener("submit", event => {
       event.preventDefault();
+      if (!enabled) return;
       const product = products().find(item => item.id === optionsProductId);
       try {
         if (!product) throw Error("هذا المنتج لم يعد متاحًا.");
@@ -178,6 +182,7 @@
     }
 
     function openCart(message = "") {
+      if (!enabled) return;
       const {lines, missing} = currentLines();
       missing.forEach(id => cart.delete(id));
       updateDock();
@@ -217,14 +222,16 @@
       if (!cartDialog.open) cartDialog.showModal();
     }
 
-    start.addEventListener("click", () => {
-      if (details) openCart();
-      else openMethod();
+    start.addEventListener("click", async () => {
+      try { await CFSettings.load(); } catch { return; }
+      if (!enabled) return;
+      if (details) openCart(); else openMethod();
     });
     form.addEventListener("change", methodFields);
     form.addEventListener("submit", event => {
       event.preventDefault();
       try {
+        if (!enabled) return;
         const mode = new FormData(form).get("mode");
         const cleanPhone = normalizePhone(phone.value);
         const plateText = plate.value.trim();
@@ -268,14 +275,14 @@
 
     function setSending(pending) {
       sending = pending;
-      send.disabled = pending || cart.size === 0;
+      send.disabled = pending || !enabled || cart.size === 0;
       send.textContent = pending ? "جارٍ الإرسال…" : "إرسال الطلب";
       edit.disabled = closeCart.disabled = pending;
       byId("cart-items").querySelectorAll("button").forEach(button => { button.disabled = pending; });
     }
 
     send.addEventListener("click", async () => {
-      if (sending || !details) return;
+      if (sending || !details || !enabled) return;
       const {lines, missing} = currentLines();
       if (missing.length || JSON.stringify(lines) !== JSON.stringify(reviewLines)) {
         openCart("تغيّر المنيو. راجع الأصناف والإجمالي ثم أرسل الطلب.");
@@ -285,6 +292,8 @@
       setSending(true);
       report("cart-error");
       try {
+        await CFSettings.load();
+        if (!CFSettings.enabled()) throw Error("CF_ORDER_DISABLED");
         const signature = JSON.stringify([details, lines]);
         if (signature !== requestSignature) {
           requestId = crypto.randomUUID();
@@ -306,7 +315,12 @@
         receipt.showModal();
       } catch (error) {
         const message = error.message || "";
-        if (/CF_ORDER_(PRICE_CHANGED|UNAVAILABLE)/.test(message)) {
+        if (message.includes("CF_ORDER_DISABLED")) {
+          setEnabled(false); onStart();
+          const notice = byId("menu-message");
+          notice.hidden = false; notice.textContent = "استقبال الطلبات متوقف حاليًا. يمكنك تصفح المنيو ومتابعة طلبك السابق.";
+          CFSettings.load().catch(() => {});
+        } else if (/CF_ORDER_(PRICE_CHANGED|UNAVAILABLE)/.test(message)) {
           try { await refreshMenu(); } catch {}
           openCart("تغيّرت الأسعار أو الخيارات المتاحة. راجع الطلب قبل إعادة الإرسال.");
         } else if (message.includes("CF_ORDER_RATE")) {
@@ -321,16 +335,27 @@
       }
     });
 
+    function setEnabled(value) {
+      enabled = value;
+      if (!enabled) {
+        editing = false;
+        for (const dialog of [methodDialog, optionsDialog, cartDialog]) if (dialog.open) dialog.close();
+        cart.clear(); details = null; requestId = null; requestSignature = ""; reviewLines = [];
+        form.reset();
+      }
+      updateDock();
+    }
     updateDock();
     return {
-      updateDock,
+      updateDock, setEnabled,
       productAction(product, availableGroups) {
-        if (!details) return null;
+        if (!enabled || !details) return null;
         const hasOptions = availableGroups.length > 0;
         const action = make("button", "btn btn-secondary add-to-order", hasOptions ? "اختر الخيارات" : "+ إضافة");
         action.type = "button";
         action.setAttribute("aria-label", hasOptions ? "خيارات " + product.name : "أضف " + product.name + " للطلب");
         action.addEventListener("click", () => {
+          if (!enabled) return;
           if (hasOptions) openOptions(product, availableGroups);
           else if (changeQuantity(product.id, [], 1)) announce(product.name);
           else openCart("بلغت الحد الأعلى للكمية.");

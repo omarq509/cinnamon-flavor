@@ -86,12 +86,15 @@
     message.hidden=false;message.textContent="تعذّر تحديث القائمة حاليًا. الأسعار المعروضة من النسخة المتاحة على هذا الجهاز.";
   }
   try{selected=decodeURIComponent(location.hash.slice(1));}catch{}
+  try { await CFSettings.load(); } catch {}
   checkout = CFCheckout.bind({
     products: () => data.products,
     groups: () => data.groups || [],
     onStart: display,
     refreshMenu: async () => { data = await loadMenu(false); display(); }
   });
+  CFSettings.subscribe(enabled => { checkout.setEnabled(enabled); display(); });
+  CFSettings.watch();
   display();
   if(CF.preview){
     window.addEventListener("storage", async event => {

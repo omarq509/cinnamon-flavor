@@ -7,17 +7,18 @@
 <meta name="theme-color" content="#253722">
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css?build=release-v3-1">
+<link rel="stylesheet" href="../style.css?build=orders-toggle-1">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
-<script defer src="../shared.js?build=release-v3-1"></script>
-<script defer src="../options.js?build=release-v3-1"></script>
-<script defer src="../orders-core.js?build=release-v3-1"></script>
-<script defer src="../orders-api.js?build=release-v3-1"></script>
-<script defer src="orders-admin.js?build=release-v3-1"></script>
-<script defer src="options-admin.js?build=release-v3-1"></script>
-<script defer src="admin.js?build=release-v3-1"></script>
+<script defer src="../shared.js?build=orders-toggle-1"></script>
+<script defer src="../site-settings.js?build=orders-toggle-1"></script>
+<script defer src="../options.js?build=orders-toggle-1"></script>
+<script defer src="../orders-core.js?build=orders-toggle-1"></script>
+<script defer src="../orders-api.js?build=orders-toggle-1"></script>
+<script defer src="orders-admin.js?build=orders-toggle-1"></script>
+<script defer src="options-admin.js?build=orders-toggle-1"></script>
+<script defer src="admin.js?build=orders-toggle-1"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top"><div class="wrap"><div class="admin-brand"><span class="mini-mark" aria-hidden="true"></span><span>سينامون فليفر<small>لوحة المدير</small></span></div><div class="admin-actions"><label id="preview-role-label" hidden>معاينة <select id="preview-role"><option value="owner">مدير</option><option value="staff">موظف</option></select></label><a href="../" target="_blank" rel="noopener">عرض المنيو ↗</a><button id="logout" hidden>خروج</button></div></div></header>
@@ -102,7 +103,16 @@
       <div class="dash-heading"><div><h1>إدارة المنيو</h1><p class="subtle">الأصناف والأسعار والأقسام</p></div></div>
 <div class="metrics"><div class="metric"><strong id="metric-products">—</strong><span>الأصناف</span></div><div class="metric"><strong id="metric-visible">—</strong><span>المتاحة</span></div><div class="metric"><strong id="metric-cats">—</strong><span>الأقسام</span></div></div>
 <div id="notice" class="success" role="status" hidden></div>
-<div class="dash-tabs" aria-label="أقسام الإدارة"><button class="btn btn-secondary current" data-panel="products-panel" aria-pressed="true">المنتجات</button><button class="btn btn-secondary" data-panel="categories-panel" aria-pressed="false">الأقسام</button><button class="btn btn-secondary" data-panel="options-panel" aria-pressed="false">خيارات المنتجات</button><button id="account-settings-tab" class="btn btn-secondary" data-panel="settings-panel" aria-pressed="false">الحساب</button></div>
+<div class="dash-tabs" aria-label="أقسام الإدارة"><button class="btn btn-secondary current" data-panel="products-panel" aria-pressed="true">المنتجات</button><button class="btn btn-secondary" data-panel="categories-panel" aria-pressed="false">الأقسام</button><button class="btn btn-secondary" data-panel="options-panel" aria-pressed="false">خيارات المنتجات</button><button class="btn btn-secondary" data-panel="website-settings-panel" aria-pressed="false">إعدادات الموقع</button><button id="account-settings-tab" class="btn btn-secondary" data-panel="settings-panel" aria-pressed="false">الحساب</button></div>
+<section id="website-settings-panel" class="panel" hidden>
+<h2>إعدادات الموقع</h2>
+<div class="ordering-setting">
+<label class="ordering-switch"><input id="ordering-enabled" type="checkbox" role="switch" aria-describedby="ordering-help ordering-status" disabled><span>استقبال الطلبات</span></label>
+<p id="ordering-help" class="subtle">فعّل الطلبات ليظهر زر «اطلب الآن»، أو أوقفها لعرض المنيو فقط. تبقى متابعة الطلبات السابقة متاحة.</p>
+<p id="ordering-status" role="status" aria-live="polite">جارٍ تحميل الإعداد…</p>
+<p id="ordering-error" class="error" role="alert" hidden></p>
+</div>
+</section>
 <section id="products-panel" class="panel">
 <div class="panel-title"><h2>المنتجات</h2><button id="add-product" class="btn btn-primary">+ إضافة منتج</button></div>
 <div class="filter-row"><input class="search" id="search" type="search" placeholder="ابحث عن اسم منتج..." aria-label="بحث عن منتج"><select id="category-filter" aria-label="تصفية حسب القسم"></select></div>

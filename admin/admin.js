@@ -38,6 +38,7 @@
       data = await loadMenu(true);
       render();
       await renderStaff();
+      await loadOrderingSettings();
     } catch (err) {
       notice(textError(err), true);
     }
@@ -54,6 +55,31 @@
       $("password").value="";
     }catch(err){error("login-error",textError(err));}
     finally{setBusy(e.target,false);}
+  });
+  let savingOrdering = false;
+  function renderOrderingSettings() {
+    const toggle = $("ordering-enabled");
+    toggle.checked = CFSettings.enabled();
+    toggle.disabled = savingOrdering || !CFSettings.ready() || currentUser?.role !== "owner";
+    $("ordering-status").textContent = !CFSettings.ready() ? "تعذّر قراءة الإعداد. حاول فتح القسم مجددًا." :
+      CFSettings.enabled() ? "الطلبات مفعّلة · يمكن للزبائن الطلب من الموقع." : "منيو فقط · استقبال الطلبات متوقف.";
+  }
+  async function loadOrderingSettings() {
+    try { await CFSettings.load(); error("ordering-error", ""); }
+    catch { error("ordering-error", "تعذّر تحميل إعداد الطلبات. حاول فتح القسم مجددًا."); }
+    renderOrderingSettings();
+  }
+  CFSettings.subscribe(renderOrderingSettings);
+  document.querySelector('[data-panel="website-settings-panel"]').addEventListener("click", loadOrderingSettings);
+  $("ordering-enabled").addEventListener("change", async event => {
+    if (savingOrdering || currentUser?.role !== "owner") return;
+    const value = event.target.checked;
+    savingOrdering = true; event.target.disabled = true;
+    $("ordering-status").textContent = "جارٍ الحفظ…";
+    error("ordering-error", "");
+    try { await CFSettings.save(value); }
+    catch { await loadOrderingSettings(); error("ordering-error", "تعذّر حفظ الإعداد. لم يتم تأكيد التغيير؛ حاول مجددًا."); }
+    finally { savingOrdering = false; renderOrderingSettings(); }
   });
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});
   document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>{for(const t of document.querySelectorAll("[data-panel]")){const yes=t===b;t.classList.toggle("current",yes);t.setAttribute("aria-pressed",String(yes));$(t.dataset.panel).hidden=!yes;}});
@@ -264,6 +290,7 @@
           if (result.error) throw result.error;
         }
         await renderStaff();
+      await loadOrderingSettings();
       });
       box.append(email, remove); return box;
     }));

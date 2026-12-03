@@ -403,3 +403,5 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
   body.printing-invoice .invoice-items tr { break-inside:avoid }
   body.printing-invoice .invoice-history li { break-inside:avoid }
 }
+
+.ordering-setting{max-width:44rem;padding-block:1rem}.ordering-switch{display:flex;align-items:center;gap:.9rem;font-size:1.15rem;font-weight:700;cursor:pointer;min-height:48px}.ordering-switch input{appearance:none;flex:0 0 3.4rem;width:3.4rem;height:1.9rem;background:#858578;border-radius:2rem;position:relative;cursor:pointer;transition:background .18s}.ordering-switch input::after{content:"";position:absolute;top:.2rem;left:.2rem;width:1.5rem;height:1.5rem;border-radius:50%;background:white;transition:transform .18s}.ordering-switch input:checked{background:#35572a}.ordering-switch input:checked::after{transform:translateX(1.5rem)}.ordering-switch input:focus-visible{outline:3px solid #aa7448;outline-offset:4px}.ordering-switch input:disabled{opacity:.55;cursor:wait}@media(prefers-reduced-motion:reduce){.ordering-switch input,.ordering-switch input::after{transition:none}}

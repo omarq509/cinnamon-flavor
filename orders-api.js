@@ -21,6 +21,7 @@
     window.dispatchEvent(new Event("cf-orders-changed"));
   }
   async function place(details, items, total, requestId) {
+    if (preview && window.CFSettings && !CFSettings.enabled()) throw Error("CF_ORDER_DISABLED");
     if (preview) return lockedWrite(async () => {
       const orders = localOrders();
       const existing = orders.find(order => order.request_id === requestId);
