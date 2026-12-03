@@ -101,8 +101,13 @@
     car_branch_longitude: $("car-branch-longitude"),
     car_radius_m: $("car-radius-m")
   };
+  const carArea = CFCarArea.bind();
   function showCarSettings(values) {
     for (const [key, field] of Object.entries(carLocationFields)) field.value = values[key];
+    carArea.set(values);
+    $("car-area-saved").textContent = values.car_pickup_area
+      ? "التحقق يعمل حسب حدود المنطقة المحفوظة."
+      : "التحقق يعمل حسب المسافة من الفرع حتى تحفظ حدودًا على الخريطة.";
   }
   let loadingCarSettings = false;
   async function loadCarSettings() {
@@ -120,18 +125,30 @@
       loadingCarSettings = false;
     }
   }
+  $("car-location-form").addEventListener("invalid", event => {
+    const advanced = event.target.closest("details");
+    if (advanced) advanced.open = true;
+  }, true);
   $("car-location-form").addEventListener("submit", async event => {
     event.preventDefault();
     if (currentUser?.role !== "owner" || $("car-location-fields").disabled) return;
     const values = Object.fromEntries(Object.entries(carLocationFields).map(([key, field]) => [key, field.valueAsNumber]));
-    $("car-location-fields").disabled = true;
     error("car-location-save-status", "");
     error("car-location-save-error", "");
     try {
+      values.car_pickup_area = carArea.value();
+    } catch (err) {
+      error("car-location-save-error", err.message);
+      return;
+    }
+    $("car-location-fields").disabled = true;
+    try {
       showCarSettings(await CFSettings.carLocation.save(values));
-      error("car-location-save-status", "تم حفظ موقع الفرع ونطاق الطلب من السيارة.");
-    } catch {
-      error("car-location-save-error", "تعذّر تأكيد حفظ النطاق. حاول مجددًا.");
+      error("car-location-save-status", values.car_pickup_area ? "تم حفظ حدود منطقة الاستلام." : "تم حفظ نطاق المسافة حول الفرع.");
+    } catch (err) {
+      error("car-location-save-error", err.message?.includes("CF_CAR_AREA_INVALID")
+        ? "حدود المنطقة غير صالحة. تأكد من ترتيب النقاط حول المواقف بدون تقاطع."
+        : "تعذّر تأكيد حفظ النطاق. حاول مجددًا.");
     } finally {
       $("car-location-fields").disabled = currentUser?.role !== "owner";
     }
@@ -139,7 +156,10 @@
   function loadWebsiteSettings() {
     if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadCarSettings()]);
   }
-  document.querySelector('[data-panel="website-settings-panel"]').addEventListener("click", loadWebsiteSettings);
+  document.querySelector('[data-panel="website-settings-panel"]').addEventListener("click", () => {
+    loadWebsiteSettings();
+    requestAnimationFrame(carArea.refresh);
+  });
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});
   document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>{for(const t of document.querySelectorAll("[data-panel]")){const yes=t===b;t.classList.toggle("current",yes);t.setAttribute("aria-pressed",String(yes));$(t.dataset.panel).hidden=!yes;}});
   document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).close());

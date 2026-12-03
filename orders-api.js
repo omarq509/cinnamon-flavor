@@ -23,6 +23,22 @@
   async function checkCarLocation({latitude, longitude, accuracy}) {
     if (preview) {
       const branch = await CFSettings.carLocation.load();
+      if (branch.car_pickup_area) {
+        if (accuracy > 50) throw Error("CF_CAR_LOCATION_ACCURACY");
+        const ring = branch.car_pickup_area.coordinates[0];
+        let inside = false;
+        for (let i = 1; i < ring.length; i++) {
+          const [x1, y1] = ring[i - 1], [x2, y2] = ring[i];
+          const cross = (x2 - x1) * (latitude - y1) - (y2 - y1) * (longitude - x1);
+          if (Math.abs(cross) < 1e-12
+            && longitude >= Math.min(x1, x2) && longitude <= Math.max(x1, x2)
+            && latitude >= Math.min(y1, y2) && latitude <= Math.max(y1, y2)) return;
+          if ((y1 > latitude) !== (y2 > latitude)
+            && longitude < x1 + (x2 - x1) * (latitude - y1) / (y2 - y1)) inside = !inside;
+        }
+        if (!inside) throw Error("CF_CAR_LOCATION_OUTSIDE");
+        return;
+      }
       if (accuracy > branch.car_radius_m) throw Error("CF_CAR_LOCATION_ACCURACY");
       const radians = degrees => degrees * Math.PI / 180;
       const arc = Math.sin(radians(latitude - branch.car_branch_latitude) / 2) ** 2

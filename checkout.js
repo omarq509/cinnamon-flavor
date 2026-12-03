@@ -21,20 +21,41 @@
 
   function locateCar() {
     return new Promise((resolve, reject) => {
-      if (!navigator.geolocation) return reject(Error("CF_CAR_LOCATION_UNAVAILABLE"));
-      navigator.geolocation.getCurrentPosition(({coords}) => resolve({
-        latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy
-      }), error => reject(Error(error.code === 1 ? "CF_CAR_LOCATION_PERMISSION" : "CF_CAR_LOCATION_UNAVAILABLE")),
-      {enableHighAccuracy: true, maximumAge: 0, timeout: 12000});
+      const geo = navigator.geolocation;
+      if (!geo) return reject(Error("CF_CAR_LOCATION_UNAVAILABLE"));
+      let best = null, watchId, finished = false;
+      function finish(error) {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        if (watchId !== undefined) geo.clearWatch(watchId);
+        if (!error && best) resolve(best);
+        else reject(Error(error || "CF_CAR_LOCATION_TIMEOUT"));
+      }
+      const timer = setTimeout(() => finish(), 14000);
+      try {
+        watchId = geo.watchPosition(({coords}) => {
+          const {latitude, longitude, accuracy} = coords;
+          if (![latitude, longitude, accuracy].every(Number.isFinite) || accuracy < 0) return;
+          if (!best || accuracy < best.accuracy) best = {latitude, longitude, accuracy};
+          if (accuracy <= 25) finish();
+        }, error => {
+          if (error.code === 1) finish("CF_CAR_LOCATION_PERMISSION");
+        }, {enableHighAccuracy: true, maximumAge: 0, timeout: 12000});
+        if (finished) geo.clearWatch(watchId);
+      } catch {
+        finish("CF_CAR_LOCATION_UNAVAILABLE");
+      }
     });
   }
 
   const carLocationMessages = {
     CF_CAR_LOCATION_REQUIRED: "تعذّر التحقق من موقعك. أعد المحاولة.",
     CF_CAR_LOCATION_PERMISSION: "اسمح بالوصول إلى موقعك من إعدادات المتصفح ثم أعد المحاولة.",
-    CF_CAR_LOCATION_UNAVAILABLE: "تعذّر تحديد موقعك. تأكد من تشغيل خدمة الموقع ثم أعد المحاولة.",
-    CF_CAR_LOCATION_ACCURACY: "دقة الموقع ضعيفة. انتقل إلى مكان مفتوح وأعد المحاولة.",
-    CF_CAR_LOCATION_OUTSIDE: "اقترب من الكافيه ثم أعد المحاولة لإكمال الطلب من السيارة."
+    CF_CAR_LOCATION_UNAVAILABLE: "تعذّر تحديد موقعك. افتح المنيو في متصفح الجوال وتأكد من تشغيل خدمة الموقع.",
+    CF_CAR_LOCATION_TIMEOUT: "ما قدرنا نقرأ موقعك. تأكد من تشغيل الموقع الدقيق وأعد المحاولة وأنت في الموقف.",
+    CF_CAR_LOCATION_ACCURACY: "دقة الموقع ضعيفة. فعّل الموقع الدقيق وانتقل إلى مكان مكشوف ثم أعد المحاولة.",
+    CF_CAR_LOCATION_OUTSIDE: "موقع جوالك خارج منطقة الاستلام. توجّه إلى مواقف الكافيه وأعد المحاولة."
   };
 
   function bind({products, groups, onStart, refreshMenu}) {

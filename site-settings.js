@@ -55,9 +55,9 @@
     return {load, save, watch, enabled: () => enabled, ready: () => ready,
       subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }};
   }
-  const carColumns = "car_branch_latitude,car_branch_longitude,car_radius_m";
+  const carColumns = "car_branch_latitude,car_branch_longitude,car_radius_m,car_pickup_area";
   const carPreviewKey = "cf-car-location-preview";
-  const carDefaults = {car_branch_latitude: 16.923547, car_branch_longitude: 42.555691, car_radius_m: 150};
+  const carDefaults = {car_branch_latitude: 16.923547, car_branch_longitude: 42.555691, car_radius_m: 150, car_pickup_area: null};
   const carLocation = {
     async load() {
       if (CF.preview) return JSON.parse(localStorage.getItem(carPreviewKey)) ?? carDefaults;

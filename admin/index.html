@@ -7,18 +7,21 @@
 <meta name="theme-color" content="#253722">
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css?build=car-location-options-1">
+<link rel="stylesheet" href="../vendor/leaflet.css">
+<link rel="stylesheet" href="../style.css?build=car-area-1">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
-<script defer src="../shared.js?build=car-location-options-1"></script>
-<script defer src="../site-settings.js?build=car-location-options-1"></script>
-<script defer src="../options.js?build=car-location-options-1"></script>
-<script defer src="../orders-core.js?build=car-location-options-1"></script>
-<script defer src="../orders-api.js?build=car-location-options-1"></script>
-<script defer src="orders-admin.js?build=car-location-options-1"></script>
-<script defer src="options-admin.js?build=car-location-options-1"></script>
-<script defer src="admin.js?build=car-location-options-1"></script>
+<script defer src="../shared.js?build=car-area-1"></script>
+<script defer src="../site-settings.js?build=car-area-1"></script>
+<script defer src="../options.js?build=car-area-1"></script>
+<script defer src="../orders-core.js?build=car-area-1"></script>
+<script defer src="../orders-api.js?build=car-area-1"></script>
+<script defer src="orders-admin.js?build=car-area-1"></script>
+<script defer src="options-admin.js?build=car-area-1"></script>
+<script defer src="../vendor/leaflet.js"></script>
+<script defer src="car-area.js?build=car-area-1"></script>
+<script defer src="admin.js?build=car-area-1"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top"><div class="wrap"><div class="admin-brand"><span class="mini-mark" aria-hidden="true"></span><span>سينامون فليفر<small>لوحة المدير</small></span></div><div class="admin-actions"><label id="preview-role-label" hidden>معاينة <select id="preview-role"><option value="owner">مدير</option><option value="staff">موظف</option></select></label><a href="../" target="_blank" rel="noopener">عرض المنيو ↗</a><button id="logout" hidden>خروج</button></div></div></header>
@@ -123,12 +126,26 @@
 <form id="car-location-form" class="car-location-setting">
   <fieldset id="car-location-fields" disabled>
     <legend>نطاق الطلب من السيارة</legend>
-    <p class="subtle">يتحقق الموقع من المسافة بين الزبون والفرع قبل قبول الطلب.</p>
-    <div class="car-location-grid">
-      <label class="field">خط العرض<input id="car-branch-latitude" type="number" dir="ltr" inputmode="decimal" min="-90" max="90" step="0.000001" required></label>
-      <label class="field">خط الطول<input id="car-branch-longitude" type="number" dir="ltr" inputmode="decimal" min="-180" max="180" step="0.000001" required></label>
-      <label class="field">النطاق بالمتر<input id="car-radius-m" type="number" inputmode="numeric" min="1" max="2147483647" step="1" required></label>
+    <p id="car-area-saved" class="subtle" role="status"></p>
+    <p class="subtle">اضغط بالترتيب حول مواقف الاستلام، ثم احفظ الحدود. تحتاج ثلاث نقاط على الأقل.</p>
+    <div id="car-area-map" class="car-area-map" role="region" aria-label="خريطة رسم حدود مواقف الاستلام"></div>
+    <p id="car-area-status" class="field-hint" role="status"></p>
+    <p id="car-area-error" class="error" role="alert" hidden></p>
+    <div class="car-area-tools">
+      <button id="car-area-undo" type="button" class="btn btn-secondary" disabled>تراجع عن آخر نقطة</button>
+      <button id="car-area-clear" type="button" class="btn btn-secondary" disabled>مسح الرسم</button>
+      <button id="car-area-center" type="button" class="btn btn-secondary">العودة للفرع</button>
+      <button id="car-area-add-center" type="button" class="btn btn-secondary">نقطة عند وسط الخريطة</button>
     </div>
+    <details class="car-area-advanced">
+      <summary>موقع الفرع والمسافة الاحتياطية</summary>
+      <p class="field-hint">تُستخدم المسافة الاحتياطية عند عدم وجود حدود مرسومة ومحفوظة.</p>
+      <div class="car-location-grid">
+        <label class="field">خط العرض<input id="car-branch-latitude" type="number" dir="ltr" inputmode="decimal" min="-90" max="90" step="0.000001" required></label>
+        <label class="field">خط الطول<input id="car-branch-longitude" type="number" dir="ltr" inputmode="decimal" min="-180" max="180" step="0.000001" required></label>
+        <label class="field">النطاق بالمتر<input id="car-radius-m" type="number" inputmode="numeric" min="1" max="2147483647" step="1" required></label>
+      </div>
+    </details>
     <button type="submit" class="btn btn-primary">حفظ النطاق</button>
   </fieldset>
   <p id="car-location-save-status" class="success" role="status" hidden></p>

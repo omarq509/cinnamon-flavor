@@ -452,3 +452,9 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
   .car-location-grid .field:last-child { grid-column:1/-1 }
   .option-product-list { grid-template-columns:1fr }
 }
+
+.car-area-map { min-height:20rem; height:clamp(20rem,45vw,29rem); border:1px solid var(--line); border-radius:12px; background:#ebe9dd; z-index:0; direction:ltr }
+.car-area-map .area-vertex-label { padding:.125rem .35rem; font-weight:700 }
+.car-area-tools { display:flex; flex-wrap:wrap; gap:.45rem; margin:.75rem 0 }
+.car-area-advanced { margin:1rem 0 }
+.car-area-advanced summary { font-weight:700; cursor:pointer; color:var(--green); margin-bottom:.5rem }
