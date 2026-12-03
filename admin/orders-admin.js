@@ -3,6 +3,9 @@
   const {make, priceNode, formatNumber} = CF;
   const {statusLabels, modes, orderMode, paymentLabels, bucketLabel} = CFOrderCore;
   const byId = id => document.getElementById(id);
+  const menu = byId("manager-menu");
+  const menuToggle = byId("manager-menu-toggle");
+  const viewControls = [...menu.querySelectorAll("[data-manager-view]")];
   const numberFormat = new Intl.NumberFormat("ar-SA", {maximumFractionDigits: 2});
   const dates = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Riyadh"});
   const labels = {number: "رقم الطلب", date: "التاريخ والوقت", mode: "الاستلام", phone: "الجوال", car: "السيارة واللوحة", status: "الحالة", units: "عدد الوحدات", total: "الإجمالي"};
@@ -23,6 +26,16 @@
     byId(id).textContent = text;
     byId(id).hidden = !text;
   }
+  function updateNewOrderCount(value) {
+    const count = formatNumber.format(value);
+    for (const id of ["new-order-count","manager-menu-count"]) {
+      const badge = byId(id);
+      badge.hidden = value === 0;
+      badge.textContent = count;
+    }
+    menuToggle.setAttribute("aria-label", value ? "أقسام لوحة التحكم، طلبات جديدة " + count : "أقسام لوحة التحكم");
+  }
+
   function money(value) { return numberFormat.format(value / 100); }
   function button(text, type, action) {
     const node = make("button", "btn btn-" + type, text);
@@ -185,9 +198,8 @@
         const active = tab.dataset.status === state.filter.status;
         tab.classList.toggle("current", active); tab.setAttribute("aria-pressed", String(active));
       }
+      updateNewOrderCount(result.new_count || 0);
       if (prefix === "orders") {
-        const count = byId("new-order-count");
-        count.hidden = !result.new_count; count.textContent = formatNumber.format(result.new_count || 0);
         if (state.latest != null && result.latest_number > state.latest) message("orders-notice", "وصل طلب جديد.");
         state.latest = result.latest_number;
       }
@@ -367,7 +379,8 @@
   function select(view) {
     const prefix = view === "invoices-panel" ? "invoices" : "orders";
     selected = prefix;
-    for (const control of document.querySelectorAll("[data-manager-view]")) {
+    byId("cashier-categories").hidden = view !== "cashier-panel";
+    for (const control of viewControls) {
       const active = control.dataset.managerView === view;
       control.classList.toggle("current", active);
       if (active) control.setAttribute("aria-current", "page"); else control.removeAttribute("aria-current");
@@ -377,7 +390,30 @@
     else if (view === "cashier-panel") CFCashier.refresh();
     else if (view !== "management-panel") refresh(prefix);
   }
-  for (const control of document.querySelectorAll("[data-manager-view]")) control.onclick = () => select(control.dataset.managerView);
+  menuToggle.addEventListener("click", () => {
+    if (menu.open) return;
+    menu.showModal();
+    menuToggle.setAttribute("aria-expanded", "true");
+    menu.querySelector("[aria-current=page]")?.focus();
+  });
+  byId("manager-menu-close").addEventListener("click", () => menu.close());
+  menu.addEventListener("click", event => { if (event.target === menu) menu.close(); });
+  menu.addEventListener("close", () => {
+    if (!menu.open) menuToggle.setAttribute("aria-expanded", "false");
+  });
+  for (const control of viewControls) {
+    control.addEventListener("click", () => {
+      if (control.hidden || !menu.open) return;
+      const view = control.dataset.managerView;
+      menu.close();
+      select(view);
+      const heading = byId(view).querySelector("h1");
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({preventScroll:true});
+      }
+    });
+  }
   window.CFOrdersAdmin = {
     openInvoice,
     start(identity = {id: "preview"}) {
@@ -392,18 +428,21 @@
           byId("chart-group").onchange();
         }
       });
+      menuToggle.hidden = false;
       select("orders-panel");
     },
     stop() {
       stopWatch?.(); stopWatch = null; session++; chartVersion++; selectedInvoice = null;
-      for (const id of ["invoice-dialog", "chart-dialog", "columns-dialog"]) if (byId(id).open) byId(id).close();
+      menuToggle.hidden = true;
+      for (const id of ["manager-menu", "invoice-dialog", "chart-dialog", "columns-dialog"]) if (byId(id).open) byId(id).close();
       for (const prefix of ["orders", "invoices"]) {
         if (states[prefix]) states[prefix].version++;
         byId(prefix + "-results").replaceChildren(); byId(prefix + "-metrics").replaceChildren();
         message(prefix + "-error"); message(prefix + "-notice");
       }
       byId("invoice-info").replaceChildren(); byId("invoice-items").replaceChildren(); byId("invoice-history").replaceChildren();
-      byId("new-order-count").hidden = true;
+      byId("cashier-categories").hidden = true;
+      updateNewOrderCount(0);
     }
   };
 })();

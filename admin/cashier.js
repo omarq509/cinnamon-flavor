@@ -5,12 +5,13 @@
   const form = byId("cashier-form");
   const save = byId("cashier-save");
   const search = byId("cashier-search");
-  const category = byId("cashier-category");
+  const categories = byId("cashier-categories");
   const options = byId("cashier-options-dialog");
   const cart = new Map();
   let menu = {categories:[], products:[], groups:[]};
   let products = new Map();
   let user = null, session = 0, menuVersion = 0, saving = false;
+  let activeCategory = "";
   let requestId = null, requestSignature = "", receiptNumber = null, configuredProduct = null;
 
   function message(id, text = "") {
@@ -28,7 +29,7 @@
 
   function renderProducts() {
     const query = search.value.trim().toLowerCase();
-    const matches = menu.products.filter(product => (!category.value || product.category_id === category.value)
+    const matches = menu.products.filter(product => (!activeCategory || product.category_id === activeCategory)
       && (!query || product.name.toLowerCase().includes(query)));
     const cards = matches.map(product => {
       const card = button("", "cashier-product", () => choose(product));
@@ -161,6 +162,22 @@
     options.showModal();
   }
 
+  function renderCategories() {
+    const entries = [{id:"", name:"الكل"}, ...menu.categories];
+    const controls = entries.map(({id, name}) => {
+      const control = button(name, "cashier-category-tab", () => {
+        activeCategory = id;
+        for (const tab of categories.querySelectorAll("button")) {
+          tab.setAttribute("aria-pressed", String(tab === control));
+        }
+        renderProducts();
+      });
+      control.setAttribute("aria-pressed", String(id === activeCategory));
+      return control;
+    });
+    categories.replaceChildren(...controls);
+  }
+
   async function refresh() {
     if (!user) return;
     const version = ++menuVersion;
@@ -170,18 +187,11 @@
     try {
       const next = await CF.loadMenu();
       if (version !== menuVersion) return;
-      const categories = new Set(next.categories.map(item => item.id));
-      menu = {...next, products:next.products.filter(product => categories.has(product.category_id))};
+      const visibleCategories = new Set(next.categories.map(item => item.id));
+      menu = {...next, products:next.products.filter(product => visibleCategories.has(product.category_id))};
       products = new Map(menu.products.map(product => [product.id, product]));
-      const selected = category.value;
-      const all = make("option", "", "كل الأقسام");
-      all.value = "";
-      category.replaceChildren(all, ...menu.categories.map(item => {
-        const option = make("option", "", item.name);
-        option.value = item.id;
-        return option;
-      }));
-      if (categories.has(selected)) category.value = selected;
+      if (!visibleCategories.has(activeCategory)) activeCategory = "";
+      renderCategories();
       if (options.open) options.close();
       renderProducts(); renderCart();
     } catch {
@@ -204,7 +214,6 @@
   }
 
   search.addEventListener("input", renderProducts);
-  category.addEventListener("change", renderProducts);
   byId("cashier-refresh").addEventListener("click", refresh);
   byId("cashier-open-receipt").addEventListener("click", showReceipt);
   byId("cashier-options-form").addEventListener("change", updateOptionsPrice);
@@ -267,7 +276,8 @@
       menu = {categories:[], products:[], groups:[]};
       products.clear(); cart.clear(); form.reset();
       receiptNumber = null; requestId = null; requestSignature = "";
-      search.value = ""; configuredProduct = null;
+      search.value = ""; configuredProduct = null; activeCategory = "";
+      renderCategories();
       if (options.open) options.close();
       byId("cashier-receipt").hidden = true;
       message("cashier-menu-error"); message("cashier-error");

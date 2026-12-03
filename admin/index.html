@@ -7,23 +7,34 @@
 <meta name="theme-color" content="#253722">
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css?build=cashier-1">
+<link rel="stylesheet" href="../style.css?build=cashier-nav-1">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
-<script defer src="../shared.js?build=cashier-1"></script>
-<script defer src="../site-settings.js?build=cashier-1"></script>
-<script defer src="../options.js?build=cashier-1"></script>
-<script defer src="../orders-core.js?build=cashier-1"></script>
-<script defer src="../orders-api.js?build=cashier-1"></script>
-<script defer src="orders-admin.js?build=cashier-1"></script>
-<script defer src="options-admin.js?build=cashier-1"></script>
-<script defer src="customers-admin.js?build=cashier-1"></script>
-<script defer src="cashier.js?build=cashier-1"></script>
-<script defer src="admin.js?build=cashier-1"></script>
+<script defer src="../shared.js?build=cashier-nav-1"></script>
+<script defer src="../site-settings.js?build=cashier-nav-1"></script>
+<script defer src="../options.js?build=cashier-nav-1"></script>
+<script defer src="../orders-core.js?build=cashier-nav-1"></script>
+<script defer src="../orders-api.js?build=cashier-nav-1"></script>
+<script defer src="orders-admin.js?build=cashier-nav-1"></script>
+<script defer src="options-admin.js?build=cashier-nav-1"></script>
+<script defer src="customers-admin.js?build=cashier-nav-1"></script>
+<script defer src="cashier.js?build=cashier-nav-1"></script>
+<script defer src="admin.js?build=cashier-nav-1"></script>
 </head>
 <body class="admin-bg">
-<header class="admin-top"><div class="wrap"><div class="admin-brand"><span class="mini-mark" aria-hidden="true"></span><span>سينامون فليفر<small>لوحة المدير</small></span></div><div class="admin-actions"><label id="preview-role-label" hidden>معاينة <select id="preview-role"><option value="owner">مدير</option><option value="staff">موظف</option></select></label><a href="../" target="_blank" rel="noopener">عرض المنيو ↗</a><button id="logout" hidden>خروج</button></div></div></header>
+<header class="admin-top">
+  <div class="wrap">
+    <div class="admin-brand">
+      <button id="manager-menu-toggle" type="button" class="manager-menu-toggle" aria-label="أقسام لوحة التحكم" aria-controls="manager-menu" aria-haspopup="dialog" aria-expanded="false" hidden>
+        <svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span id="manager-menu-count" class="manager-count" aria-hidden="true" hidden></span>
+      </button>
+      <span class="mini-mark" aria-hidden="true"></span><span>سينامون فليفر<small>لوحة المدير</small></span>
+    </div>
+    <div class="admin-actions"><label id="preview-role-label" hidden>معاينة <select id="preview-role"><option value="owner">مدير</option><option value="staff">موظف</option></select></label><a href="../" target="_blank" rel="noopener">عرض المنيو ↗</a><button id="logout" hidden>خروج</button></div>
+  </div>
+</header>
 <main class="wrap admin-main">
 <div id="admin-preview-banner" class="preview-banner" hidden><span>نسخة معاينة · الطلبات والتعديلات محفوظة في متصفحك فقط.</span><button type="button" id="preview-sample-orders" class="btn btn-secondary">إضافة طلبات تجريبية للرسم</button></div>
 <section id="login" class="login-shell">
@@ -38,13 +49,7 @@
 </section>
 <section id="dashboard" hidden>
 <div class="manager-layout">
-  <nav class="manager-nav" aria-label="أقسام لوحة المدير">
-    <button type="button" class="manager-tab current" data-manager-view="orders-panel" aria-current="page">الطلبات <span id="new-order-count" class="manager-count" hidden></span></button>
-    <button type="button" class="manager-tab" data-manager-view="invoices-panel">المعلومات والفواتير</button>
-    <button type="button" class="manager-tab" data-manager-view="customers-panel" hidden>الزبائن</button>
-    <button type="button" class="manager-tab" data-manager-view="cashier-panel">الكاشير</button>
-    <button type="button" class="manager-tab" data-manager-view="management-panel">الإدارة</button>
-  </nav>
+  <nav id="cashier-categories" class="cashier-categories" aria-label="أقسام الأصناف في الكاشير" hidden></nav>
   <div class="manager-content">
 <section id="orders-panel" class="panel records-panel" >
 <div class="panel-title records-heading"><h1>الطلبات</h1><div class="record-toolbar">
@@ -126,10 +131,7 @@
       <p id="cashier-menu-error" class="error" role="alert" hidden></p>
       <div class="cashier-workspace">
         <div class="cashier-catalog">
-          <div class="filter-row">
-            <label class="field">بحث عن صنف<input id="cashier-search" type="search" autocomplete="off"></label>
-            <label class="field">القسم<select id="cashier-category"><option value="">كل الأقسام</option></select></label>
-          </div>
+          <label class="field cashier-search">بحث عن صنف<input id="cashier-search" type="search" autocomplete="off"></label>
           <div id="cashier-products" class="cashier-products"></div>
         </div>
         <section class="cashier-basket" aria-labelledby="cashier-basket-title">
@@ -218,6 +220,38 @@
 </div>
 </section>
 </main>
+<dialog id="manager-menu" class="manager-menu" aria-labelledby="manager-menu-title">
+  <div class="manager-menu-body">
+    <div class="manager-menu-head">
+      <h2 id="manager-menu-title">القائمة</h2>
+      <button id="manager-menu-close" type="button" class="manager-menu-close" aria-label="إغلاق القائمة">
+        <svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <nav class="manager-nav" aria-label="أقسام لوحة التحكم">
+      <button type="button" class="manager-tab current" data-manager-view="orders-panel" aria-current="page">
+        <svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM8 11h8m-8 5h8"/></svg>
+        <span>الطلبات</span><span id="new-order-count" class="manager-count" hidden></span>
+      </button>
+      <button type="button" class="manager-tab" data-manager-view="invoices-panel">
+        <svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/></svg>
+        <span>المعلومات والفواتير</span>
+      </button>
+      <button type="button" class="manager-tab" data-manager-view="customers-panel" hidden>
+        <svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m2-15a3 3 0 0 1 0 6m4 9v-2a4 4 0 0 0-3-4"/></svg>
+        <span>الزبائن</span>
+      </button>
+      <button type="button" class="manager-tab" data-manager-view="cashier-panel">
+        <svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M7 7V4h7v3M3 14h18m-11 3h4"/></svg>
+        <span>الكاشير</span>
+      </button>
+      <button type="button" class="manager-tab" data-manager-view="management-panel" hidden>
+        <svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/><circle cx="9" cy="6" r="2" fill="var(--manager-icon-field, var(--white))"/><circle cx="15" cy="12" r="2" fill="var(--manager-icon-field, var(--white))"/><circle cx="10" cy="18" r="2" fill="var(--manager-icon-field, var(--white))"/></svg>
+        <span>الإدارة</span>
+      </button>
+    </nav>
+  </div>
+</dialog>
 <dialog id="cashier-options-dialog" class="dialog order-dialog" aria-labelledby="cashier-options-title">
   <div class="dialog-head"><h2 id="cashier-options-title">خيارات الصنف</h2><button type="button" data-close="cashier-options-dialog" aria-label="إغلاق">×</button></div>
   <p id="cashier-options-product" class="subtle"></p>

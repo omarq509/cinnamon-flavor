@@ -224,22 +224,45 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 /* Manager orders and invoice archive */
 .manager-layout { display: grid; align-items: start; gap: 14px }
 .manager-content { min-width: 0 }
-.manager-nav {
-  display: flex;
-  gap: 5px;
-  padding: 5px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--white);
+.manager-menu-toggle, .manager-menu-close {
+  position: relative; display: grid; place-items: center; flex: 0 0 44px;
+  width: 44px; height: 44px; padding: 0; border: 1px solid transparent; border-radius: 10px;
 }
-.manager-tab {
-  display: flex; align-items: center; justify-content: center; gap: 7px;
-  flex: 1 0 auto; min-width: 0; min-height: 48px; padding: 8px 10px;
-  border: 0; border-radius: 9px; color: var(--green); background: transparent;
-  font-weight: 700; font-size: 13px;
+.manager-menu-toggle { color: #fff; border-color: #ffffff38; background: #ffffff12 }
+.manager-menu-toggle:hover { background: #ffffff24 }
+.manager-menu-toggle .manager-count { position: absolute; inset-block-start: -5px; inset-inline-end: -5px }
+.manager-icon {
+  width: 21px; height: 21px; flex: 0 0 21px; fill: none; stroke: currentColor;
+  stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
 }
-.manager-tab:hover:not(.current) { background: #eef0e7 }
-.manager-tab.current { background: var(--green); color: var(--white) }
+.manager-menu {
+  inset-block: 0; inset-inline: 0 auto; margin: 0; padding: 0;
+  width: min(88vw, 20rem); max-width: none; height: 100dvh; max-height: none;
+  border: 0; border-inline-end: 1px solid var(--line); background: var(--white); color: var(--ink);
+  box-shadow: 0 0 36px #17231c30; overflow: auto;
+}
+.manager-menu::backdrop { background: #14251c91 }
+.manager-menu-body { min-height: 100%; padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)) }
+.manager-menu-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px }
+.manager-menu-head h2 { color: var(--green); font-size: 1.2rem; margin: 0 }
+.manager-menu-close { color: var(--green); border-color: var(--line); background: transparent }
+.manager-menu-close:hover { background: #eef0e7 }
+.manager-nav { display: grid; gap: 5px }
+.manager-tab, .cashier-category-tab {
+  display: flex; align-items: center; gap: 9px; min-height: 46px;
+  padding: 8px 12px; border: 0; border-radius: 9px; color: var(--green);
+  background: transparent; font-size: .9rem; font-weight: 700; text-align: start;
+}
+.manager-tab .manager-count { margin-inline-start: auto }
+.manager-tab:hover:not(.current), .cashier-category-tab:hover:not([aria-pressed="true"]) { background: #eef0e7 }
+.manager-tab.current, .cashier-category-tab[aria-pressed="true"] {
+  color: var(--white); background: var(--green); --manager-icon-field: var(--green);
+}
+.cashier-categories {
+  display: flex; gap: 5px; min-width: 0; overflow: auto; padding: 5px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--white);
+}
+.cashier-category-tab { flex: 0 0 auto; white-space: nowrap }
 .manager-count {
   display: inline-grid; place-items: center; min-width: 22px; min-height: 22px; padding-inline: 4px;
   background: #ead9b7; border-radius: 99px; color: var(--green); font-size: 11px;
@@ -278,14 +301,14 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 .invoice-items .price { font-size: 14px; gap: 3px }
 .invoice-items .price img { width: 12px }
 @media (max-width:450px) {
-  .manager-tab { flex: 1 1 auto; font-size: 11px; padding-inline: 5px; gap: 4px }
+  .admin-brand:has(.manager-menu-toggle:not([hidden])) > .mini-mark { display: none }
   .manager-order-actions .btn { font-size: 12px; padding-inline: 8px }
   .invoice-items { font-size: 12px }
 }
 @media (min-width:760px) {
-  .manager-layout { grid-template-columns: 200px minmax(0,1fr); gap: 20px }
-  .manager-nav { position: sticky; top: 84px; flex-direction: column; padding: 8px }
-  .manager-tab { justify-content: space-between; padding-inline: 12px }
+  .manager-layout:has(.cashier-categories:not([hidden])) { grid-template-columns: minmax(10rem, 12rem) minmax(0, 1fr); gap: 20px }
+  .cashier-categories { position: sticky; top: 84px; flex-direction: column; padding: 8px }
+  .cashier-category-tab { white-space: normal }
   .manager-order { padding: 15px }
 }
 @media (min-width:1010px) {
@@ -463,8 +486,7 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 .cashier-workspace { display:grid; gap:1.1rem; grid-template-columns:minmax(0,1.4fr) minmax(16rem,1fr); align-items:start }
 .cashier-basket { background:#f5f3ec; border:1px solid var(--line); border-radius:14px; padding:.9rem; min-width:0 }
 .cashier-basket h2 { margin:0 0 .65rem; color:var(--green); font-size:1.15rem }
-.cashier-catalog .filter-row { grid-template-columns:minmax(0,1fr) minmax(8rem,.6fr); gap:.7rem; margin-bottom:.8rem }
-.cashier-catalog .filter-row .field { margin:0 }
+.cashier-search { margin: 0 0 .8rem }
 .cashier-products { display:grid; grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr)); gap:.65rem }
 .cashier-product { border:1px solid var(--line); padding:.45rem; border-radius:12px; background:var(--white); display:grid; gap:.4rem; text-align:start; color:var(--ink); min-width:0 }
 .cashier-product:hover:not(:disabled) { border-color:var(--green); box-shadow:0 2px 7px #21372e17 }
@@ -486,7 +508,6 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 }
 @media(max-width:440px) {
   .cashier-products { grid-template-columns:repeat(2,minmax(0,1fr)) }
-  .cashier-catalog .filter-row { grid-template-columns:minmax(0,1fr) minmax(6rem,.65fr) }
 }
 @media print {
   #invoice-dialog.cashier-receipt .cashier-print-brand { display:block; font-weight:700; margin:0 0 .5rem }
