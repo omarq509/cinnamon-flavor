@@ -431,3 +431,24 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
   .offer-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .offer-fields .field:first-child { grid-column: 1 / -1 }
 }
+
+.car-location-setting { border-top:1px solid var(--line); padding-top:1.25rem; margin-top:.5rem }
+.car-location-setting fieldset { border:0; padding:0; margin:0; min-width:0 }
+.car-location-setting legend, .option-editor-section legend { color:var(--green); font-weight:700 }
+.car-location-setting .subtle, .option-editor-section .field-hint { margin-top:0 }
+.car-location-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.75rem }
+.car-location-grid input { min-width:0 }
+.option-editor-section { border:1px solid var(--line); padding:.8rem; margin:1rem 0; border-radius:12px; min-width:0 }
+.option-editor-section .panel-title h3 { margin:0; font-size:1rem }
+.option-link-toolbar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem; margin-bottom:.65rem }
+.option-link-toolbar span { font-weight:700; color:var(--green) }
+.option-product-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem; overflow:auto; max-height:15rem }
+.option-product-link { display:flex; align-items:flex-start; gap:.5rem; background:#f2f1e9; padding:.5rem; border-radius:8px; cursor:pointer }
+.option-product-link small { color:var(--muted); display:block }
+.option-product-link span { overflow-wrap:anywhere }
+.option-advanced summary { cursor:pointer; font-weight:700; color:var(--green); margin-bottom:.6rem }
+@media(max-width:480px) {
+  .car-location-grid { grid-template-columns:1fr 1fr }
+  .car-location-grid .field:last-child { grid-column:1/-1 }
+  .option-product-list { grid-template-columns:1fr }
+}

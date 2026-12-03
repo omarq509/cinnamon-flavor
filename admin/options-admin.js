@@ -3,9 +3,11 @@
   const {make, formatNumber, priceNode} = CF;
   const byId = id => document.getElementById(id);
 
-  function bind({getData, saveEntry, reload, selectedProducts, updateProductSelection}) {
+  function bind({getData, reload, selectedProducts, updateProductSelection}) {
     let editing = null;
     let draft = [];
+    let originalLinks = new Set();
+    let linkedProducts = new Set();
     const form = byId("option-group-form");
     const dialog = byId("option-group-dialog");
 
@@ -17,7 +19,8 @@
     function limits() {
       const single = byId("option-group-mode").value === "single";
       if (single) byId("option-group-max").value = 1;
-      byId("option-group-max").readOnly = single;
+      byId("option-selection-limits").hidden = single;
+      byId("option-group-min").disabled = byId("option-group-max").disabled = single;
       if (byId("option-group-required").checked && Number(byId("option-group-min").value) === 0) {
         byId("option-group-min").value = 1;
       }
@@ -29,10 +32,11 @@
         const row = make("div", "choice-editor");
         const nameLabel = make("label", "field", "اسم الخيار");
         const name = make("input");
+        name.name = "choice_name";
         name.value = choice.name; name.required = true; name.maxLength = 80;
         name.addEventListener("input", () => { choice.name = name.value; });
         nameLabel.append(name);
-        const priceLabel = make("label", "field", "زيادة السعر");
+        const priceLabel = make("label", "field", "إضافة (ريال)");
         const price = make("input");
         price.type = "number"; price.min = 0; price.max = 99999; price.step = "0.01";
         price.value = choice.extra_halalas / 100; price.required = true;
@@ -44,11 +48,89 @@
         availability.append(check, make("span", "", "متاح"));
         const remove = make("button", "btn btn-danger", "حذف");
         remove.type = "button"; remove.setAttribute("aria-label", "حذف الخيار " + (index + 1));
-        remove.addEventListener("click", () => { draft.splice(index, 1); renderChoices(); });
+        remove.addEventListener("click", () => {
+          draft.splice(index, 1);
+          renderChoices();
+          (byId("option-choices").querySelectorAll(".choice-editor input[name=choice_name]")[index]
+            || byId("add-choice")).focus();
+        });
         row.append(nameLabel, priceLabel, availability, remove);
         return row;
       }));
       byId("add-choice").disabled = draft.length >= 50;
+    }
+
+    function newChoice() {
+      return {id: crypto.randomUUID(), name: "", extra_halalas: 0, visible: true};
+    }
+
+    function matchingProducts() {
+      const search = byId("option-product-search").value.trim().toLowerCase();
+      const {products, categories} = getData();
+      const categoryNames = new Map(categories.map(category => [category.id, category.name]));
+      return products.map(product => ({product, category: categoryNames.get(product.category_id) || ""}))
+        .filter(({product, category}) => (product.name + " " + category).toLowerCase().includes(search));
+    }
+
+    function updateLinkControls(matches) {
+      byId("option-linked-count").textContent = "المنتجات المحددة " + formatNumber.format(linkedProducts.size);
+      byId("option-select-visible").disabled = matches.every(({product}) => linkedProducts.has(product.id));
+    }
+
+    function renderProductLinks() {
+      const matches = matchingProducts();
+      byId("option-product-list").replaceChildren(...matches.map(({product, category}) => {
+        const label = make("label", "option-product-link");
+        const check = make("input");
+        check.type = "checkbox";
+        check.checked = linkedProducts.has(product.id);
+        check.addEventListener("change", () => {
+          if (check.checked) linkedProducts.add(product.id);
+          else linkedProducts.delete(product.id);
+          updateLinkControls(matches);
+        });
+        const text = make("span", "", product.name);
+        text.append(make("small", "", category + (product.visible ? "" : " · مخفي")));
+        label.append(check, text);
+        return label;
+      }));
+      if (!matches.length) byId("option-product-list").append(make("p", "subtle", "ما فيه منتجات مطابقة."));
+      updateLinkControls(matches);
+    }
+
+    byId("option-product-search").addEventListener("input", renderProductLinks);
+    byId("option-select-visible").addEventListener("click", () => {
+      for (const {product} of matchingProducts()) linkedProducts.add(product.id);
+      renderProductLinks();
+    });
+
+    async function saveGroup(values) {
+      const add = [...linkedProducts].filter(id => !originalLinks.has(id));
+      const remove = [...originalLinks].filter(id => !linkedProducts.has(id));
+      if (!CF.preview) {
+        const {error} = await CF.client.rpc("cf_save_option_group", {
+          p_id: editing?.id ?? null, p_values: values, p_add: add, p_remove: remove
+        });
+        if (error) throw error;
+        return;
+      }
+      const menu = await CF.loadMenu(true);
+      const groupId = editing?.id || crypto.randomUUID();
+      const index = menu.groups.findIndex(group => group.id === groupId);
+      if (editing && index < 0) throw Error("المجموعة لم تعد موجودة.");
+      const group = {...values, id: groupId};
+      if (index < 0) menu.groups.push(group);
+      else menu.groups[index] = group;
+      for (const id of [...add, ...remove]) {
+        const product = menu.products.find(candidate => candidate.id === id);
+        if (!product) throw Error("أحد المنتجات لم يعد موجودًا. أعد فتح المجموعة.");
+        const links = new Set(product.option_group_ids || []);
+        if (linkedProducts.has(id)) links.add(groupId);
+        else links.delete(groupId);
+        if (links.size > 20) throw Error("بلغ أحد المنتجات حد ٢٠ مجموعة خيارات.");
+        product.option_group_ids = [...links];
+      }
+      localStorage.setItem(CF.previewMenuKey, JSON.stringify(menu));
     }
 
     function open(group) {
@@ -63,20 +145,34 @@
       byId("option-group-max").value = group?.max_select ?? 1;
       byId("option-group-position").value = group?.position ?? getData().groups.length;
       byId("option-group-visible").checked = group?.visible ?? true;
-      draft = structuredClone(group?.choices || []);
-      renderChoices(); limits(); dialog.showModal();
+      draft = group ? structuredClone(group.choices) : [newChoice()];
+      originalLinks = new Set(getData().products.filter(product => product.option_group_ids?.includes(group?.id))
+        .map(product => product.id));
+      linkedProducts = new Set(originalLinks);
+      byId("option-advanced").open = false;
+      renderChoices();
+      renderProductLinks();
+      limits();
+      dialog.showModal();
     }
 
     byId("add-option-group").onclick = () => open(null);
-    byId("option-group-mode").onchange = limits;
+    byId("option-group-mode").onchange = () => {
+      if (byId("option-group-mode").value === "multiple" && Number(byId("option-group-max").value) === 1) {
+        byId("option-group-max").value = 20;
+      }
+      limits();
+    };
     byId("option-group-required").onchange = limits;
     byId("add-choice").onclick = () => {
-      draft.push({id: crypto.randomUUID(), name: "", extra_halalas: 0, visible: true});
+      draft.push(newChoice());
       renderChoices();
+      byId("option-choices").querySelector(".choice-editor:last-child input[name=choice_name]").focus();
     };
     form.onsubmit = async event => {
       event.preventDefault();
       const button = form.querySelector("button[type=submit]");
+      if (button.disabled) return;
       button.disabled = true; error("option-group-error");
       try {
         const values = CFOptions.validateGroup({
@@ -86,9 +182,14 @@
           visible: byId("option-group-visible").checked,
           choices: draft.map(choice => ({...choice, name: choice.name.trim()}))
         });
-        await saveEntry("groups", editing?.id, values);
-        dialog.close(); await reload("تم حفظ مجموعة الخيارات.");
-      } catch (err) { error("option-group-error", err.message); }
+        await saveGroup(values);
+        dialog.close(); await reload("تم حفظ مجموعة الخيارات وربطها بالمنتجات.");
+      } catch (err) {
+        const message = err.message?.includes("CF_OPTIONS_LINK")
+          ? "تعذّر ربط المنتجات. تأكد أن المنتجات ما زالت متاحة للتعديل وأن كل منتج مرتبط بـ٢٠ مجموعة أو أقل."
+          : err.message || "تعذّر حفظ المجموعة. حاول مجددًا.";
+        error("option-group-error", message);
+      }
       finally { button.disabled = false; }
     };
 
@@ -135,13 +236,15 @@
           main.append(make("h3", "", group.name), make("small", "",
             (group.mode === "single" ? "اختيار واحد" : "اختيار متعدد") + " · " +
             (group.required ? "إجباري" : "اختياري") + " · " + (group.visible ? "متاح" : "مخفي")));
+          const linked = getData().products.filter(product => product.option_group_ids?.includes(group.id)).length;
+          main.append(make("small", "", linked ? "مرتبطة بـ " + formatNumber.format(linked) + " منتجات" : "بدون منتجات مرتبطة"));
           for (const choice of group.choices) {
             const line = make("div", "option-preview");
             line.append(make("span", "", choice.name + (choice.visible ? "" : " (مخفي)")), priceNode(choice.extra_halalas / 100));
             main.append(line);
           }
           const actions = make("div", "row-buttons");
-          const edit = make("button", "btn btn-secondary", "تعديل"); edit.type = "button";
+          const edit = make("button", "btn btn-secondary", "تعديل وربط"); edit.type = "button";
           edit.onclick = () => open(group);
           actions.append(edit); row.append(main, actions); return row;
         }));

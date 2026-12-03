@@ -20,12 +20,32 @@
     localStorage.setItem(storageKey, JSON.stringify(orders));
     window.dispatchEvent(new Event("cf-orders-changed"));
   }
-  async function place(details, items, total, requestId) {
+  async function checkCarLocation({latitude, longitude, accuracy}) {
+    if (preview) {
+      const branch = await CFSettings.carLocation.load();
+      if (accuracy > branch.car_radius_m) throw Error("CF_CAR_LOCATION_ACCURACY");
+      const radians = degrees => degrees * Math.PI / 180;
+      const arc = Math.sin(radians(latitude - branch.car_branch_latitude) / 2) ** 2
+        + Math.cos(radians(latitude)) * Math.cos(radians(branch.car_branch_latitude))
+        * Math.sin(radians(longitude - branch.car_branch_longitude) / 2) ** 2;
+      if (12742000 * Math.asin(Math.sqrt(Math.min(1, arc))) > branch.car_radius_m) {
+        throw Error("CF_CAR_LOCATION_OUTSIDE");
+      }
+      return;
+    }
+    const {error} = await client.rpc("cf_check_car_location", {
+      p_latitude: latitude, p_longitude: longitude, p_accuracy: accuracy
+    });
+    if (error) throw error;
+  }
+
+  async function place(details, items, total, requestId, location) {
     if (preview && window.CFSettings && !CFSettings.enabled()) throw Error("CF_ORDER_DISABLED");
     if (preview) return lockedWrite(async () => {
       const orders = localOrders();
       const existing = orders.find(order => order.request_id === requestId);
       if (existing?.tracking_token) return {number: existing.number, token: existing.tracking_token};
+      if (details.mode === "car") await checkCarLocation(location);
       const menu = await CF.loadMenu();
       const priced = items.map(item => {
         const product = menu.products.find(product => product.id === item.product_id);
@@ -46,13 +66,17 @@
       return {number, token};
     });
     if (!client) throw Error("تعذّر الاتصال بخدمة الطلبات. حاول مرة أخرى.");
-    const {data, error} = await client.rpc("cf_place_order", {
+    const params = {
       p_request_id: requestId, p_mode: details.mode, p_phone: details.phone,
       p_plate: details.plate, p_car_model: details.car_model,
       p_items: items.map(({product_id, selections, quantity}) => ({
         product_id, option_ids: (selections || []).map(choice => choice.id), quantity
       })), p_total_halalas: total
-    });
+    };
+    if (details.mode === "car") {
+      Object.assign(params, {p_latitude: location.latitude, p_longitude: location.longitude, p_accuracy: location.accuracy});
+    }
+    const {data, error} = await client.rpc(details.mode === "car" ? "cf_place_order_at_location" : "cf_place_order", params);
     if (error) throw error;
     return data;
   }
@@ -186,6 +210,6 @@
     };
   }
 
-  window.CFOrders = {addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl, rememberTracking,
+  window.CFOrders = {addSampleOrders, checkCarLocation, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl, rememberTracking,
     latestTracking, validTrackingToken, statusLabels, transitions};
 })();

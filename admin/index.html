@@ -7,18 +7,18 @@
 <meta name="theme-color" content="#253722">
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css?build=product-offers-1">
+<link rel="stylesheet" href="../style.css?build=car-location-options-1">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
-<script defer src="../shared.js?build=product-offers-1"></script>
-<script defer src="../site-settings.js?build=product-offers-1"></script>
-<script defer src="../options.js?build=product-offers-1"></script>
-<script defer src="../orders-core.js?build=product-offers-1"></script>
-<script defer src="../orders-api.js?build=product-offers-1"></script>
-<script defer src="orders-admin.js?build=product-offers-1"></script>
-<script defer src="options-admin.js?build=product-offers-1"></script>
-<script defer src="admin.js?build=product-offers-1"></script>
+<script defer src="../shared.js?build=car-location-options-1"></script>
+<script defer src="../site-settings.js?build=car-location-options-1"></script>
+<script defer src="../options.js?build=car-location-options-1"></script>
+<script defer src="../orders-core.js?build=car-location-options-1"></script>
+<script defer src="../orders-api.js?build=car-location-options-1"></script>
+<script defer src="orders-admin.js?build=car-location-options-1"></script>
+<script defer src="options-admin.js?build=car-location-options-1"></script>
+<script defer src="admin.js?build=car-location-options-1"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top"><div class="wrap"><div class="admin-brand"><span class="mini-mark" aria-hidden="true"></span><span>سينامون فليفر<small>لوحة المدير</small></span></div><div class="admin-actions"><label id="preview-role-label" hidden>معاينة <select id="preview-role"><option value="owner">مدير</option><option value="staff">موظف</option></select></label><a href="../" target="_blank" rel="noopener">عرض المنيو ↗</a><button id="logout" hidden>خروج</button></div></div></header>
@@ -120,6 +120,20 @@
 <p id="offers-error" class="error" role="alert" hidden></p>
 </div>
 </div>
+<form id="car-location-form" class="car-location-setting">
+  <fieldset id="car-location-fields" disabled>
+    <legend>نطاق الطلب من السيارة</legend>
+    <p class="subtle">يتحقق الموقع من المسافة بين الزبون والفرع قبل قبول الطلب.</p>
+    <div class="car-location-grid">
+      <label class="field">خط العرض<input id="car-branch-latitude" type="number" dir="ltr" inputmode="decimal" min="-90" max="90" step="0.000001" required></label>
+      <label class="field">خط الطول<input id="car-branch-longitude" type="number" dir="ltr" inputmode="decimal" min="-180" max="180" step="0.000001" required></label>
+      <label class="field">النطاق بالمتر<input id="car-radius-m" type="number" inputmode="numeric" min="1" max="2147483647" step="1" required></label>
+    </div>
+    <button type="submit" class="btn btn-primary">حفظ النطاق</button>
+  </fieldset>
+  <p id="car-location-save-status" class="success" role="status" hidden></p>
+  <p id="car-location-save-error" class="error" role="alert" hidden></p>
+</form>
 </section>
 <section id="products-panel" class="panel">
 <div class="panel-title"><h2>المنتجات</h2><button id="add-product" class="btn btn-primary">+ إضافة منتج</button></div>
@@ -186,20 +200,33 @@
 <form id="option-group-form">
 <div class="dialog-head"><h2 id="option-group-title">مجموعة خيارات</h2><button type="button" data-close="option-group-dialog" aria-label="إغلاق">×</button></div>
 <label class="field">اسم المجموعة<input id="option-group-name" maxlength="80" required></label>
-<div class="two-fields">
-<label class="field">نوع الاختيار<select id="option-group-mode"><option value="single">اختيار واحد</option><option value="multiple">اختيار متعدد</option></select></label>
-<label class="field">ترتيب العرض<input id="option-group-position" type="number" min="0" step="1" required></label>
+<label class="field">كم خيار يقدر الزبون يختار؟<select id="option-group-mode"><option value="single">خيار واحد</option><option value="multiple">أكثر من خيار</option></select></label>
+<label class="field flex-field"><input id="option-group-required" type="checkbox">على الزبون اختيار خيار على الأقل</label>
+<div class="option-editor-section">
+  <div class="panel-title"><h3>الخيارات المتاحة</h3><button type="button" id="add-choice" class="btn btn-secondary">+ إضافة خيار</button></div>
+  <div id="option-choices"></div>
 </div>
-<label class="field flex-field"><input id="option-group-required" type="checkbox">الاختيار إجباري</label>
-<div class="two-fields">
-<label class="field">الحد الأدنى عند الاختيار<input id="option-group-min" type="number" min="0" max="20" step="1" required></label>
-<label class="field">الحد الأقصى<input id="option-group-max" type="number" min="1" max="20" step="1" required></label>
-</div>
-<label class="field flex-field"><input id="option-group-visible" type="checkbox" checked>إتاحة المجموعة للزبائن</label>
-<div class="panel-title"><h3>الخيارات</h3><button type="button" id="add-choice" class="btn btn-secondary">إضافة خيار</button></div>
-<div id="option-choices"></div>
+<fieldset class="option-editor-section">
+  <legend>ربط المجموعة بالمنتجات</legend>
+  <p class="field-hint">حدد المنتجات التي تظهر فيها هذه المجموعة.</p>
+  <label class="field">بحث عن منتج<input id="option-product-search" type="search" placeholder="اسم المنتج أو القسم"></label>
+  <div class="option-link-toolbar">
+    <span id="option-linked-count" role="status"></span>
+    <button id="option-select-visible" class="btn btn-secondary" type="button">تحديد نتائج البحث</button>
+  </div>
+  <div id="option-product-list" class="option-product-list"></div>
+</fieldset>
+<details class="option-advanced" id="option-advanced">
+  <summary>إعدادات إضافية</summary>
+  <div class="two-fields" id="option-selection-limits">
+    <label class="field">الحد الأدنى عند الاختيار<input id="option-group-min" type="number" min="0" max="20" step="1" required></label>
+    <label class="field">الحد الأقصى<input id="option-group-max" type="number" min="1" max="20" step="1" required></label>
+  </div>
+  <label class="field">ترتيب العرض<input id="option-group-position" type="number" min="0" step="1" required></label>
+  <label class="field flex-field"><input id="option-group-visible" type="checkbox" checked>إتاحة المجموعة للزبائن</label>
+</details>
 <p id="option-group-error" class="error" role="alert" hidden></p>
-<div class="dialog-actions"><button type="button" class="btn btn-secondary" data-close="option-group-dialog">إلغاء</button><button type="submit" class="btn btn-primary">حفظ المجموعة</button></div>
+<div class="dialog-actions"><button type="button" class="btn btn-secondary" data-close="option-group-dialog">إلغاء</button><button type="submit" class="btn btn-primary">حفظ المجموعة والربط</button></div>
 </form>
 </dialog>
 <dialog id="bulk-options-dialog" class="dialog" aria-labelledby="bulk-options-title"><form id="bulk-options-form">

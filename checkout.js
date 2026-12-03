@@ -19,6 +19,24 @@
     return lines.reduce((sum, item) => sum + item.quantity * item.unit_halalas, 0);
   }
 
+  function locateCar() {
+    return new Promise((resolve, reject) => {
+      if (!navigator.geolocation) return reject(Error("CF_CAR_LOCATION_UNAVAILABLE"));
+      navigator.geolocation.getCurrentPosition(({coords}) => resolve({
+        latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy
+      }), error => reject(Error(error.code === 1 ? "CF_CAR_LOCATION_PERMISSION" : "CF_CAR_LOCATION_UNAVAILABLE")),
+      {enableHighAccuracy: true, maximumAge: 0, timeout: 12000});
+    });
+  }
+
+  const carLocationMessages = {
+    CF_CAR_LOCATION_REQUIRED: "تعذّر التحقق من موقعك. أعد المحاولة.",
+    CF_CAR_LOCATION_PERMISSION: "اسمح بالوصول إلى موقعك من إعدادات المتصفح ثم أعد المحاولة.",
+    CF_CAR_LOCATION_UNAVAILABLE: "تعذّر تحديد موقعك. تأكد من تشغيل خدمة الموقع ثم أعد المحاولة.",
+    CF_CAR_LOCATION_ACCURACY: "دقة الموقع ضعيفة. انتقل إلى مكان مفتوح وأعد المحاولة.",
+    CF_CAR_LOCATION_OUTSIDE: "اقترب من الكافيه ثم أعد المحاولة لإكمال الطلب من السيارة."
+  };
+
   function bind({products, groups, onStart, refreshMenu}) {
     const dock = byId("order-dock");
     const start = byId("order-start");
@@ -27,6 +45,7 @@
     const cartDialog = byId("order-cart");
     const receipt = byId("order-receipt");
     const form = byId("order-method-form");
+    const methodSubmit = byId("order-method-submit");
     const phone = byId("order-phone");
     const plate = byId("order-plate");
     const car = byId("order-car");
@@ -40,6 +59,7 @@
     let optionsProductId = null;
     let reviewLines = [];
     let editing = false;
+    let methodRevision = 0;
     let sending = false;
     let requestId = null;
     let requestSignature = "";
@@ -57,6 +77,7 @@
       byId("car-details").hidden = mode !== "car";
       plate.required = car.required = mode === "car";
       plate.disabled = car.disabled = !plate.required;
+      methodSubmit.textContent = mode === "car" ? "تحقق من موقعي وتابع" : "متابعة";
     }
 
     function currentLines() {
@@ -227,11 +248,24 @@
       if (!enabled) return;
       if (details) openCart(); else openMethod();
     });
-    form.addEventListener("change", methodFields);
-    form.addEventListener("submit", event => {
+    function resetLocationCheck() {
+      methodRevision += 1;
+      methodSubmit.disabled = false;
+      report("order-location-status");
+      methodFields();
+    }
+    form.addEventListener("change", event => {
+      if (event.target.name === "mode") {
+        resetLocationCheck();
+        report("order-method-error");
+      }
+    });
+    form.addEventListener("submit", async event => {
       event.preventDefault();
+      if (!enabled || methodSubmit.disabled) return;
+      const version = ++methodRevision;
+      report("order-method-error");
       try {
-        if (!enabled) return;
         const mode = new FormData(form).get("mode");
         const cleanPhone = normalizePhone(phone.value);
         const plateText = plate.value.trim();
@@ -239,6 +273,17 @@
         if (!["table", "car"].includes(mode)) throw Error("اختر طريقة الاستلام.");
         if (!/^05[0-9]{8}$/.test(cleanPhone)) throw Error("أدخل رقم جوال سعودي صحيحًا.");
         if (mode === "car" && (plateText.length < 2 || carText.length < 2)) throw Error("أدخل رقم اللوحة ونوع السيارة.");
+        if (mode === "car") {
+          methodSubmit.disabled = true;
+          report("order-location-status", "جارٍ التحقق من موقعك…");
+          const location = await locateCar();
+          if (version !== methodRevision || !methodDialog.open || !enabled) return;
+          await CFOrders.checkCarLocation(location);
+          if (version !== methodRevision || !methodDialog.open || !enabled) return;
+          if (cleanPhone !== normalizePhone(phone.value) || plateText !== plate.value.trim() || carText !== car.value.trim()) {
+            throw Error("تغيّرت بيانات الاستلام. اضغط متابعة لتأكيدها.");
+          }
+        }
         details = {mode, phone: cleanPhone, plate: mode === "car" ? plateText : null,
           car_model: mode === "car" ? carText : null};
         methodDialog.close();
@@ -248,7 +293,12 @@
         else byId("menu-area").scrollIntoView({block: "start"});
         editing = false;
       } catch (error) {
-        report("order-method-error", error.message);
+        if (version === methodRevision) {
+          const message = error.code ? "تعذّر التحقق من الموقع. أعد المحاولة." : error.message;
+          report("order-method-error", carLocationMessages[error.message] || message);
+        }
+      } finally {
+        if (version === methodRevision) resetLocationCheck();
       }
     });
     edit.addEventListener("click", () => {
@@ -257,6 +307,7 @@
       openMethod();
     });
     methodDialog.addEventListener("close", () => {
+      if (!methodDialog.open) resetLocationCheck();
       if (!editing) return;
       editing = false;
       if (details && !cartDialog.open) openCart();
@@ -299,7 +350,15 @@
           requestId = crypto.randomUUID();
           requestSignature = signature;
         }
-        const order = await CFOrders.place(details, lines, totalFor(lines), requestId);
+        const orderDetails = details;
+        let location;
+        if (orderDetails.mode === "car") {
+          send.textContent = "جارٍ التحقق من موقعك…";
+          location = await locateCar();
+          send.textContent = "جارٍ الإرسال…";
+          if (!enabled || details !== orderDetails) throw Error("CF_ORDER_DISABLED");
+        }
+        const order = await CFOrders.place(orderDetails, lines, totalFor(lines), requestId, location);
         byId("order-receipt-number").textContent = "رقم الطلب " + formatNumber.format(order.number);
         byId("order-receipt-pickup").textContent = pickupText(details);
         byId("order-track").href = CFOrders.trackingUrl(order.token);
@@ -328,7 +387,7 @@
         } else if (/CF_ORDER_(DETAILS|ITEMS)/.test(message)) {
           report("cart-error", "راجع بيانات الاستلام والأصناف والكميات وحاول مرة أخرى.");
         } else {
-          report("cart-error", "تعذّر إرسال الطلب. حاول مرة أخرى.");
+          report("cart-error", carLocationMessages[message] || "تعذّر إرسال الطلب. حاول مرة أخرى.");
         }
       } finally {
         setSending(false);

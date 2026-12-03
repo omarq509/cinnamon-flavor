@@ -9,17 +9,17 @@
 <meta property="og:description" content="تصفح قائمة المشروبات والحلى وأسعارها.">
 <title>سينامون فليفر | قائمة الطعام</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?build=product-offers-1">
+<link rel="stylesheet" href="style.css?build=car-location-options-1">
 <script defer src="config.js"></script>
 <script defer src="vendor/supabase.js"></script>
 <script defer src="menu-data.js"></script>
-<script defer src="shared.js?build=product-offers-1"></script>
-<script defer src="site-settings.js?build=product-offers-1"></script>
-<script defer src="options.js?build=product-offers-1"></script>
-<script defer src="orders-core.js?build=product-offers-1"></script>
-<script defer src="orders-api.js?build=product-offers-1"></script>
-<script defer src="checkout.js?build=product-offers-1"></script>
-<script defer src="menu.js?build=product-offers-1"></script>
+<script defer src="shared.js?build=car-location-options-1"></script>
+<script defer src="site-settings.js?build=car-location-options-1"></script>
+<script defer src="options.js?build=car-location-options-1"></script>
+<script defer src="orders-core.js?build=car-location-options-1"></script>
+<script defer src="orders-api.js?build=car-location-options-1"></script>
+<script defer src="checkout.js?build=car-location-options-1"></script>
+<script defer src="menu.js?build=car-location-options-1"></script>
 </head>
 <body class="guest">
 <header class="top"><div class="wrap top-content"><a class="wordmark" href="./"><span class="mini-mark" aria-hidden="true"></span><span>CINNAMON<br>FLAVOR</span></a><span class="top-label">قائمة المقهى <span>MENU</span></span></div></header>
@@ -67,12 +67,14 @@
     <div id="order-details" hidden>
       <label class="field">رقم الجوال<input id="order-phone" type="tel" inputmode="tel" autocomplete="tel-national" dir="ltr" placeholder="05XXXXXXXX" maxlength="18" required></label>
       <div id="car-details" hidden>
+        <p class="field-hint">للتسليم عند سيارتك، اسمح بتحديد موقعك وأنت قريب من الكافيه.</p>
         <label class="field">رقم اللوحة<input id="order-plate" type="text" maxlength="20" placeholder="مثال: أ ب ج ١٢٣٤"></label>
         <label class="field">نوع السيارة<input id="order-car" type="text" maxlength="50" placeholder="مثال: تويوتا كامري"></label>
       </div>
     </div>
+    <p id="order-location-status" class="subtle" role="status" hidden></p>
     <p id="order-method-error" class="error" role="alert" hidden></p>
-    <button class="btn btn-primary btn-block" type="submit">متابعة</button>
+    <button id="order-method-submit" class="btn btn-primary btn-block" type="submit">متابعة</button>
   </form>
 </dialog>
 <dialog id="options-dialog" class="dialog order-dialog" aria-labelledby="options-dialog-title">

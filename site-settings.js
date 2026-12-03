@@ -55,7 +55,29 @@
     return {load, save, watch, enabled: () => enabled, ready: () => ready,
       subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }};
   }
+  const carColumns = "car_branch_latitude,car_branch_longitude,car_radius_m";
+  const carPreviewKey = "cf-car-location-preview";
+  const carDefaults = {car_branch_latitude: 16.923547, car_branch_longitude: 42.555691, car_radius_m: 150};
+  const carLocation = {
+    async load() {
+      if (CF.preview) return JSON.parse(localStorage.getItem(carPreviewKey)) ?? carDefaults;
+      const {data, error} = await CF.client.from("cf_site_settings").select(carColumns).eq("id", true).single();
+      if (error) throw error;
+      return data;
+    },
+    async save(values) {
+      if (CF.preview) {
+        localStorage.setItem(carPreviewKey, JSON.stringify(values));
+        return values;
+      }
+      const {data, error} = await CF.client.from("cf_site_settings")
+        .update(values).eq("id", true).select(carColumns).single();
+      if (error) throw error;
+      return data;
+    }
+  };
   window.CFSettings = {
+    carLocation,
     ...setting("ordering_enabled", "cf-ordering-preview", true),
     offers: setting("offers_first", "cf-offers-first-preview", false)
   };

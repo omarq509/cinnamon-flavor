@@ -18,6 +18,7 @@
   function showLogin(){
     currentUser=null;
     CFOrdersAdmin.stop();
+    $("car-location-fields").disabled = true;
     $("login").hidden=false;
     $("dashboard").hidden=true;
     $("logout").hidden=true;
@@ -95,8 +96,48 @@
     "الطلبات مفعّلة · يمكن للزبائن الطلب من الموقع.", "منيو فقط · استقبال الطلبات متوقف.");
   const loadOffers = bindWebsiteSetting(CFSettings.offers, "offers-first", "offers",
     "قسم العروض يظهر أعلى المنيو.", "المنتجات المخفّضة تظهر ضمن أقسامها.");
+  const carLocationFields = {
+    car_branch_latitude: $("car-branch-latitude"),
+    car_branch_longitude: $("car-branch-longitude"),
+    car_radius_m: $("car-radius-m")
+  };
+  function showCarSettings(values) {
+    for (const [key, field] of Object.entries(carLocationFields)) field.value = values[key];
+  }
+  let loadingCarSettings = false;
+  async function loadCarSettings() {
+    if (loadingCarSettings || !$("car-location-fields").disabled) return;
+    loadingCarSettings = true;
+    error("car-location-save-error", "");
+    try {
+      const values = await CFSettings.carLocation.load();
+      if (currentUser?.role !== "owner") return;
+      showCarSettings(values);
+      $("car-location-fields").disabled = false;
+    } catch {
+      error("car-location-save-error", "تعذّر تحميل نطاق الطلب من السيارة. افتح الإعدادات مجددًا.");
+    } finally {
+      loadingCarSettings = false;
+    }
+  }
+  $("car-location-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (currentUser?.role !== "owner" || $("car-location-fields").disabled) return;
+    const values = Object.fromEntries(Object.entries(carLocationFields).map(([key, field]) => [key, field.valueAsNumber]));
+    $("car-location-fields").disabled = true;
+    error("car-location-save-status", "");
+    error("car-location-save-error", "");
+    try {
+      showCarSettings(await CFSettings.carLocation.save(values));
+      error("car-location-save-status", "تم حفظ موقع الفرع ونطاق الطلب من السيارة.");
+    } catch {
+      error("car-location-save-error", "تعذّر تأكيد حفظ النطاق. حاول مجددًا.");
+    } finally {
+      $("car-location-fields").disabled = currentUser?.role !== "owner";
+    }
+  });
   function loadWebsiteSettings() {
-    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers()]);
+    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadCarSettings()]);
   }
   document.querySelector('[data-panel="website-settings-panel"]').addEventListener("click", loadWebsiteSettings);
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});
@@ -197,7 +238,7 @@
   }
   $("clear-products").onclick = () => { selectedProducts.clear(); renderProducts(); updateProductSelection(); };
   const optionsAdmin = CFOptionAdmin.bind({
-    getData: () => data, reload, saveEntry, selectedProducts, updateProductSelection
+    getData: () => data, reload, selectedProducts, updateProductSelection
   });
   $("search").oninput=renderProducts;$("category-filter").onchange=renderProducts;
   $("add-product").onclick=()=>openProduct(null);$("add-category").onclick=()=>openCategory(null);
