@@ -7,19 +7,19 @@
 <meta name="theme-color" content="#253722">
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css?build=shift-toggle-1">
+<link rel="stylesheet" href="../style.css?build=whatsapp-1">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
 <script defer src="../shared.js?build=shift-toggle-1"></script>
-<script defer src="../site-settings.js?build=shift-toggle-1"></script>
+<script defer src="../site-settings.js?build=whatsapp-1"></script>
 <script defer src="../options.js?build=shift-toggle-1"></script>
 <script defer src="../orders-core.js?build=shift-toggle-1"></script>
 <script defer src="../orders-api.js?build=menu-focus-1"></script>
 <script defer src="orders-admin.js?build=menu-focus-1"></script>
 <script defer src="options-admin.js?build=shift-toggle-1"></script>
 <script defer src="customers-admin.js?build=menu-focus-1"></script>
-<script defer src="admin.js?build=menu-focus-1"></script>
+<script defer src="admin.js?build=whatsapp-1"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top">
@@ -143,7 +143,17 @@
 <p id="offers-error" class="error" role="alert" hidden></p>
 </div>
 </div>
-<form id="car-eligibility-form" class="car-eligibility">
+<form id="whatsapp-settings-form" class="website-settings-form">
+  <fieldset id="whatsapp-settings-fields" disabled>
+    <legend>واتساب المقهى</legend>
+    <label class="field">رقم واتساب<input id="whatsapp-phone" type="tel" dir="ltr" autocomplete="off" maxlength="32" placeholder="05XXXXXXXX" aria-describedby="whatsapp-help"></label>
+    <p id="whatsapp-help" class="field-hint">يظهر الرقم في أسفل المنيو. استخدم الرقم المحلي أو رقمًا يبدأ بمفتاح الدولة مثل +966. امسح الرقم واحفظ لإخفائه.</p>
+    <button type="submit" class="btn btn-primary">حفظ رقم واتساب</button>
+  </fieldset>
+  <p id="whatsapp-settings-error" class="error" role="alert" hidden></p>
+  <p id="whatsapp-settings-notice" class="success" role="status" hidden></p>
+</form>
+<form id="car-eligibility-form" class="website-settings-form">
   <fieldset id="car-eligibility-fields" disabled>
     <legend>أهلية الطلب من السيارة</legend>
     <label class="field">الحد الأدنى للطلبات المحلية المكتملة<input id="car-min-local-orders" type="number" min="0" max="2147483647" step="1" inputmode="numeric" required></label>

@@ -470,10 +470,10 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
   .option-product-list { grid-template-columns:1fr }
 }
 
-.car-eligibility { border-top:1px solid var(--line); padding-top:1rem; margin-top:.5rem }
-.car-eligibility fieldset { border:0; padding:0; margin:0; min-width:0 }
-.car-eligibility legend { font-weight:700; color:var(--green); margin-bottom:.7rem }
-.car-eligibility .field { max-width:23rem }
+.website-settings-form { border-top:1px solid var(--line); padding-top:1rem; margin-top:.5rem }
+.website-settings-form fieldset { border:0; padding:0; margin:0; min-width:0 }
+.website-settings-form legend { font-weight:700; color:var(--green); margin-bottom:.7rem }
+.website-settings-form .field { max-width:23rem }
 .customer-row { justify-content:space-between; padding:.8rem }
 .customer-row h3 { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem }
 .customer-row .row-main small { font-size:.8rem }
@@ -530,3 +530,27 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 #cashier-shift-close-totals { margin:0 0 1rem }
 .cashier-shift-difference { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; font-weight:700; color:var(--green) }
 .cashier-shift-difference.short { color:#8b392c }
+
+.footer-contact {
+  display: grid;
+  justify-items: end;
+  gap: .45rem;
+}
+.footer-whatsapp {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  padding-inline: .65rem;
+  min-height: 44px;
+  border-radius: .75rem;
+  color: #126346;
+  font-size: .875rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.footer-whatsapp:hover,
+.footer-whatsapp:focus-visible {
+  background: #e2eee4;
+  text-decoration: underline;
+}
+.footer-whatsapp[hidden] { display: none; }

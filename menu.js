@@ -6,6 +6,25 @@
   const offerGrid = document.querySelector("#offer-products");
   const offerCount = document.querySelector("#offers-count");
   let data,selected,checkout;
+  const whatsappLink = document.querySelector("#footer-whatsapp");
+  async function refreshWhatsApp() {
+    if (document.hidden) return;
+    try {
+      const phone = await CFSettings.whatsapp.load();
+      whatsappLink.hidden = !phone;
+      if (phone) {
+        const displayPhone = "+" + phone;
+        whatsappLink.href = "https://wa.me/" + phone;
+        whatsappLink.setAttribute("aria-label", "تواصل مع المقهى عبر واتساب " + displayPhone);
+        document.querySelector("#footer-whatsapp-number").textContent = displayPhone;
+      } else {
+        whatsappLink.removeAttribute("href");
+      }
+    } catch {}
+  }
+  refreshWhatsApp();
+  document.addEventListener("visibilitychange", refreshWhatsApp);
+  window.addEventListener("online", refreshWhatsApp);
   const previewBanner = document.querySelector("#preview-banner");
   previewBanner.hidden = !CF.preview;
   const viewer=document.querySelector("#image-viewer"), largeImage=document.querySelector("#image-viewer-photo");
