@@ -20,6 +20,7 @@
     const receipt = byId("order-receipt");
     const form = byId("order-method-form");
     const phone = byId("order-phone");
+    const customerName = byId("order-name");
     const methodSubmit = byId("order-method-submit");
     const choices = byId("order-mode-options");
     const methodTitle = byId("order-method-title");
@@ -67,7 +68,8 @@
     }
 
     function acceptPickup(mode, cleanPhone, plateText = null, carText = null) {
-      details = {mode, phone: cleanPhone, plate: plateText, car_model: carText};
+      details = {mode, phone: cleanPhone, plate: plateText, car_model: carText,
+        customer_name: customerName.value.trim()};
       methodDialog.close();
       updateDock();
       onStart();

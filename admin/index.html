@@ -15,13 +15,11 @@
 <script defer src="../site-settings.js?build=shift-toggle-1"></script>
 <script defer src="../options.js?build=shift-toggle-1"></script>
 <script defer src="../orders-core.js?build=shift-toggle-1"></script>
-<script defer src="../orders-api.js?build=shift-toggle-1"></script>
-<script defer src="orders-admin.js?build=shift-toggle-1"></script>
+<script defer src="../orders-api.js?build=menu-focus-1"></script>
+<script defer src="orders-admin.js?build=menu-focus-1"></script>
 <script defer src="options-admin.js?build=shift-toggle-1"></script>
-<script defer src="customers-admin.js?build=shift-toggle-1"></script>
-<script defer src="cashier-shifts.js?build=shift-toggle-1"></script>
-<script defer src="cashier.js?build=shift-toggle-1"></script>
-<script defer src="admin.js?build=shift-toggle-1"></script>
+<script defer src="customers-admin.js?build=menu-focus-1"></script>
+<script defer src="admin.js?build=menu-focus-1"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top">
@@ -50,7 +48,6 @@
 </section>
 <section id="dashboard" hidden>
 <div class="manager-layout">
-  <nav id="cashier-categories" class="cashier-categories" aria-label="أقسام الأصناف في الكاشير" hidden></nav>
   <div class="manager-content">
 <section id="orders-panel" class="panel records-panel" >
 <div class="panel-title records-heading"><h1>الطلبات</h1><div class="record-toolbar">
@@ -125,52 +122,6 @@
       <div id="customer-results" class="admin-list"></div>
       <div class="records-pagination"><button id="customers-previous" type="button" class="btn btn-secondary" disabled>السابق</button><span id="customers-page" role="status"></span><button id="customers-next" type="button" class="btn btn-secondary" disabled>التالي</button></div>
     </section>
-    <section id="cashier-panel" class="panel cashier-panel" hidden>
-      <div class="panel-title records-heading"><h1>الكاشير</h1>
-        <button id="cashier-refresh" type="button" class="btn btn-secondary">تحديث الأصناف</button>
-      </div>
-      <section class="cashier-shift" aria-labelledby="cashier-shift-heading">
-        <div class="cashier-shift-header">
-          <div><h2 id="cashier-shift-heading">وردية الكاشير</h2><p id="cashier-shift-status" class="subtle" role="status"></p></div>
-          <div class="record-toolbar">
-            <button id="cashier-shift-action" type="button" class="btn btn-primary" disabled>فتح وردية</button>
-            <button id="cashier-shift-history" type="button" class="btn btn-secondary">سجل الورديات</button>
-          </div>
-        </div>
-        <dl id="cashier-shift-totals" class="cashier-shift-totals" hidden></dl>
-        <p id="cashier-shift-error" class="error" role="alert" hidden></p>
-        <p id="cashier-shift-notice" class="success" role="status" hidden></p>
-      </section>
-      <p id="cashier-menu-error" class="error" role="alert" hidden></p>
-      <div class="cashier-workspace">
-        <div class="cashier-catalog">
-          <label class="field cashier-search">بحث عن صنف<input id="cashier-search" type="search" autocomplete="off"></label>
-          <div id="cashier-products" class="cashier-products"></div>
-        </div>
-        <section class="cashier-basket" aria-labelledby="cashier-basket-title">
-          <h2 id="cashier-basket-title">البيع الحالي</h2>
-          <div id="cashier-cart" class="cart-items"></div>
-          <div class="order-total"><strong>الإجمالي</strong><span id="cashier-total"></span></div>
-          <form id="cashier-form">
-            <fieldset id="cashier-sale-fields">
-              <label class="field">رقم الجوال (اختياري)<input id="cashier-phone" type="tel" inputmode="tel" autocomplete="off" dir="ltr" placeholder="05XXXXXXXX" maxlength="20"></label>
-              <fieldset class="order-methods cashier-payments">
-                <legend>طريقة الدفع</legend>
-                <label><input type="radio" name="cashier-payment" value="cash" required><span>نقدي</span></label>
-                <label><input type="radio" name="cashier-payment" value="card" required><span>شبكة</span></label>
-              </fieldset>
-              <button id="cashier-save" type="submit" class="btn btn-primary btn-block" disabled>حفظ البيع</button>
-            </fieldset>
-            <p id="cashier-save-hint" class="field-hint" hidden>افتح وردية لحفظ البيع.</p>
-            <p id="cashier-error" class="error" role="alert" hidden></p>
-          </form>
-          <div id="cashier-receipt" class="cashier-receipt-summary" hidden>
-            <p id="cashier-success" class="success" role="status"></p>
-            <button id="cashier-open-receipt" type="button" class="btn btn-secondary">عرض الإيصال وطباعته</button>
-          </div>
-        </section>
-      </div>
-    </section>
     <section id="management-panel" hidden>
       <div class="dash-heading"><div><h1>إدارة المنيو</h1><p class="subtle">الأصناف والأسعار والأقسام</p></div></div>
 <div class="metrics"><div class="metric"><strong id="metric-products">—</strong><span>الأصناف</span></div><div class="metric"><strong id="metric-visible">—</strong><span>المتاحة</span></div><div class="metric"><strong id="metric-cats">—</strong><span>الأقسام</span></div></div>
@@ -190,12 +141,6 @@
 <p id="offers-help" class="subtle">اعرض المنتجات المخفّضة في قسم «العروض» أعلى المنيو.</p>
 <p id="offers-status" role="status" aria-live="polite">جارٍ تحميل الإعداد…</p>
 <p id="offers-error" class="error" role="alert" hidden></p>
-</div>
-<div class="ordering-setting">
-<label class="ordering-switch"><input id="cashier-shifts-enabled" type="checkbox" role="switch" aria-describedby="cashier-shifts-help cashier-shifts-status" disabled><span>ورديات الكاشير</span></label>
-<p id="cashier-shifts-help" class="subtle">عند إيقافها، البيع متاح دون فتح وردية. الورديات المفتوحة تستمر حتى يقفلها الموظف.</p>
-<p id="cashier-shifts-status" role="status" aria-live="polite">جارٍ تحميل الإعداد…</p>
-<p id="cashier-shifts-error" class="error" role="alert" hidden></p>
 </div>
 </div>
 <form id="car-eligibility-form" class="car-eligibility">
@@ -261,53 +206,12 @@
         <svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m2-15a3 3 0 0 1 0 6m4 9v-2a4 4 0 0 0-3-4"/></svg>
         <span>الزبائن</span>
       </button>
-      <button type="button" class="manager-tab" data-manager-view="cashier-panel">
-        <svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M7 7V4h7v3M3 14h18m-11 3h4"/></svg>
-        <span>الكاشير</span>
-      </button>
       <button type="button" class="manager-tab" data-manager-view="management-panel" hidden>
         <svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/><circle cx="9" cy="6" r="2" fill="var(--manager-icon-field, var(--white))"/><circle cx="15" cy="12" r="2" fill="var(--manager-icon-field, var(--white))"/><circle cx="10" cy="18" r="2" fill="var(--manager-icon-field, var(--white))"/></svg>
         <span>الإدارة</span>
       </button>
     </nav>
   </div>
-</dialog>
-<dialog id="cashier-shift-dialog" class="dialog" aria-labelledby="cashier-shift-dialog-title">
-  <div class="dialog-head">
-    <h2 id="cashier-shift-dialog-title">فتح وردية</h2>
-    <button id="cashier-shift-dialog-close" type="button" aria-label="إغلاق">×</button>
-  </div>
-  <dl id="cashier-shift-close-totals" class="cashier-shift-totals" hidden></dl>
-  <form id="cashier-shift-form">
-    <label class="field" for="cashier-shift-amount"><span id="cashier-shift-amount-label">نقد بداية الوردية بالريال</span>
-      <input id="cashier-shift-amount" type="number" inputmode="decimal" min="0" max="21474836.47" step="0.01" required>
-    </label>
-    <div id="cashier-shift-difference" class="cashier-shift-difference" aria-live="polite" hidden></div>
-    <p id="cashier-shift-dialog-error" class="error" role="alert" hidden></p>
-    <div class="dialog-actions"><button id="cashier-shift-submit" type="submit" class="btn btn-primary">فتح الوردية</button></div>
-  </form>
-</dialog>
-<dialog id="cashier-shift-history-dialog" class="dialog cashier-shift-history-dialog" aria-labelledby="cashier-shift-history-title">
-  <div class="dialog-head">
-    <h2 id="cashier-shift-history-title">سجل الورديات</h2>
-    <button type="button" data-close="cashier-shift-history-dialog" aria-label="إغلاق">×</button>
-  </div>
-  <div id="cashier-shift-history-list" class="admin-list" aria-live="polite"></div>
-  <div class="records-pagination" id="cashier-shift-pages" hidden>
-    <button type="button" class="btn btn-secondary" id="cashier-shift-prev">السابق</button>
-    <span id="cashier-shift-page"></span>
-    <button type="button" class="btn btn-secondary" id="cashier-shift-next">التالي</button>
-  </div>
-</dialog>
-<dialog id="cashier-options-dialog" class="dialog order-dialog" aria-labelledby="cashier-options-title">
-  <div class="dialog-head"><h2 id="cashier-options-title">خيارات الصنف</h2><button type="button" data-close="cashier-options-dialog" aria-label="إغلاق">×</button></div>
-  <p id="cashier-options-product" class="subtle"></p>
-  <form id="cashier-options-form">
-    <div id="cashier-options-groups"></div>
-    <div class="order-total"><strong>سعر الوحدة</strong><span id="cashier-options-price"></span></div>
-    <p id="cashier-options-error" class="error" role="alert" hidden></p>
-    <button type="submit" class="btn btn-primary btn-block">أضف للبيع</button>
-  </form>
 </dialog>
 <dialog id="customer-dialog" class="dialog" aria-labelledby="customer-dialog-title">
   <form id="customer-form">

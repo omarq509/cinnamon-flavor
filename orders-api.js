@@ -61,6 +61,10 @@
         if (order.mode === "table" && order.status === "delivered") row.completed_local++;
         if (!row.first_order || order.created_at < row.first_order) row.first_order = order.created_at;
         if (!row.last_order || order.created_at > row.last_order) row.last_order = order.created_at;
+        if (order.customer_name && (!row.name_order || order.created_at > row.name_order)) {
+          row.name = order.customer_name;
+          row.name_order = order.created_at;
+        }
         rows.set(order.phone, row);
       }
       const minimum = await CFSettings.carMinimum.load();
@@ -208,11 +212,14 @@
       return placePreview(details, items, total, requestId);
     }
     if (!client) throw Error("تعذّر الاتصال بخدمة الطلبات. حاول مرة أخرى.");
-    const {data, error} = await client.rpc("cf_place_order", {
+    const args = {
       p_request_id: requestId, p_mode: details.mode, p_phone: details.phone,
       p_plate: details.plate, p_car_model: details.car_model,
       p_items: orderItems(items), p_total_halalas: total
-    });
+    };
+    const {data, error} = details.customer_name
+      ? await client.rpc("cf_place_named_order", {...args, p_name: details.customer_name})
+      : await client.rpc("cf_place_order", args);
     if (error) throw error;
     return data;
   }

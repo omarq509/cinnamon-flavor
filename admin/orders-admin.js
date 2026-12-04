@@ -379,7 +379,6 @@
   function select(view) {
     const prefix = view === "invoices-panel" ? "invoices" : "orders";
     selected = prefix;
-    byId("cashier-categories").hidden = view !== "cashier-panel";
     for (const control of viewControls) {
       const active = control.dataset.managerView === view;
       control.classList.toggle("current", active);
@@ -387,7 +386,6 @@
       byId(control.dataset.managerView).hidden = !active;
     }
     if (view === "customers-panel") CFCustomersAdmin.refresh();
-    else if (view === "cashier-panel") CFCashier.refresh();
     else if (view !== "management-panel") refresh(prefix);
   }
   menuToggle.addEventListener("click", () => {
@@ -441,7 +439,6 @@
         message(prefix + "-error"); message(prefix + "-notice");
       }
       byId("invoice-info").replaceChildren(); byId("invoice-items").replaceChildren(); byId("invoice-history").replaceChildren();
-      byId("cashier-categories").hidden = true;
       updateNewOrderCount(0);
     }
   };

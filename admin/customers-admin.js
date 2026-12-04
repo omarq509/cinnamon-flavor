@@ -50,8 +50,17 @@
     number.dir = "ltr";
     const eligibility = customer.car_enabled_manually ? "السيارة · تفعيل يدوي"
       : customer.car_eligible ? "السيارة · مؤهّل" : "السيارة · غير مؤهّل";
-    heading.append(number, make("span", "badge" + (customer.car_eligible ? "" : " off"), eligibility));
-    details.append(heading,
+    const badge = make("span", "badge" + (customer.car_eligible ? "" : " off"), eligibility);
+    if (customer.name) {
+      const name = make("bdi", "", customer.name);
+      name.dir = "auto";
+      heading.append(name, badge);
+      details.append(heading, number);
+    } else {
+      heading.append(number, badge);
+      details.append(heading);
+    }
+    details.append(
       make("small", "", "أول طلب " + displayDate(customer.first_order) + " · آخر طلب " + displayDate(customer.last_order)),
       make("small", "", "محلية مكتملة " + formatNumber.format(customer.completed_local) + " · إجمالي الطلبات " + formatNumber.format(customer.order_count)));
     const actions = make("div", "row-buttons");
