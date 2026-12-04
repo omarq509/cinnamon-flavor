@@ -17,8 +17,8 @@
 <script defer src="site-settings.js?build=customer-pickup-1"></script>
 <script defer src="options.js?build=customer-pickup-1"></script>
 <script defer src="orders-core.js?build=customer-pickup-1"></script>
-<script defer src="orders-api.js?build=customer-pickup-1"></script>
-<script defer src="checkout.js?build=customer-pickup-1"></script>
+<script defer src="orders-api.js?build=menu-focus-1"></script>
+<script defer src="checkout.js?build=menu-focus-1"></script>
 <script defer src="menu.js?build=customer-pickup-1"></script>
 </head>
 <body class="guest">
@@ -60,6 +60,7 @@
   </div>
   <form id="order-method-form">
     <label class="field">رقم الجوال<input id="order-phone" type="tel" inputmode="tel" autocomplete="tel-national" dir="ltr" placeholder="05XXXXXXXX" maxlength="18" required></label>
+    <label class="field">الاسم (اختياري)<input id="order-name" type="text" autocomplete="name" dir="auto" maxlength="80"></label>
     <fieldset id="order-mode-options" class="order-methods" hidden disabled>
       <legend class="sr-only">طريقة الاستلام</legend>
       <label><input type="radio" name="mode" value="table" required><span>محلي</span><small>داخل المقهى</small></label>
