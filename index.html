@@ -9,17 +9,17 @@
 <meta property="og:description" content="تصفح قائمة المشروبات والحلى وأسعارها.">
 <title>سينامون فليفر | قائمة الطعام</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?build=customer-pickup-1">
+<link rel="stylesheet" href="style.css?build=whatsapp-1">
 <script defer src="config.js"></script>
 <script defer src="vendor/supabase.js"></script>
 <script defer src="menu-data.js"></script>
 <script defer src="shared.js?build=customer-pickup-1"></script>
-<script defer src="site-settings.js?build=customer-pickup-1"></script>
+<script defer src="site-settings.js?build=whatsapp-1"></script>
 <script defer src="options.js?build=customer-pickup-1"></script>
 <script defer src="orders-core.js?build=customer-pickup-1"></script>
 <script defer src="orders-api.js?build=menu-focus-1"></script>
 <script defer src="checkout.js?build=menu-focus-1"></script>
-<script defer src="menu.js?build=customer-pickup-1"></script>
+<script defer src="menu.js?build=whatsapp-1"></script>
 </head>
 <body class="guest">
 <header class="top"><div class="wrap top-content"><a class="wordmark" href="./"><span class="mini-mark" aria-hidden="true"></span><span>CINNAMON<br>FLAVOR</span></a><span class="top-label">قائمة المقهى <span>MENU</span></span></div></header>
@@ -44,7 +44,18 @@
 <div id="products" class="cards" aria-live="polite"></div>
 </section>
 </main>
-<footer class="wrap foot"><img src="assets/images/logo.png" alt="سينامون فليفر"><span>CINNAMON FLAVOR</span></footer>
+<footer class="wrap foot">
+  <img src="assets/images/logo.png" alt="سينامون فليفر">
+  <div class="footer-contact">
+    <a id="footer-whatsapp" class="footer-whatsapp" target="_blank" rel="noopener noreferrer" hidden>
+      <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor" aria-hidden="true">
+        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.174.198-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.884-.789-1.48-1.763-1.654-2.06-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.52.149-.174.198-.298.298-.496.099-.198.05-.372-.025-.52-.075-.149-.67-1.612-.916-2.208-.242-.58-.487-.5-.67-.51-.173-.008-.372-.01-.57-.01-.198 0-.52.074-.793.372-.272.297-1.04 1.016-1.04 2.479s1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.262.489 1.694.626.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.005-1.413.248-.694.248-1.289.174-1.413-.074-.124-.272-.198-.57-.347M12.05 22a9.9 9.9 0 0 1-5.031-1.374l-.361-.214-3.741.982.998-3.646-.235-.374a9.9 9.9 0 0 1-1.516-5.29c.002-5.46 4.447-9.903 9.891-9.903 2.637.001 5.116 1.03 6.979 2.895a9.83 9.83 0 0 1 2.892 7.01C21.924 17.55 17.48 22 12.05 22m8.41-18.35A11.83 11.83 0 0 0 12.05.17C5.49.17.15 5.51.147 12.072c0 2.097.548 4.145 1.588 5.95L.047 24l6.144-1.611a11.86 11.86 0 0 0 5.86 1.494h.005c6.56 0 11.897-5.34 11.9-11.901a11.83 11.83 0 0 0-3.497-8.332Z"/>
+      </svg>
+      <bdi id="footer-whatsapp-number" dir="ltr"></bdi>
+    </a>
+    <span>CINNAMON FLAVOR</span>
+  </div>
+</footer>
 <aside class="floating-order" id="order-dock" aria-label="طلبك" hidden>
   <section class="floating-summary" id="order-dock-summary" hidden>
     <div class="floating-summary-head"><strong>طلبك</strong><span id="order-dock-total"></span></div>

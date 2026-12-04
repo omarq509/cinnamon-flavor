@@ -20,6 +20,10 @@
     CFOrdersAdmin.stop();
     CFCustomersAdmin.setOwner(false);
     $("car-eligibility-fields").disabled = true;
+    $("whatsapp-settings-fields").disabled = true;
+    $("whatsapp-phone").value = "";
+    error("whatsapp-settings-error", "");
+    error("whatsapp-settings-notice", "");
     $("login").hidden=false;
     $("dashboard").hidden=true;
     $("logout").hidden=true;
@@ -134,8 +138,54 @@
       if (currentUser === user) eligibilityFields.disabled = false;
     }
   });
+  const whatsappFields = $("whatsapp-settings-fields");
+  const whatsappPhone = $("whatsapp-phone");
+  let whatsappReader;
+  async function loadWhatsApp() {
+    const user = currentUser;
+    if (!whatsappFields.disabled || whatsappReader === user) return;
+    whatsappReader = user;
+    error("whatsapp-settings-error", "");
+    try {
+      const phone = await CFSettings.whatsapp.load();
+      if (currentUser !== user) return;
+      whatsappPhone.value = phone ? "+" + phone : "";
+      whatsappFields.disabled = false;
+    } catch {
+      if (currentUser === user) error("whatsapp-settings-error", "تعذّر تحميل رقم واتساب. افتح إعدادات الموقع مجددًا.");
+    } finally {
+      if (whatsappReader === user) whatsappReader = null;
+    }
+  }
+  $("whatsapp-settings-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (whatsappFields.disabled || currentUser?.role !== "owner") return;
+    const user = currentUser;
+    error("whatsapp-settings-error", "");
+    error("whatsapp-settings-notice", "");
+    let phone;
+    try {
+      phone = CFSettings.whatsapp.normalize(whatsappPhone.value);
+    } catch {
+      error("whatsapp-settings-error", "أدخل رقم واتساب صحيحًا.");
+      return;
+    }
+    whatsappFields.disabled = true;
+    whatsappReader = user;
+    try {
+      const saved = await CFSettings.whatsapp.save(phone);
+      if (currentUser !== user) return;
+      whatsappPhone.value = saved ? "+" + saved : "";
+      error("whatsapp-settings-notice", saved ? "تم حفظ رقم واتساب." : "تم إخفاء رابط واتساب من المنيو.");
+    } catch {
+      if (currentUser === user) error("whatsapp-settings-error", "تعذّر حفظ رقم واتساب. حاول مجددًا.");
+    } finally {
+      if (whatsappReader === user) whatsappReader = null;
+      if (currentUser === user) whatsappFields.disabled = false;
+    }
+  });
   function loadWebsiteSettings() {
-    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadCarMinimum()]);
+    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadCarMinimum(), loadWhatsApp()]);
   }
   document.querySelector('[data-panel="website-settings-panel"]').addEventListener("click", loadWebsiteSettings);
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});

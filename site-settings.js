@@ -74,7 +74,37 @@
       return data.car_min_local_orders;
     }
   };
+  const whatsappKey = "cf-whatsapp-phone-preview";
+  const internationalPhone = /^[1-9][0-9]{6,14}$/;
+  const whatsapp = {
+    normalize(value) {
+      if (!value.trim()) return null;
+      const phone = CF.normalizePhone(value);
+      const number = /^0[1-9][0-9]{8}$/.test(phone) ? "966" + phone.slice(1)
+        : phone.replace(/^(?:\+|00)/, "");
+      if (!internationalPhone.test(number)) throw Error("CF_WHATSAPP_PHONE_INVALID");
+      return number;
+    },
+    async load() {
+      if (CF.preview) return localStorage.getItem(whatsappKey);
+      const {data, error} = await CF.client.from("cf_site_settings").select("whatsapp_phone").eq("id", true).single();
+      if (error) throw error;
+      return data.whatsapp_phone;
+    },
+    async save(phone) {
+      if (CF.preview) {
+        if (phone === null) localStorage.removeItem(whatsappKey);
+        else localStorage.setItem(whatsappKey, phone);
+        return phone;
+      }
+      const {data, error} = await CF.client.from("cf_site_settings")
+        .update({whatsapp_phone: phone}).eq("id", true).select("whatsapp_phone").single();
+      if (error) throw error;
+      return data.whatsapp_phone;
+    }
+  };
   window.CFSettings = {
+    whatsapp,
     carMinimum,
     ...setting("ordering_enabled", "cf-ordering-preview", true),
     offers: setting("offers_first", "cf-offers-first-preview", false),
