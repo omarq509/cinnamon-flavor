@@ -103,7 +103,10 @@
       return data.whatsapp_phone;
     }
   };
+  const englishNumbers = setting("menu_english_numbers", "cf-menu-english-numbers-preview", false);
+  englishNumbers.subscribe(CF.setEnglishNumbers);
   window.CFSettings = {
+    englishNumbers,
     whatsapp,
     carMinimum,
     ...setting("ordering_enabled", "cf-ordering-preview", true),

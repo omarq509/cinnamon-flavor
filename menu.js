@@ -66,6 +66,7 @@
     const product = data.products.find(item => item.id === detailProductId);
     badge.textContent = offerRemainingText(product);
     badge.hidden = !badge.textContent;
+    if (product) productDetails.querySelector(".detail-current-price").replaceChildren(productPriceNode(product));
   }
   function display() {
     productState = temporalState();
@@ -157,7 +158,9 @@
     const groups = CFOptions.groupsFor(product, data.groups || []);
     for (const group of groups) body.append(make("p", "field-hint", group.name + " · " + group.choices.filter(choice => choice.visible).map(choice => choice.name).join("، ")));
     const footer = make("div", "order-total");
-    footer.append(productPriceNode(product));
+    const price = make("div", "detail-current-price");
+    price.append(productPriceNode(product));
+    footer.append(price);
     if (CF.isSoldOut(product)) footer.append(make("span", "badge off", "نفد مؤقتًا"));
     else {
       const action = checkout?.productAction(product, groups);
@@ -179,7 +182,7 @@
     message.hidden=false;message.textContent="تعذّر تحديث القائمة حاليًا. الأسعار المعروضة من النسخة المتاحة على هذا الجهاز.";
   }
   try{selected=decodeURIComponent(location.hash.slice(1));}catch{}
-  await Promise.allSettled([CFSettings.load(), CFSettings.offers.load()]);
+  await Promise.allSettled([CFSettings.load(), CFSettings.offers.load(), CFSettings.englishNumbers.load()]);
   checkout = CFCheckout.bind({
     products: () => data.products,
     groups: () => data.groups || [],
@@ -190,6 +193,8 @@
   CFSettings.watch();
   CFSettings.offers.subscribe(display);
   CFSettings.offers.watch();
+  CFSettings.englishNumbers.subscribe(display);
+  CFSettings.englishNumbers.watch();
   display();
   const refreshTimedItems = () => { if (!document.hidden && temporalState() !== productState) display(); };
   document.addEventListener("visibilitychange", refreshTimedItems);

@@ -11,8 +11,8 @@
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
-<script defer src="../shared.js?build=menu-growth-1"></script>
-<script defer src="../site-settings.js?build=whatsapp-1"></script>
+<script defer src="../shared.js?build=menu-number-style-1"></script>
+<script defer src="../site-settings.js?build=menu-number-style-1"></script>
 <script defer src="../options.js?build=menu-growth-1"></script>
 <script defer src="../orders-core.js?build=shift-toggle-1"></script>
 <script defer src="../orders-api.js?build=menu-growth-1"></script>
@@ -25,7 +25,7 @@
 <script defer src="orders-admin.js?build=menu-growth-2"></script>
 <script defer src="options-admin.js?build=shift-toggle-1"></script>
 <script defer src="customers-admin.js?build=loyalty-2"></script>
-<script defer src="admin.js?build=offer-remaining-1"></script>
+<script defer src="admin.js?build=menu-number-style-1"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top">
@@ -151,6 +151,12 @@
 <p id="offers-help" class="subtle">اعرض المنتجات المخفّضة في قسم «العروض» أعلى المنيو.</p>
 <p id="offers-status" role="status" aria-live="polite">جارٍ تحميل الإعداد…</p>
 <p id="offers-error" class="error" role="alert" hidden></p>
+</div>
+<div class="ordering-setting">
+<label class="ordering-switch"><input id="menu-english-numbers" type="checkbox" role="switch" aria-describedby="menu-numbers-help menu-numbers-status" disabled><span>الأرقام الإنجليزية في المنيو</span></label>
+<p id="menu-numbers-help" class="subtle">يعرض الأسعار ونسب الخصم والكميات بصيغة 123 بدل ١٢٣.</p>
+<p id="menu-numbers-status" role="status" aria-live="polite">جارٍ تحميل الإعداد…</p>
+<p id="menu-numbers-error" class="error" role="alert" hidden></p>
 </div>
 </div>
 <form id="loyalty-settings-form" class="website-settings-form">

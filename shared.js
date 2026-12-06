@@ -7,10 +7,19 @@
   const client = connected && window.supabase ? window.supabase.createClient(config.supabaseUrl, config.supabaseKey, {
     auth: { storageKey: "cf-menu-auth", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   }) : null;
-  const formatPrice = new Intl.NumberFormat("ar-SA", { maximumFractionDigits: 2 });
-  const formatNumber = new Intl.NumberFormat("ar-SA");
   const isAdmin = location.pathname.includes("/admin/") || location.pathname.endsWith("/admin");
   const root = isAdmin ? "../" : "./";
+  const numberStyles = ["ar-SA-u-nu-arab", "ar-SA-u-nu-latn"].map(locale => ({
+    number: new Intl.NumberFormat(locale),
+    price: new Intl.NumberFormat(locale, {maximumFractionDigits:2}),
+    percent: new Intl.NumberFormat(locale, {style:"percent",maximumFractionDigits:2})
+  }));
+  let currentStyle = numberStyles[0];
+  function setEnglishNumbers(enabled) {
+    currentStyle = numberStyles[!isAdmin && enabled ? 1 : 0];
+  }
+  const formatNumber = {format: value => currentStyle.number.format(value)};
+  const formatPrice = {format: value => currentStyle.price.format(value)};
   function make(tag, className, content) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -73,7 +82,7 @@
     const before = make("del", "offer-original");
     before.append(make("span", "sr-only", "السعر قبل العرض"), priceNode(product.price));
     const rate = discountRate(product.price, discounted) / 100;
-    const percent = new Intl.NumberFormat("ar-SA", {style:"percent", maximumFractionDigits:2});
+    const percent = currentStyle.percent;
     const label = rate < 0.0001 ? "خصم أقل من " + percent.format(0.0001) : "خصم " + percent.format(rate);
     prices.append(current, before, make("span", "offer-badge", label));
     return prices;
@@ -178,5 +187,5 @@
     window.CFMenuManagement?.recordPreviewChange(collection, old, next);
   }
 
-  window.CF = {normalizePhone,client,connected,preview,previewMenuKey,changePreviewMenu,make,imageUrl,priceNode,productPriceNode,offerPrice,configuredOfferPrice,isSoldOut,effectivePrice,discountRate,loadMenu,initialMenu,formatNumber,getError};
+  window.CF = {normalizePhone,client,connected,preview,previewMenuKey,changePreviewMenu,make,imageUrl,priceNode,productPriceNode,offerPrice,configuredOfferPrice,isSoldOut,effectivePrice,discountRate,loadMenu,initialMenu,formatNumber,formatPrice,setEnglishNumbers,getError};
 })();

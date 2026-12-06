@@ -400,7 +400,9 @@
           requestSignature = signature;
         }
         const order = await CFOrders.place(details, lines, totalFor(lines), requestId, redemption);
-        byId("order-receipt-number").textContent = "رقم الطلب " + formatNumber.format(order.number);
+        const receiptNumber = byId("order-receipt-number");
+        receiptNumber.dataset.number = order.number;
+        receiptNumber.textContent = "رقم الطلب " + formatNumber.format(order.number);
         byId("order-receipt-pickup").textContent = pickupText(details);
         byId("order-track").href = CFOrders.trackingUrl(order.token);
         CFQuickLoyalty.recordOrder(order.number, details.phone, lines);
@@ -462,6 +464,11 @@
       updateDock();
     }
     updateDock();
+    CFSettings.englishNumbers.subscribe(() => {
+      if (cartDialog.open && !sending) openCart();
+      const receiptNumber = byId("order-receipt-number");
+      if (receiptNumber.dataset.number) receiptNumber.textContent = "رقم الطلب " + formatNumber.format(Number(receiptNumber.dataset.number));
+    });
     return {
       updateDock, setEnabled,
       productAction(product, availableGroups) {

@@ -5,7 +5,10 @@
   const states = ["new", "preparing", "delivered"];
   const steps = byId("tracking-steps");
   const status = byId("tracking-status");
-  let lastState = null;
+  let lastState = null, orderNumber = null;
+  const renderNumber = () => {
+    if (orderNumber !== null) byId("tracking-number").textContent = "رقم الطلب " + CF.formatNumber.format(orderNumber);
+  };
   let busy = false;
 
   function showError(message = "") {
@@ -26,7 +29,8 @@
       if (index < 0) throw Error("Invalid tracking status");
       showError();
       byId("tracking-number").hidden = false;
-      byId("tracking-number").textContent = "رقم الطلب " + CF.formatNumber.format(order.number);
+      orderNumber = order.number;
+      renderNumber();
       steps.hidden = false;
       byId("tracking-copy").hidden = !navigator.clipboard;
       if (lastState !== order.status) {
@@ -62,7 +66,9 @@
     status.textContent = "افتح رابط التتبّع من شاشة تأكيد طلبك.";
     return;
   }
-  refresh();
+  CFSettings.englishNumbers.subscribe(renderNumber);
+  CFSettings.englishNumbers.load().catch(() => {}).finally(refresh);
+  CFSettings.englishNumbers.watch();
   window.addEventListener("focus", refresh);
   document.addEventListener("visibilitychange", refresh);
   if (CF.preview) CFOrders.watch(refresh);
