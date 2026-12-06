@@ -2,6 +2,7 @@
 (() => {
   const {client, preview} = CF;
   const storageKey = "cinnamon-orders-preview-v1";
+  const deductionsKey = "cinnamon-loyalty-deductions-preview";
   const customerKey = "cinnamon-customers-preview";
   const shiftKey = "cinnamon-cashier-shifts-preview";
   const tokenPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -27,6 +28,7 @@
 
   async function canOrderFromCar(phone) {
     if (preview) {
+      if (!await CFSettings.carOrders.load()) return false;
       const minimum = await CFSettings.carMinimum.load();
       return previewCustomers().some(row => row.phone === phone && row.car_enabled_manually)
         || localOrders().filter(order => order.phone === phone && order.mode === "table" && order.status === "delivered").length >= minimum;
@@ -75,6 +77,10 @@
           row.name_order = order.created_at;
         }
         rows.set(order.phone, row);
+      }
+      for (const entry of previewDeductions()) {
+        const customer = rows.get(entry.phone);
+        if (customer) customer.loyalty_balance -= entry.points;
       }
       const minimum = await CFSettings.carMinimum.load();
       const sortField = {points: "loyalty_balance", orders: "order_count", sales: "delivered_halalas"}[sort];
@@ -178,9 +184,50 @@
     return normalize(completed[0].customer_name) === normalize(name) ? balance : null;
   }
 
+  function previewDeductions() {
+    return JSON.parse(localStorage.getItem(deductionsKey) || "[]");
+  }
+
   function previewLoyaltyBalance(phone) {
-    return localOrders().filter(order => order.phone === phone)
-      .reduce((balance, order) => balance + (order.loyalty_earned || 0) - (order.loyalty_spent || 0), 0);
+    const balance = localOrders().filter(order => order.phone === phone)
+      .reduce((total, order) => total + (order.loyalty_earned || 0) - (order.loyalty_spent || 0), 0);
+    return previewDeductions().filter(row=>row.phone===phone).reduce((total,row)=>total-row.points,balance);
+  }
+
+  async function deductCustomerPoints({id, phone, points, reason}) {
+    if (preview) return lockedWrite(()=>{
+      if (identity.role!=="owner") throw Error("CF_FORBIDDEN");
+      const rows = previewDeductions(), balance = previewLoyaltyBalance(phone);
+      const previous = rows.find(row=>row.id===id);
+      if (previous) {
+        if (previous.phone!==phone || previous.points!==points || previous.reason!==reason) throw Error("CF_LOYALTY_DEDUCTION_INVALID");
+        return balance;
+      }
+      if (!/^05[0-9]{8}$/.test(phone) || !Number.isSafeInteger(points) || points<1 || (reason?.length ?? 0)>250)
+        throw Error("CF_LOYALTY_DEDUCTION_INVALID");
+      if (points>balance) throw Object.assign(Error("CF_LOYALTY_INSUFFICIENT"),{details:String(balance)});
+      rows.unshift({id,phone,points,reason,created_at:new Date().toISOString()});
+      localStorage.setItem(deductionsKey,JSON.stringify(rows));
+      window.dispatchEvent(new Event("cf-orders-changed"));
+      return balance-points;
+    });
+    const {data,error} = await client.rpc("cf_deduct_customer_points",{p_id:id,p_phone:phone,p_points:points,p_reason:reason});
+    if (error) throw error;
+    return data;
+  }
+
+  async function customerPointDeductions(phone, page) {
+    const offset = (page-1)*10;
+    if (preview) {
+      if (identity.role!=="owner") throw Error("CF_FORBIDDEN");
+      const rows = previewDeductions().filter(entry=>entry.phone===phone);
+      return {rows:rows.slice(offset,offset+10),count:rows.length};
+    }
+    const {data,error,count} = await client.from("cf_loyalty_deductions")
+      .select("id,points,reason,created_at",{count:"exact"}).eq("phone",phone)
+      .order("created_at",{ascending:false}).order("id").range(offset,offset+9);
+    if (error) throw error;
+    return {rows:data,count};
   }
 
   async function awardLoyalty(number) {
@@ -445,7 +492,7 @@
 
   function watch(refresh) {
     if (preview) {
-      const onStorage = event => { if (event.key === storageKey) refresh(); };
+      const onStorage = event => { if ((event.key === storageKey || event.key === deductionsKey)) refresh(); };
       window.addEventListener("storage", onStorage);
       window.addEventListener("cf-orders-changed", refresh);
       return () => {
@@ -465,6 +512,6 @@
     };
   }
 
-  window.CFOrders = {awardLoyalty, loyaltyBalances, previewLoyaltyBalance, previewNamedLoyaltyBalance, cashierShifts, openCashierShift, closeCashierShift, placeCashier, canOrderFromCar, searchCustomers, saveCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl,
+  window.CFOrders = {awardLoyalty, deductCustomerPoints, customerPointDeductions, loyaltyBalances, previewLoyaltyBalance, previewNamedLoyaltyBalance, cashierShifts, openCashierShift, closeCashierShift, placeCashier, canOrderFromCar, searchCustomers, saveCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl,
     previewOrders: localOrders, previewIdentity: () => identity, validTrackingToken, statusLabels, transitions};
 })();

@@ -9,6 +9,10 @@
   const dialog = byId("customer-dialog"), history = byId("customer-history-dialog");
   const form = byId("customer-form"), phoneInput = byId("customer-phone");
   const save = form.querySelector("button[type=submit]");
+  const pointsDialog = byId("customer-points-dialog"), pointsForm = byId("customer-points-form");
+  const pointsFields = byId("customer-points-fields"), amountInput = pointsForm.elements.points;
+  const deductButton = pointsForm.querySelector("button[type=submit]");
+  let pointsCustomer, pointsPage = 1, pointsLookup = 0, pendingDeduction, deducting = false;
   let owner = false, session = 0, lookup = 0, historyLookup = 0;
   let query = "", page = 1, pages = 1, historyPage = 1, historyPages = 1;
   let editing = null, historyPhone = null;
@@ -72,10 +76,117 @@
     sales.append(priceNode((customer.delivered_halalas || 0) / 100));
     details.append(sales);
     const actions = make("div", "row-buttons");
-    actions.append(button("سجل الطلبات", () => openHistory(customer.phone)), button("تعديل الأهلية", () => openEditor(customer)));
+    actions.append(button("سجل الطلبات", () => openHistory(customer.phone)), button("تعديل الأهلية", () => openEditor(customer)),
+      button("خصم النقاط", () => openPoints(customer)));
     row.append(details, actions);
     return row;
   }
+
+  function drawPoints() {
+    const balance = pointsCustomer.balance, points = amountInput.valueAsNumber;
+    const valid = Number.isSafeInteger(points) && points>0 && points<=balance;
+    amountInput.max = String(balance);
+    byId("customer-points-balance").textContent = "الرصيد الحالي " + formatNumber.format(balance) + " نقطة";
+    byId("customer-points-remaining").textContent = valid
+      ? "الرصيد بعد الخصم " + formatNumber.format(balance-points) + " نقطة"
+      : balance ? "أدخل عددًا لا يتجاوز الرصيد الحالي." : "رصيد هذا الزبون صفر.";
+    pointsFields.disabled = deducting || balance<=0;
+    deductButton.disabled = !valid;
+    byId("customer-points-close").disabled = deducting;
+  }
+
+  async function loadPointsHistory() {
+    const current = ++pointsLookup;
+    const status = byId("customer-points-history-status");
+    status.textContent = "جارٍ تحميل السجل…";
+    byId("customer-points-prev").disabled = byId("customer-points-next").disabled = true;
+    try {
+      const {rows,count} = await CFOrders.customerPointDeductions(pointsCustomer.phone,pointsPage);
+      if (current!==pointsLookup || !pointsDialog.open) return;
+      byId("customer-points-history").replaceChildren(...rows.map(entry=>{
+        const item = make("li");
+        const time = make("time","",displayDate(entry.created_at));
+        time.dateTime = entry.created_at;
+        item.append(make("strong","","خصم " + formatNumber.format(entry.points) + " نقطة"),time);
+        if (entry.reason) item.append(make("span","",entry.reason));
+        return item;
+      }));
+      status.textContent = count ? "" : "ما فيه خصومات يدوية سابقة.";
+      const pages = Math.ceil(count/10);
+      byId("customer-points-pagination").hidden = pages<=1;
+      byId("customer-points-page").textContent = formatNumber.format(pointsPage) + " / " + formatNumber.format(pages);
+      byId("customer-points-prev").disabled = pointsPage<=1;
+      byId("customer-points-next").disabled = pointsPage>=pages;
+    } catch {
+      if (current===pointsLookup && pointsDialog.open) status.textContent = "تعذّر تحميل سجل الخصم.";
+    }
+  }
+
+  function openPoints(customer) {
+    if (!owner) return;
+    pointsCustomer = {phone:customer.phone,balance:Number(customer.loyalty_balance ?? 0)};
+    pointsPage = 1;
+    deducting = false;
+    pendingDeduction = null;
+    pointsForm.reset();
+    const person = byId("customer-points-person");
+    const phone = make("bdi","",customer.phone); phone.dir="ltr";
+    person.replaceChildren(...(customer.name ? [make("bdi","",customer.name)," · ",phone] : [phone]));
+    message("customer-points-error");
+    message("customer-points-notice");
+    byId("customer-points-history").replaceChildren();
+    byId("customer-points-pagination").hidden = true;
+    drawPoints();
+    pointsDialog.showModal();
+    loadPointsHistory();
+  }
+
+  pointsForm.addEventListener("input",drawPoints);
+  byId("customer-points-all").onclick = () => { amountInput.value = pointsCustomer.balance; drawPoints(); };
+  byId("customer-points-close").onclick = () => pointsDialog.close();
+  byId("customer-points-prev").onclick = () => { pointsPage--; loadPointsHistory(); };
+  byId("customer-points-next").onclick = () => { pointsPage++; loadPointsHistory(); };
+  pointsDialog.addEventListener("cancel",event=> { if (deducting) event.preventDefault(); });
+  pointsDialog.addEventListener("close",()=>{ pointsLookup++; });
+
+  pointsForm.addEventListener("submit",async event=>{
+    event.preventDefault();
+    const points = amountInput.valueAsNumber;
+    if (!owner || deducting || !Number.isSafeInteger(points) || points<1 || points>pointsCustomer.balance) return;
+    const reason = pointsForm.elements.reason.value.trim() || null;
+    const phone = pointsCustomer.phone;
+    const current = session;
+    if (!pendingDeduction || pendingDeduction.points!==points || pendingDeduction.reason!==reason) {
+      pendingDeduction = {id:crypto.randomUUID(),phone,points,reason};
+    }
+    deducting = true;
+    message("customer-points-error");
+    message("customer-points-notice");
+    drawPoints();
+    try {
+      const balance = await CFOrders.deductCustomerPoints(pendingDeduction);
+      if (current!==session) return;
+      pointsCustomer.balance = Number(balance);
+      pendingDeduction = null;
+      pointsForm.reset();
+      message("customer-points-notice","تم خصم " + formatNumber.format(points) + " نقطة.");
+      pointsPage = 1;
+      loadPointsHistory();
+      refresh();
+    } catch (failure) {
+      if (current!==session) return;
+      if (failure.message?.includes("CF_LOYALTY_INSUFFICIENT")) {
+        const balance = Number(failure.details);
+        if (Number.isSafeInteger(balance) && balance>=0) pointsCustomer.balance = balance;
+        message("customer-points-error","تغيّر رصيد الزبون. راجع الرصيد الحالي وعدّل العدد.");
+        refresh();
+      } else {
+        message("customer-points-error","تعذّر تأكيد الخصم. حاول مجددًا.");
+      }
+    } finally {
+      if (current===session) { deducting = false; drawPoints(); }
+    }
+  });
 
   async function refresh() {
     if (!owner) return;
@@ -218,7 +329,7 @@
       session++; lookup++; historyLookup++;
       query = byId("customer-query").value = "";
       page = 1; pages = 1;
-      for (const modal of [dialog, history]) if (modal.open) modal.close();
+      for (const modal of [dialog, history, pointsDialog]) if (modal.open) modal.close();
       for (const id of ["customer-results", "customer-history-results"]) byId(id).replaceChildren();
       for (const id of ["customers-error","customers-notice","customer-save-error","customer-history-error"]) message(id);
       byId("customer-history-phone").textContent = "";

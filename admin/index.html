@@ -8,16 +8,16 @@
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../style.css?build=menu-loyalty-rates-1">
-<link rel="stylesheet" href="dashboard.css?build=menu-loyalty-rates-1">
+<link rel="stylesheet" href="dashboard.css?build=customer-controls-1">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
 <script defer src="../shared.js?build=dashboard-expansion-1"></script>
 <script defer src="../branding.js?build=menu-branding-1"></script>
-<script defer src="../site-settings.js?build=tracking-review-1"></script>
+<script defer src="../site-settings.js?build=customer-controls-1"></script>
 <script defer src="../options.js?build=dashboard-expansion-1"></script>
 <script defer src="../orders-core.js?build=shift-toggle-1"></script>
-<script defer src="../orders-api.js?build=menu-loyalty-rates-1"></script>
+<script defer src="../orders-api.js?build=customer-controls-1"></script>
 <script defer src="../loyalty.js?build=dashboard-expansion-1"></script>
 <script defer src="../menu-growth.js?build=menu-loyalty-rates-1"></script>
 <script defer src="../vendor/qrcode-generator.js"></script>
@@ -27,11 +27,11 @@
 <script defer src="management-admin.js?build=menu-premium-1"></script>
 <script defer src="orders-admin.js?build=menu-loyalty-rates-1"></script>
 <script defer src="options-admin.js?build=menu-loyalty-rates-1"></script>
-<script defer src="customers-admin.js?build=menu-premium-1"></script>
+<script defer src="customers-admin.js?build=customer-controls-1"></script>
 <script defer src="branding-admin.js?build=menu-premium-1"></script>
 <script defer src="../premium.js?build=menu-loyalty-rates-1"></script>
 <script defer src="premium-admin.js?build=menu-loyalty-rates-1"></script>
-<script defer src="admin.js?build=menu-loyalty-rates-1"></script>
+<script defer src="admin.js?build=customer-controls-1"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top">
@@ -92,6 +92,7 @@
         <h2 id="dashboard-settings-heading">إعدادات سريعة</h2>
         <div class="dashboard-settings">
           <label class="dashboard-setting"><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6"/></svg><span>استقبال الطلبات</span><input type="checkbox" role="switch" id="quick-ordering" disabled></label>
+          <label class="dashboard-setting"><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16v-4l2-5h14l2 5v4H3zm0-4h18M5 16v2m14-2v2M7 14h1m8 0h1"/></svg><span>طلبات السيارة</span><input type="checkbox" role="switch" id="quick-car-orders" disabled></label>
         </div>
         <p id="quick-settings-error" class="error" role="alert" hidden></p>
       </section>
@@ -240,6 +241,11 @@ FLAVOR</span></div>
     <p id="menu-branding-status" role="status" aria-live="polite" hidden></p>
     <button id="menu-branding-retry" type="button" class="btn btn-secondary" hidden>إعادة تحميل الهوية</button>
   </form>
+</section>
+<section class="ordering-setting">
+  <label class="ordering-switch"><input id="car-orders-enabled" type="checkbox" role="switch" aria-describedby="car-orders-status" disabled><span>استقبال طلبات السيارة</span></label>
+  <p id="car-orders-status" role="status">جارٍ تحميل الإعداد…</p>
+  <p id="car-orders-error" class="error" role="alert" hidden></p>
 </section>
 <form id="car-eligibility-form" class="website-settings-form">
   <fieldset id="car-eligibility-fields" disabled>
@@ -545,6 +551,32 @@ FLAVOR</span></div>
     <p id="customer-save-error" class="error" role="alert" hidden></p>
     <div class="dialog-actions"><button type="button" data-close="customer-dialog" class="btn btn-secondary">إلغاء</button><button type="submit" class="btn btn-primary">حفظ الزبون</button></div>
   </form>
+</dialog>
+<dialog id="customer-points-dialog" class="dialog" aria-labelledby="customer-points-title">
+  <div class="dialog-head"><h2 id="customer-points-title">خصم نقاط الزبون</h2><button type="button" id="customer-points-close" aria-label="إغلاق">×</button></div>
+  <p id="customer-points-person"></p>
+  <p id="customer-points-balance" class="badge" role="status"></p>
+  <form id="customer-points-form" class="website-settings-form">
+    <fieldset id="customer-points-fields">
+      <label class="field">عدد النقاط<input name="points" type="number" min="1" step="1" inputmode="numeric" required></label>
+      <button type="button" id="customer-points-all" class="btn btn-secondary">تحديد كامل الرصيد</button>
+      <label class="field">سبب الخصم (اختياري)<textarea name="reason" maxlength="250" rows="2"></textarea></label>
+      <p id="customer-points-remaining" class="field-hint" aria-live="polite"></p>
+      <button type="submit" class="btn btn-danger">تأكيد خصم النقاط</button>
+    </fieldset>
+  </form>
+  <p id="customer-points-error" class="error" role="alert" hidden></p>
+  <p id="customer-points-notice" class="success" role="status" hidden></p>
+  <section class="customer-points-history" aria-labelledby="customer-points-history-title">
+    <h3 id="customer-points-history-title">سجل خصم النقاط</h3>
+    <p id="customer-points-history-status" role="status"></p>
+    <ul id="customer-points-history" class="customer-points-entries"></ul>
+    <div id="customer-points-pagination" class="records-pagination" hidden>
+      <button type="button" id="customer-points-prev" class="btn btn-secondary" disabled>السابق</button>
+      <span id="customer-points-page"></span>
+      <button type="button" id="customer-points-next" class="btn btn-secondary" disabled>التالي</button>
+    </div>
+  </section>
 </dialog>
 <dialog id="customer-history-dialog" class="dialog order-dialog" aria-labelledby="customer-history-title">
   <div class="dialog-head"><h2 id="customer-history-title">سجل طلبات الزبون</h2><button type="button" data-close="customer-history-dialog" aria-label="إغلاق">×</button></div>

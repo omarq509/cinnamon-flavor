@@ -131,6 +131,8 @@
   }
   const loadOrdering = bindWebsiteSetting(CFSettings, "ordering-enabled", "quick-ordering", "ordering",
     "الطلبات مفعّلة · يمكن للزبائن الطلب من الموقع.", "منيو فقط · استقبال الطلبات متوقف.");
+  const loadCarOrders = bindWebsiteSetting(CFSettings.carOrders, "car-orders-enabled", "quick-car-orders", "car-orders",
+    "طلبات السيارة متاحة للزبائن المؤهلين.", "طلبات السيارة متوقفة حاليًا.");
   const loadOffers = bindWebsiteSetting(CFSettings.offers, "offers-first", null, "offers",
     "قسم العروض يظهر أعلى المنيو.", "المنتجات المخفّضة تظهر ضمن أقسامها.");
   const loadMenuNumbers = bindWebsiteSetting(CFSettings.englishNumbers, "menu-english-numbers", null, "menu-numbers",
@@ -368,7 +370,7 @@
   });
 
   function loadWebsiteSettings() {
-    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadMenuNumbers(), loadCarMinimum(), loadStatisticsReset(), branding.open()]);
+    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadCarOrders(), loadMenuNumbers(), loadCarMinimum(), loadStatisticsReset(), branding.open()]);
   }
   document.querySelectorAll('[data-manager-view="website-settings-panel"]').forEach(tab => tab.addEventListener("click", loadWebsiteSettings));
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});
