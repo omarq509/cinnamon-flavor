@@ -16,6 +16,7 @@
   let stopWatch = null;
   let session = 0;
   let userKey = "preview";
+  let managerRole = null;
   let selectedInvoice = null;
   let columnDraft = [];
   let columnTarget = null;
@@ -580,6 +581,11 @@
       if (control.closest("[hidden]")) return;
       const view = control.dataset.managerView;
       if (menu.open) menu.close();
+      if (view==="staff-panel" && managerRole!=="owner") {
+        const restricted = byId("staff-access-dialog");
+        if (!restricted.open) restricted.showModal();
+        return;
+      }
       select(view);
       const heading = byId(view).querySelector("h1, h2");
       if (heading) {
@@ -601,6 +607,7 @@
     },
     start(identity = {id: "preview"}) {
       this.stop(); userKey = identity.id || "preview";
+      managerRole = identity.role;
       for (const prefix of ["orders", "invoices"]) {
         states[prefix] = {filter: emptyFilter(prefix), page: 1, version: 0, result: null, latest: null, ...preferences(prefix)};
         byId(prefix + "-filters").reset(); byId(prefix + "-layout").value = states[prefix].layout;
@@ -618,7 +625,8 @@
     stop() {
       stopWatch?.(); stopWatch = null; session++; chartVersion++; selectedInvoice = null;
       menuToggle.hidden = true;
-      for (const id of ["manager-menu", "invoice-dialog", "chart-dialog", "columns-dialog", "loyalty-award-dialog", "loyalty-confirm-dialog"]) if (byId(id).open) byId(id).close();
+      managerRole = null;
+      for (const id of ["manager-menu", "staff-access-dialog", "invoice-dialog", "chart-dialog", "columns-dialog", "loyalty-award-dialog", "loyalty-confirm-dialog"]) if (byId(id).open) byId(id).close();
       for (const prefix of ["orders", "invoices"]) {
         if (states[prefix]) states[prefix].version++;
         byId(prefix + "-results").replaceChildren(); byId(prefix + "-metrics").replaceChildren();
