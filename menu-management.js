@@ -5,7 +5,6 @@
   const auditKey = "cf-menu-audit-preview";
   const localDate = date => new Date(date + 10800000).toISOString().slice(0,10);
   const fields = ["name","price","offer_price","offer_start","offer_end","offer_days","offer_from","offer_through","offer_limit","show_offer_remaining","sold_out_until","note","image","category_id","position","visible","option_group_ids","mode","required","min_select","max_select","choices"];
-  const sent = new Set();
   let visitor;
 
   function readRows(key) {
@@ -45,12 +44,13 @@
   }
   function activity(product, event) {
     if (!preview && !client) return;
-    const day = localDate(Date.now()), key = day + "|" + product + "|" + event;
-    if (sent.has(key)) return;
-    sent.add(key);
     if (preview) {
+      const date = new Date();
+      const day = localDate(+date), key = day + "|" + product + "|" + event;
       const rows = readRows(activityKey);
-      if (!rows.some(row => row.key === key)) writeRows(activityKey, [...rows,{key,day,product,event}]);
+      if (!rows.some(row => row.key === key && CFSettings.statistics.includes(row.recorded_at))) {
+        writeRows(activityKey, [...rows.filter(row => row.key !== key), {key,day,product,event,recorded_at:date.toISOString()}]);
+      }
       return;
     }
     if (!visitor) {
@@ -61,13 +61,15 @@
         else localStorage.setItem("cf-menu-browser-v1", visitor);
       } catch {}
     }
-    rpc("cf_record_menu_activity", {p_product:product,p_visitor:visitor,p_event:event}).catch(() => sent.delete(key));
+    rpc("cf_record_menu_activity", {p_product:product,p_visitor:visitor,p_event:event}).catch(() => {});
   }
   async function performance(days) {
     if (!preview) return rpc("cf_menu_performance", {p_days:days});
     const since = localDate(Date.now() - (days-1)*86400000);
-    const activityRows = readRows(activityKey).filter(row => row.day >= since);
-    const orders = CFOrders.previewOrders().filter(row => row.source !== "cashier" && localDate(Date.parse(row.created_at)) >= since);
+    const resetAt = CFSettings.statistics.previewReset();
+    const activityRows = readRows(activityKey).filter(row => row.day >= since &&
+      CFSettings.statistics.includes(row.recorded_at, resetAt));
+    const orders = CFOrders.previewOrders().filter(row => row.source !== "cashier" && localDate(Date.parse(row.created_at)) >= since && CFSettings.statistics.includes(row.created_at, resetAt));
     const {products,categories} = await loadMenu(true);
     const categoryNames = new Map(categories.map(row => [row.id,row.name]));
     return products.map(p => ({id:p.id,name:p.name,category:categoryNames.get(p.category_id),views:activityRows.filter(r => r.product === p.id && r.event === "view").length,

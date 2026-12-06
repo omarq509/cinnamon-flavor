@@ -47,7 +47,7 @@
   }
   function emptyFilter(prefix) {
     return {q: "", item: "", status: prefix === "orders" ? "active" : "", mode: "", from: null, to: null,
-      min_total: null, max_total: null, sort: "date_desc", group_by: "day"};
+      min_total: null, max_total: null, sort: "date_desc", group_by: "day", include_previous: false};
   }
   function preferences(prefix) {
     try {
@@ -78,10 +78,11 @@
     };
     return CFOrderCore.validateFilter({q: fields.get("q").trim(), item: fields.get("item").trim(),
       status: fields.get("status"), mode: fields.get("mode"), from: date("from"), to: date("to"),
-      min_total: amount("min_total"), max_total: amount("max_total"), sort: fields.get("sort"), group_by: "day"});
+      min_total: amount("min_total"), max_total: amount("max_total"), sort: fields.get("sort"), group_by: "day", include_previous: fields.has("include_previous")});
   }
   function filterDescription(filter) {
     const parts = [];
+    if (filter.include_previous) parts.push("يشمل السجل قبل التصفير");
     if (filter.q) parts.push("بحث «" + filter.q + "»");
     if (filter.item) parts.push("صنف أو خيار «" + filter.item + "»");
     if (filter.status) parts.push(filter.status === "active" ? "الطلبات الجارية" : statusLabels[filter.status]);
@@ -225,6 +226,10 @@
       if (state.page > 1 && (state.page - 1) * 20 >= result.summary.count) {
         state.page = Math.max(1, Math.ceil(result.summary.count / 20)); return refresh(prefix);
       }
+      byId(prefix + "-history-filter").hidden = !result.statistics_reset_at;
+      const previousOpen = prefix === "orders" && result.previous_open_count && !state.filter.include_previous;
+      message(prefix + "-previous-open", previousOpen
+        ? "طلبات جارية قبل التصفير: " + formatNumber.format(result.previous_open_count) + ". اعرض السجل السابق لمتابعتها." : "");
       state.result = result;
       metrics(result.summary, byId(prefix + "-metrics"));
       byId(prefix + "-applied").replaceChildren(...filterDescription(state.filter).map(text => make("span", "filter-chip", text)));
@@ -391,6 +396,11 @@
     byId(prefix + "-clear").onclick = () => {
       form.reset(); states[prefix].filter = emptyFilter(prefix); states[prefix].page = 1; refresh(prefix);
     };
+    form.elements.include_previous.onchange = event => {
+      states[prefix].filter = {...states[prefix].filter, include_previous: event.target.checked};
+      states[prefix].page = 1;
+      refresh(prefix);
+    };
     byId(prefix + "-refresh").onclick = () => refresh(prefix);
     for (const control of byId(prefix + "-panel").querySelectorAll("[data-status]")) {
       control.onclick = () => {
@@ -461,6 +471,14 @@
   }
   window.CFOrdersAdmin = {
     openInvoice,
+    statisticsReset() {
+      for (const prefix of ["orders", "invoices"]) {
+        states[prefix].filter.include_previous = false;
+        states[prefix].page = 1;
+        byId(prefix + "-filters").elements.include_previous.checked = false;
+      }
+      refresh("orders");
+    },
     start(identity = {id: "preview"}) {
       this.stop(); userKey = identity.id || "preview";
       for (const prefix of ["orders", "invoices"]) {

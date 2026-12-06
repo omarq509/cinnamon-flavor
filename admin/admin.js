@@ -30,6 +30,8 @@
     contactFields.disabled = true;
     error("cafe-contacts-error", "");
     error("cafe-contacts-notice", "");
+    $("statistics-reset-open").disabled = true;
+    error("statistics-reset-status", "");
     $("login").hidden=false;
     $("dashboard").hidden=true;
     $("logout").hidden=true;
@@ -48,6 +50,7 @@
     $("login").hidden = true;
     $("dashboard").hidden = false;
     $("logout").hidden = preview;
+    $("statistics-reset-open").disabled = identity.role !== "owner";
     CFOrdersAdmin.start(currentUser);
     if (identity.role !== "owner") return;
     try {
@@ -260,8 +263,51 @@
     }
   });
   document.querySelectorAll('[data-manager-view="loyalty-panel"]').forEach(tab => tab.addEventListener("click", loadLoyaltySettings));
+  const resetDialog = $("statistics-reset-dialog");
+  const resetConfirm = $("statistics-reset-confirm");
+  const resetCancel = $("statistics-reset-cancel");
+  const statisticsDate = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {
+    dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Riyadh"
+  });
+  function showStatisticsReset(at) {
+    error("statistics-reset-status", at ? "آخر تصفير " + statisticsDate.format(new Date(at)) : "");
+  }
+  async function loadStatisticsReset() {
+    const user = currentUser;
+    try {
+      const at = await CFSettings.statistics.load();
+      if (currentUser === user) showStatisticsReset(at);
+    } catch {}
+  }
+  $("statistics-reset-open").addEventListener("click", () => {
+    if (currentUser?.role !== "owner" || resetDialog.open) return;
+    error("statistics-reset-error", "");
+    resetDialog.showModal();
+  });
+  resetCancel.addEventListener("click", () => resetDialog.close());
+  resetDialog.addEventListener("cancel", event => {
+    if (resetConfirm.disabled) event.preventDefault();
+  });
+  $("statistics-reset-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const user = currentUser;
+    if (user?.role !== "owner" || resetConfirm.disabled) return;
+    resetConfirm.disabled = resetCancel.disabled = true;
+    error("statistics-reset-error", "");
+    try {
+      const at = await CFSettings.statistics.reset();
+      if (currentUser !== user) return;
+      showStatisticsReset(at);
+      CFOrdersAdmin.statisticsReset();
+      resetDialog.close();
+      notice("تم تصفير الإحصائيات. بدأ العدّ من جديد.");
+    } catch {
+      if (currentUser === user) error("statistics-reset-error", "تعذّر تصفير الإحصائيات. حاول مجددًا.");
+    } finally { resetConfirm.disabled = resetCancel.disabled = false; }
+  });
+
   function loadWebsiteSettings() {
-    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadMenuNumbers(), loadCarMinimum()]);
+    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadMenuNumbers(), loadCarMinimum(), loadStatisticsReset()]);
   }
   document.querySelectorAll('[data-manager-view="website-settings-panel"]').forEach(tab => tab.addEventListener("click", loadWebsiteSettings));
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});
