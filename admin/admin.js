@@ -26,8 +26,6 @@
     error("loyalty-settings-error", "");
     error("loyalty-settings-notice", "");
     error("quick-settings-error", "");
-    savedLoyaltySettings = null;
-    renderQuickLoyalty();
     $("whatsapp-settings-fields").disabled = true;
     $("whatsapp-phone").value = "";
     error("whatsapp-settings-error", "");
@@ -75,7 +73,7 @@
     finally{setBusy(e.target,false);}
   });
   function bindWebsiteSetting(setting, inputId, quickId, prefix, enabledText, disabledText) {
-    const toggles = [$(inputId), $(quickId)];
+    const toggles = quickId ? [$(inputId), $(quickId)] : [$(inputId)];
     const status = $(prefix + "-status");
     let saving = false;
     function renderSetting() {
@@ -92,7 +90,7 @@
       catch {
         const message = "تعذّر تحميل الإعداد. افتح الإعدادات للمحاولة مجددًا.";
         error(prefix + "-error", message);
-        error("quick-settings-error", message);
+        if (quickId) error("quick-settings-error", message);
       }
       renderSetting();
     }
@@ -104,13 +102,13 @@
       for (const toggle of toggles) toggle.disabled = true;
       status.textContent = "جارٍ الحفظ…";
       error(prefix + "-error", "");
-      error("quick-settings-error", "");
+      if (quickId) error("quick-settings-error", "");
       try { await setting.save(value); }
       catch {
         await loadSetting();
         const message = "تعذّر تأكيد حفظ الإعداد. حاول مجددًا.";
         error(prefix + "-error", message);
-        error("quick-settings-error", message);
+        if (quickId) error("quick-settings-error", message);
       } finally {
         saving = false;
         renderSetting();
@@ -123,7 +121,7 @@
     "الطلبات مفعّلة · يمكن للزبائن الطلب من الموقع.", "منيو فقط · استقبال الطلبات متوقف.");
   const loadOffers = bindWebsiteSetting(CFSettings.offers, "offers-first", "quick-offers", "offers",
     "قسم العروض يظهر أعلى المنيو.", "المنتجات المخفّضة تظهر ضمن أقسامها.");
-  const loadMenuNumbers = bindWebsiteSetting(CFSettings.englishNumbers, "menu-english-numbers", "quick-numbers", "menu-numbers",
+  const loadMenuNumbers = bindWebsiteSetting(CFSettings.englishNumbers, "menu-english-numbers", null, "menu-numbers",
     "المنيو يعرض الأرقام بصيغة 123.", "المنيو يعرض الأرقام بصيغة ١٢٣.");
   const eligibilityFields = $("car-eligibility-fields");
   const minimumOrders = $("car-min-local-orders");
@@ -210,79 +208,49 @@
   const loyaltyToggle = $("loyalty-enabled");
   const loyaltyRate = $("loyalty-rate");
   const loyaltyFavorites = $("loyalty-favorites-enabled");
-  const quickLoyalty = $("quick-loyalty");
   let loyaltyBusy = false;
-  let savedLoyaltySettings = null;
-  function renderQuickLoyalty() {
-    quickLoyalty.checked = Boolean(savedLoyaltySettings?.enabled);
-    quickLoyalty.disabled = loyaltyBusy || !savedLoyaltySettings || currentUser?.role !== "owner";
-  }
   function showLoyaltySettings(settings) {
-    savedLoyaltySettings = settings;
     loyaltyToggle.checked = settings.enabled;
     loyaltyRate.value = settings.rate / 100;
     loyaltyFavorites.checked = settings.favorites;
   }
   async function loadLoyaltySettings() {
-    if (loyaltyBusy || !loyaltyFields.disabled) return;
+    if (loyaltyBusy || !loyaltyFields.disabled || currentUser?.role !== "owner") return;
     const user = currentUser;
     loyaltyBusy = true;
+    error("loyalty-settings-error", "");
     try {
       const settings = await CFLoyalty.load();
       if (user !== currentUser) return;
       showLoyaltySettings(settings);
-      error("loyalty-settings-error", "");
       loyaltyFields.disabled = false;
     } catch {
-      if (user === currentUser) {
-        const message = "تعذّر تحميل إعدادات النقاط.";
-        error("loyalty-settings-error", message);
-        error("quick-settings-error", message);
-      }
-    } finally {
-      loyaltyBusy = false;
-      renderQuickLoyalty();
-    }
+      if (user === currentUser) error("loyalty-settings-error", "تعذّر تحميل إعدادات الولاء. افتح القسم مجددًا للمحاولة.");
+    } finally { loyaltyBusy = false; }
   }
-  async function saveLoyaltySettings(enabled, rate, favorites, quick = false) {
+  $("loyalty-settings-form").addEventListener("submit", async event => {
+    event.preventDefault();
     if (loyaltyFields.disabled || loyaltyBusy || currentUser?.role !== "owner") return;
     const user = currentUser;
     loyaltyFields.disabled = true;
     loyaltyBusy = true;
-    quickLoyalty.disabled = true;
     error("loyalty-settings-error", "");
     error("loyalty-settings-notice", "");
-    error("quick-settings-error", "");
     try {
-      const saved = await CFLoyalty.save(enabled, rate, favorites);
+      const saved = await CFLoyalty.save(loyaltyToggle.checked, Math.round(loyaltyRate.valueAsNumber * 100), loyaltyFavorites.checked);
       if (user !== currentUser) return;
-      if (quick) {
-        savedLoyaltySettings = saved;
-        loyaltyToggle.checked = saved.enabled;
-      } else showLoyaltySettings(saved);
-      error("loyalty-settings-notice", "تم حفظ إعدادات النقاط.");
+      showLoyaltySettings(saved);
+      error("loyalty-settings-notice", "تم حفظ إعدادات الولاء.");
     } catch {
-      if (user === currentUser) {
-        const message = "تعذّر حفظ إعدادات النقاط. حاول مجددًا.";
-        error("loyalty-settings-error", message);
-        error("quick-settings-error", message);
-      }
+      if (user === currentUser) error("loyalty-settings-error", "تعذّر حفظ إعدادات الولاء. حاول مجددًا.");
     } finally {
       loyaltyBusy = false;
       if (user === currentUser) loyaltyFields.disabled = false;
-      renderQuickLoyalty();
     }
-  }
-  $("loyalty-settings-form").addEventListener("submit", event => {
-    event.preventDefault();
-    saveLoyaltySettings(loyaltyToggle.checked, Math.round(loyaltyRate.valueAsNumber * 100), loyaltyFavorites.checked);
   });
-  quickLoyalty.addEventListener("change", () => {
-    if (!savedLoyaltySettings) return;
-    saveLoyaltySettings(quickLoyalty.checked, savedLoyaltySettings.rate, savedLoyaltySettings.favorites, true);
-  });
+  document.querySelectorAll('[data-manager-view="loyalty-panel"]').forEach(tab => tab.addEventListener("click", loadLoyaltySettings));
   function loadWebsiteSettings() {
-    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadMenuNumbers(), loadCarMinimum(), loadWhatsApp(), loadLoyaltySettings()]);
+    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadMenuNumbers(), loadCarMinimum(), loadWhatsApp()]);
   }
   document.querySelectorAll('[data-manager-view="website-settings-panel"]').forEach(tab => tab.addEventListener("click", loadWebsiteSettings));
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});
