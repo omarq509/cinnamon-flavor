@@ -167,6 +167,17 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 }
 .order-pickup-panel { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 11px; border-radius: 11px; background: #f1efdf }
 .order-pickup-panel p { margin: 0; min-width: 0; font-size: 13px; overflow-wrap: anywhere }
+.cart-pickup-details { min-width: 0 }
+.order-pickup-panel:not(:has(.cart-pickup-details p:not([hidden]))) { background: transparent; padding-inline: 0 }
+.order-pickup-panel #edit-order-details { flex: 0 0 auto }
+.order-pickup-panel.has-loyalty-balance {
+  background: #edf1e4;
+  border: 1px solid #dce3d1;
+  padding: 10px 11px;
+}
+.has-loyalty-balance #cart-loyalty-summary { color: var(--green); font-size: 15px; font-weight: 700; }
+.has-loyalty-balance #cart-pickup { margin-top: 4px; color: #535b4b; }
+
 .cart-items { display: grid; margin-block: 12px }
 .cart-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line) }
 .cart-line-name { display: grid; min-width: 0; gap: 3px; overflow-wrap: anywhere; font-size: 14px }
