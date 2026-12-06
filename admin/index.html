@@ -8,7 +8,7 @@
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../style.css?build=menu-loyalty-rates-1">
-<link rel="stylesheet" href="dashboard.css?build=customer-controls-1">
+<link rel="stylesheet" href="dashboard.css?build=staff-accounts-1">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
@@ -31,7 +31,7 @@
 <script defer src="branding-admin.js?build=menu-premium-1"></script>
 <script defer src="../premium.js?build=menu-loyalty-rates-1"></script>
 <script defer src="premium-admin.js?build=menu-loyalty-rates-1"></script>
-<script defer src="admin.js?build=customer-controls-1"></script>
+<script defer src="admin.js?build=staff-accounts-1"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top">
@@ -259,9 +259,22 @@ FLAVOR</span></div>
 </form>
 
 <div class="account-settings-block">
-<section id="staff-settings"><div class="panel-title"><h2>صلاحيات الموظفين</h2></div>
-<p class="subtle">اربط حسابًا مسجلًا مسبقًا. الموظف يتابع الطلبات والفواتير ويحدّث توفر الأصناف.</p>
-<form id="staff-form" class="staff-form"><label class="field">البريد الإلكتروني<input id="staff-email" type="email" required dir="ltr"></label><button type="submit" class="btn btn-primary">إضافة موظف</button></form><div id="staff-list"></div><p id="staff-error" class="error" role="alert" hidden></p></section>
+<section id="staff-settings">
+  <div class="panel-title"><h2>صلاحيات الموظفين</h2></div>
+  <p class="subtle">الموظف يتابع الطلبات والفواتير ويحدّث توفر الأصناف.</p>
+  <form id="staff-form" class="staff-form">
+    <label class="field">البريد الإلكتروني<input id="staff-email" type="email" autocomplete="off" maxlength="254" required dir="ltr"></label>
+    <label id="staff-password-field" class="field">كلمة مرور الموظف<input id="staff-password" type="password" autocomplete="new-password" aria-describedby="staff-password-help" required minlength="12" maxlength="72" dir="ltr"></label>
+    <button id="staff-submit" type="submit" class="btn btn-primary">إنشاء حساب الموظف</button>
+    <div class="staff-form-options">
+      <label class="field flex-field"><input id="staff-existing" type="checkbox">ربط حساب موجود</label>
+      <small id="staff-password-help" class="field-hint">استخدم ١٢ حرفًا على الأقل. الموظف يدخل بالبريد وكلمة المرور التي تحددها.</small>
+    </div>
+  </form>
+  <p id="staff-error" class="error" role="alert" hidden></p>
+  <p id="staff-notice" class="success" role="status" hidden></p>
+  <div id="staff-list"></div>
+</section>
 <div id="password-settings"><div class="panel-title"><h2>تغيير كلمة المرور</h2></div>
 <form class="password-form" id="change-password">
 <label class="field">كلمة المرور الحالية<input id="current-password" type="password" autocomplete="current-password" required></label>
