@@ -74,7 +74,8 @@
         || (a.registered_at || "").localeCompare(b.registered_at || "")
         || a.phone.localeCompare(b.phone));
       return {count: matching.length, rows: matching.slice((page - 1) * 25, page * 25).map(row => ({
-        ...row, car_eligible: row.car_enabled_manually || row.completed_local >= minimum
+        ...row, loyalty_balance: previewLoyaltyBalance(row.phone),
+        car_eligible: row.car_enabled_manually || row.completed_local >= minimum
       }))};
     }
     const {data, error} = await client.rpc("cf_search_customers", {p_query: query, p_page: page});
@@ -212,7 +213,7 @@
       let spent = 0, discount = 0;
       if (redemption) {
         const settings = await CFLoyalty.load();
-        if (!settings.enabled) throw Error("CF_LOYALTY_DISABLED");
+        if (!settings.enabled || !settings.selfService) throw Error("CF_LOYALTY_DISABLED");
         if (settings.rate !== redemption.rate) throw Error("CF_LOYALTY_RATE_CHANGED");
         if (CFLoyalty.wallet()?.phone !== details.phone) throw Error("CF_LOYALTY_SIGN_IN");
         for (const position of redemption.positions) {

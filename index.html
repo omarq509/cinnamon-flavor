@@ -9,7 +9,7 @@
 <meta property="og:description" content="تصفح قائمة المشروبات والحلى وأسعارها.">
 <title>سينامون فليفر | قائمة الطعام</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?build=loyalty-1">
+<link rel="stylesheet" href="style.css?build=loyalty-2">
 <script defer src="config.js"></script>
 <script defer src="vendor/supabase.js"></script>
 <script defer src="menu-data.js"></script>
@@ -17,10 +17,10 @@
 <script defer src="site-settings.js?build=whatsapp-1"></script>
 <script defer src="options.js?build=customer-pickup-1"></script>
 <script defer src="orders-core.js?build=customer-pickup-1"></script>
-<script defer src="orders-api.js?build=loyalty-1"></script>
-<script defer src="loyalty.js?build=loyalty-1"></script>
-<script defer src="checkout.js?build=loyalty-1"></script>
-<script defer src="menu.js?build=loyalty-1"></script>
+<script defer src="orders-api.js?build=loyalty-2"></script>
+<script defer src="loyalty.js?build=loyalty-2"></script>
+<script defer src="checkout.js?build=loyalty-2"></script>
+<script defer src="menu.js?build=loyalty-2"></script>
 </head>
 <body class="guest">
 <header class="top"><div class="wrap top-content"><a class="wordmark" href="./"><span class="mini-mark" aria-hidden="true"></span><span>CINNAMON<br>FLAVOR</span></a><span class="top-label">قائمة المقهى <span>MENU</span></span></div></header>
@@ -124,6 +124,7 @@
     <button type="button" class="btn btn-secondary btn-block" data-order-close="order-receipt">العودة للمنيو</button>
   </div>
 </dialog>
+<template id="loyalty-dialog-template">
 <dialog id="loyalty-dialog" class="dialog order-dialog" aria-labelledby="loyalty-title">
   <div class="dialog-head"><h2 id="loyalty-title">نقاطي</h2><button type="button" id="loyalty-close" aria-label="إغلاق">×</button></div>
   <p id="loyalty-wallet-label" role="status"></p>
@@ -137,6 +138,7 @@
   <button type="button" id="loyalty-signout" class="btn btn-secondary" hidden>خروج من حساب النقاط</button>
   <p id="loyalty-status" class="error" role="alert" hidden></p>
 </dialog>
+</template>
 <dialog id="image-viewer" class="image-viewer" aria-label="صورة المنتج المكبرة">
   <button type="button" class="image-viewer-close" aria-label="إغلاق الصورة" autofocus>×</button>
   <img id="image-viewer-photo" class="image-viewer-photo" alt="">

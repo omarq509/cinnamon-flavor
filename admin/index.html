@@ -15,11 +15,11 @@
 <script defer src="../site-settings.js?build=whatsapp-1"></script>
 <script defer src="../options.js?build=shift-toggle-1"></script>
 <script defer src="../orders-core.js?build=shift-toggle-1"></script>
-<script defer src="../orders-api.js?build=loyalty-1"></script>
-<script defer src="../loyalty.js?build=loyalty-1"></script>
+<script defer src="../orders-api.js?build=loyalty-2"></script>
+<script defer src="../loyalty.js?build=loyalty-2"></script>
 <script defer src="orders-admin.js?build=loyalty-1"></script>
 <script defer src="options-admin.js?build=shift-toggle-1"></script>
-<script defer src="customers-admin.js?build=menu-focus-1"></script>
+<script defer src="customers-admin.js?build=loyalty-2"></script>
 <script defer src="admin.js?build=loyalty-1"></script>
 </head>
 <body class="admin-bg">
@@ -149,7 +149,7 @@
     <legend>برنامج نقاط الولاء</legend>
     <label class="ordering-switch"><input id="loyalty-enabled" type="checkbox" role="switch"><span>تفعيل برنامج النقاط</span></label>
     <label class="field">قيمة كل ١٠٠ نقطة بالريال<input id="loyalty-rate" type="number" min="0.01" max="1000" step="0.01" inputmode="decimal" required></label>
-    <p class="field-hint">يكسب الزبون ١٠ نقاط لكل ريال مدفوع بعد التسليم وموافقة الموظف. إيقاف البرنامج يحفظ الأرصدة.</p>
+    <p class="field-hint">يكسب الزبون ١٠ نقاط لكل ريال مدفوع بعد التسليم وموافقة الموظف. إيقاف البرنامج يحفظ الأرصدة. تجد رصيد كل زبون في تبويب الزبائن.</p>
     <button type="submit" class="btn btn-primary">حفظ إعدادات النقاط</button>
   </fieldset>
   <p id="loyalty-settings-error" class="error" role="alert" hidden></p>
