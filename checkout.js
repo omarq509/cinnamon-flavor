@@ -32,6 +32,7 @@
     const summary = byId("order-dock-summary");
     const cart = new Map();
     const selectedForPoints = new Set();
+    CFQuickLoyalty.bind();
     const openWallet = CFLoyalty.bindShopper();
     let reviewedRate = 0;
     let redemptionInvalid = false;
@@ -74,6 +75,7 @@
     function acceptPickup(mode, cleanPhone, plateText = null, carText = null) {
       details = {mode, phone: cleanPhone, plate: plateText, car_model: carText,
         customer_name: customerName.value.trim()};
+      CFQuickLoyalty.lookupForOrder(cleanPhone, details.customer_name);
       methodDialog.close();
       updateDock();
       onStart();
@@ -137,7 +139,9 @@
       report("order-method-error");
       resetEligibility();
       const wallet = CFLoyalty.wallet();
-      if (!phone.value && wallet) phone.value = wallet.phone;
+      const remembered = CFQuickLoyalty.remembered();
+      if (!phone.value) phone.value = wallet?.phone || remembered?.phone || "";
+      if (!customerName.value && phone.value === remembered?.phone) customerName.value = remembered.name;
       methodDialog.showModal();
     }
 

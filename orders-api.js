@@ -158,6 +158,15 @@
     });
   }
 
+  function previewNamedLoyaltyBalance(phone, name) {
+    const completed = localOrders().filter(order => order.phone === phone && order.status === "delivered" && order.customer_name)
+      .sort((a, b) => a.number - b.number);
+    const normalize = value => value.replace(/[ـً-ْٰ]/g, "").trim().replace(/\s+/g, " ").toLowerCase();
+    const balance = previewLoyaltyBalance(phone);
+    if (!completed.length) return balance === 0 ? 0 : null;
+    return normalize(completed[0].customer_name) === normalize(name) ? balance : null;
+  }
+
   function previewLoyaltyBalance(phone) {
     return localOrders().filter(order => order.phone === phone)
       .reduce((balance, order) => balance + (order.loyalty_earned || 0) - (order.loyalty_spent || 0), 0);
@@ -400,6 +409,6 @@
     };
   }
 
-  window.CFOrders = {awardLoyalty, previewLoyaltyBalance, cashierShifts, openCashierShift, closeCashierShift, placeCashier, canOrderFromCar, searchCustomers, saveCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl, rememberTracking,
+  window.CFOrders = {awardLoyalty, previewLoyaltyBalance, previewNamedLoyaltyBalance, cashierShifts, openCashierShift, closeCashierShift, placeCashier, canOrderFromCar, searchCustomers, saveCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl, rememberTracking,
     latestTracking, validTrackingToken, statusLabels, transitions};
 })();
