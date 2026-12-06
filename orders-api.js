@@ -157,7 +157,26 @@
     });
   }
 
-  function placePreview(details, items, total, requestId) {
+  function previewLoyaltyBalance(phone) {
+    return localOrders().filter(order => order.phone === phone)
+      .reduce((balance, order) => balance + (order.loyalty_earned || 0) - (order.loyalty_spent || 0), 0);
+  }
+
+  async function awardLoyalty(number) {
+    if (!preview) return cashierRPC("cf_award_loyalty", {p_number: number});
+    return lockedWrite(async () => {
+      if (!(await CFLoyalty.load()).enabled) throw Error("CF_LOYALTY_DISABLED");
+      const rows = localOrders(), order = rows.find(row => row.number === number);
+      if (!order?.phone || order.status !== "delivered" || order.total_halalas < 10) throw Error("CF_LOYALTY_INELIGIBLE");
+      if (!order.loyalty_earned) {
+        order.loyalty_earned = CFLoyalty.earned(order.total_halalas);
+        saveOrders(rows);
+      }
+      return order.loyalty_earned;
+    });
+  }
+
+  function placePreview(details, items, total, requestId, redemption) {
     return lockedWrite(async () => {
       const orders = localOrders();
       const existing = orders.find(order => order.request_id === requestId);
@@ -190,10 +209,24 @@
       });
       const calculated = priced.reduce((sum, item) => sum + item.unit_halalas * item.quantity, 0);
       if (calculated !== total) throw Error("CF_ORDER_PRICE_CHANGED");
+      let spent = 0, discount = 0;
+      if (redemption) {
+        const settings = await CFLoyalty.load();
+        if (!settings.enabled) throw Error("CF_LOYALTY_DISABLED");
+        if (settings.rate !== redemption.rate) throw Error("CF_LOYALTY_RATE_CHANGED");
+        if (CFLoyalty.wallet()?.phone !== details.phone) throw Error("CF_LOYALTY_SIGN_IN");
+        for (const position of redemption.positions) {
+          const item = priced[position - 1];
+          const amount = item.quantity * item.unit_halalas;
+          discount += amount;
+          spent += CFLoyalty.cost(amount, settings.rate);
+        }
+        if (previewLoyaltyBalance(details.phone) < spent) throw Error("CF_LOYALTY_INSUFFICIENT");
+      }
       const number = orders.reduce((max, order) => Math.max(max, order.number), 0) + 1;
       const token = crypto.randomUUID(), now = new Date().toISOString();
       orders.unshift({...details, request_id: requestId, tracking_token: token, number,
-        created_at: now, status: "new", version: 1, items: priced, total_halalas: total,
+        created_at: now, status: "new", version: 1, items: priced, total_halalas: total - discount, loyalty_spent: spent, loyalty_discount_halalas: discount,
         history: [{status: "new", at: now, actor: details.source === "cashier" ? "الكاشير" : "الزبون"}]});
       saveOrders(orders);
       return {number, token};
@@ -206,10 +239,10 @@
     }));
   }
 
-  async function place(details, items, total, requestId) {
+  async function place(details, items, total, requestId, redemption) {
     if (preview) {
       if (!CFSettings.enabled()) throw Error("CF_ORDER_DISABLED");
-      return placePreview(details, items, total, requestId);
+      return placePreview(details, items, total, requestId, redemption);
     }
     if (!client) throw Error("تعذّر الاتصال بخدمة الطلبات. حاول مرة أخرى.");
     const args = {
@@ -217,6 +250,8 @@
       p_plate: details.plate, p_car_model: details.car_model,
       p_items: orderItems(items), p_total_halalas: total
     };
+    if (redemption) return CFLoyalty.redeem({...args, p_name: details.customer_name || null,
+      p_lines: redemption.positions, p_rate: redemption.rate});
     const {data, error} = details.customer_name
       ? await client.rpc("cf_place_named_order", {...args, p_name: details.customer_name})
       : await client.rpc("cf_place_order", args);
@@ -276,7 +311,7 @@
 
   async function get(number) {
     if (preview) return localOrders().find(order => order.number === number);
-    const {data, error} = await client.from("cf_orders").select("number,created_at,mode,phone,plate,car_model,table_number,status,items,total_halalas,version,history,source,payment_method").eq("number", number).maybeSingle();
+    const {data, error} = await client.from("cf_orders").select("number,created_at,mode,phone,plate,car_model,table_number,status,items,total_halalas,version,history,source,payment_method,loyalty_earned,loyalty_spent,loyalty_discount_halalas").eq("number", number).maybeSingle();
     if (error) throw error;
     return data;
   }
@@ -364,6 +399,6 @@
     };
   }
 
-  window.CFOrders = {cashierShifts, openCashierShift, closeCashierShift, placeCashier, canOrderFromCar, searchCustomers, saveCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl, rememberTracking,
+  window.CFOrders = {awardLoyalty, previewLoyaltyBalance, cashierShifts, openCashierShift, closeCashierShift, placeCashier, canOrderFromCar, searchCustomers, saveCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl, rememberTracking,
     latestTracking, validTrackingToken, statusLabels, transitions};
 })();

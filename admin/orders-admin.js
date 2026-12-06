@@ -21,6 +21,9 @@
   let chartTarget = null;
   let chartResult = null;
   let chartVersion = 0;
+  let awardOrder = null;
+  const awardDialog = byId("loyalty-award-dialog");
+  const awardButton = byId("loyalty-award-submit");
 
   function message(id, text = "") {
     byId(id).textContent = text;
@@ -116,6 +119,7 @@
     control.disabled = true;
     try {
       await CFOrders.advance(order);
+      if (order.status === "preparing" && canAward(order)) openAward(order);
       await refresh(selected);
     } catch (error) {
       await refresh(selected);
@@ -123,12 +127,45 @@
         "عدّل موظف آخر الطلب. عرضنا الحالة الحالية." : "تعذّر تغيير الحالة. راجع الطلب وحاول مرة أخرى.");
     } finally { control.disabled = false; }
   }
+  function canAward(order) {
+    return CFLoyalty.settings().enabled && order.phone && CFLoyalty.earned(order.total_halalas) > 0 && !order.loyalty_earned;
+  }
+  function openAward(order) {
+    awardOrder = order.number;
+    message("loyalty-award-info", "تم تسليم الطلب #" + formatNumber.format(order.number) + ". يمكنك إضافة النقاط الآن أو لاحقًا من الطلبات المسلّمة.");
+    message("loyalty-award-error");
+    awardButton.textContent = "إعطاء " + formatNumber.format(CFLoyalty.earned(order.total_halalas)) + " نقطة";
+    if (!awardDialog.open) awardDialog.showModal();
+  }
+  awardButton.addEventListener("click", async () => {
+    if (awardOrder === null || awardButton.disabled) return;
+    const activeSession = session;
+    awardButton.disabled = true;
+    message("loyalty-award-error");
+    try {
+      const points = await CFOrders.awardLoyalty(awardOrder);
+      if (activeSession !== session) return;
+      awardDialog.close();
+      await refresh("orders");
+      message("orders-notice", "تم منح " + formatNumber.format(points) + " نقطة.");
+    } catch {
+      if (activeSession === session) message("loyalty-award-error", "تعذّر منح النقاط. راجع حالة الطلب وتفعيل البرنامج ثم حاول مجددًا.");
+    } finally { awardButton.disabled = false; }
+  });
+  awardDialog.addEventListener("close", () => { if (!awardDialog.open) awardOrder = null; });
+  CFLoyalty.watch();
+  CFLoyalty.subscribe(() => {
+    if (stopWatch && states.orders?.result) renderResults("orders");
+  });
   function actions(order, prefix) {
     const box = make("div", "manager-order-actions");
     box.append(button("التفاصيل", "secondary", () => openInvoice(order.number)));
     if (prefix === "orders" && CFOrders.transitions[order.status]) {
       const next = button(order.status === "new" ? "بدء التجهيز" : "تم التسليم", "primary", () => advance(order, next));
       box.append(next);
+    } else if (prefix === "orders" && order.status === "delivered") {
+      if (order.loyalty_earned) box.append(make("span", "badge", "مُنحت " + formatNumber.format(order.loyalty_earned) + " نقطة"));
+      else if (canAward(order)) box.append(button("إعطاء النقاط", "secondary", () => openAward(order)));
     }
     return box;
   }
@@ -220,6 +257,8 @@
     const entries = [["الإنشاء بتوقيت السعودية", dates.format(new Date(order.created_at))],
       [cashier ? "المصدر" : "الاستلام", orderMode(order)], ["الحالة", statusLabels[order.status]]];
     if (order.phone) entries.push(["رقم الجوال", order.phone]);
+    if (order.loyalty_spent) entries.push(["النقاط المستبدلة", formatNumber.format(order.loyalty_spent) + " نقطة · خصم " + money(order.loyalty_discount_halalas) + " ريال"]);
+    if (order.loyalty_earned) entries.push(["النقاط الممنوحة", formatNumber.format(order.loyalty_earned) + " نقطة"]);
     if (cashier) entries.push(["طريقة الدفع", paymentLabels[order.payment_method]]);
     if (order.mode === "car") entries.push(["رقم اللوحة", order.plate], ["نوع السيارة", order.car_model]);
     if (order.table_number) entries.push(["رقم الطاولة المسجل", formatNumber.format(order.table_number)]);
@@ -432,7 +471,7 @@
     stop() {
       stopWatch?.(); stopWatch = null; session++; chartVersion++; selectedInvoice = null;
       menuToggle.hidden = true;
-      for (const id of ["manager-menu", "invoice-dialog", "chart-dialog", "columns-dialog"]) if (byId(id).open) byId(id).close();
+      for (const id of ["manager-menu", "invoice-dialog", "chart-dialog", "columns-dialog", "loyalty-award-dialog"]) if (byId(id).open) byId(id).close();
       for (const prefix of ["orders", "invoices"]) {
         if (states[prefix]) states[prefix].version++;
         byId(prefix + "-results").replaceChildren(); byId(prefix + "-metrics").replaceChildren();

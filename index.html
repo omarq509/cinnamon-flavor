@@ -9,7 +9,7 @@
 <meta property="og:description" content="تصفح قائمة المشروبات والحلى وأسعارها.">
 <title>سينامون فليفر | قائمة الطعام</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?build=whatsapp-1">
+<link rel="stylesheet" href="style.css?build=loyalty-1">
 <script defer src="config.js"></script>
 <script defer src="vendor/supabase.js"></script>
 <script defer src="menu-data.js"></script>
@@ -17,9 +17,10 @@
 <script defer src="site-settings.js?build=whatsapp-1"></script>
 <script defer src="options.js?build=customer-pickup-1"></script>
 <script defer src="orders-core.js?build=customer-pickup-1"></script>
-<script defer src="orders-api.js?build=menu-focus-1"></script>
-<script defer src="checkout.js?build=menu-focus-1"></script>
-<script defer src="menu.js?build=whatsapp-1"></script>
+<script defer src="orders-api.js?build=loyalty-1"></script>
+<script defer src="loyalty.js?build=loyalty-1"></script>
+<script defer src="checkout.js?build=loyalty-1"></script>
+<script defer src="menu.js?build=loyalty-1"></script>
 </head>
 <body class="guest">
 <header class="top"><div class="wrap top-content"><a class="wordmark" href="./"><span class="mini-mark" aria-hidden="true"></span><span>CINNAMON<br>FLAVOR</span></a><span class="top-label">قائمة المقهى <span>MENU</span></span></div></header>
@@ -33,6 +34,7 @@
 <div class="intro-text"><img class="logo" src="assets/images/logo.png" alt="سينامون فليفر"><p class="intro-line">قهوة وحلى، على ذوقك.</p></div>
 <div class="intro-art"><img src="assets/images/hero.webp" alt="سينابون من سينامون فليفر"><span>منيو سينامون فليفر</span></div>
 </section>
+<div class="wrap loyalty-entry" id="loyalty-entry" hidden><button id="loyalty-open" type="button" class="btn btn-secondary" aria-haspopup="dialog">نقاطي</button></div>
 <section class="wrap offers-section" id="offers-section" aria-labelledby="offers-title" hidden>
 <div class="section-head"><h2 id="offers-title">العروض</h2><span id="offers-count" class="count"></span></div>
 <div id="offer-products" class="cards"></div>
@@ -105,7 +107,11 @@
     <button type="button" id="edit-order-details" class="btn btn-secondary">تعديل</button>
   </div>
   <div id="cart-items" class="cart-items"></div>
-  <div class="order-total"><strong>الإجمالي</strong><span id="cart-total"></span></div>
+  <div id="cart-loyalty" class="cart-loyalty" hidden>
+    <p id="cart-loyalty-summary" class="field-hint"></p>
+    <button type="button" id="cart-loyalty-signin" class="btn btn-secondary" hidden>دخول النقاط</button>
+  </div>
+  <div class="order-total"><strong>المبلغ المطلوب</strong><span id="cart-total"></span></div>
   <p id="cart-error" class="error" role="alert" hidden></p>
   <button type="button" id="send-order" class="btn btn-primary btn-block">إرسال الطلب</button>
 </dialog>
@@ -117,6 +123,19 @@
     <a id="order-track" class="btn btn-primary btn-block" href="track.html">تتبّع طلبي</a>
     <button type="button" class="btn btn-secondary btn-block" data-order-close="order-receipt">العودة للمنيو</button>
   </div>
+</dialog>
+<dialog id="loyalty-dialog" class="dialog order-dialog" aria-labelledby="loyalty-title">
+  <div class="dialog-head"><h2 id="loyalty-title">نقاطي</h2><button type="button" id="loyalty-close" aria-label="إغلاق">×</button></div>
+  <p id="loyalty-wallet-label" role="status"></p>
+  <p class="field-hint" id="loyalty-rate-display"></p>
+  <form id="loyalty-auth-form">
+    <label class="field">رقم الجوال<input id="loyalty-phone" type="tel" inputmode="tel" dir="ltr" autocomplete="tel-national" maxlength="18" required></label>
+    <label class="field" id="loyalty-code-label" hidden>رمز التحقق<input id="loyalty-code" type="text" inputmode="numeric" dir="ltr" autocomplete="one-time-code" pattern="[0-9٠-٩۰-۹]{6}" maxlength="6"></label>
+    <button type="submit" id="loyalty-submit" class="btn btn-primary">إرسال رمز التحقق</button>
+    <button type="button" id="loyalty-edit-phone" class="btn btn-secondary" hidden>تغيير الرقم أو إعادة الإرسال</button>
+  </form>
+  <button type="button" id="loyalty-signout" class="btn btn-secondary" hidden>خروج من حساب النقاط</button>
+  <p id="loyalty-status" class="error" role="alert" hidden></p>
 </dialog>
 <dialog id="image-viewer" class="image-viewer" aria-label="صورة المنتج المكبرة">
   <button type="button" class="image-viewer-close" aria-label="إغلاق الصورة" autofocus>×</button>

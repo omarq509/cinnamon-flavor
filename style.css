@@ -554,3 +554,8 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
   text-decoration: underline;
 }
 .footer-whatsapp[hidden] { display: none; }
+
+.loyalty-entry { margin-block: 1rem; display: flex; justify-content: flex-end }
+.cart-loyalty { margin-block-start: 1rem }
+.cart-loyalty-choice { display: flex; align-items: center; gap: .5rem; margin-block-start: .5rem; font-size: .9rem }
+.cart-loyalty-choice input { accent-color: var(--green) }
