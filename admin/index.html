@@ -15,11 +15,12 @@
 <script defer src="../site-settings.js?build=whatsapp-1"></script>
 <script defer src="../options.js?build=shift-toggle-1"></script>
 <script defer src="../orders-core.js?build=shift-toggle-1"></script>
-<script defer src="../orders-api.js?build=menu-focus-1"></script>
-<script defer src="orders-admin.js?build=menu-focus-1"></script>
+<script defer src="../orders-api.js?build=loyalty-1"></script>
+<script defer src="../loyalty.js?build=loyalty-1"></script>
+<script defer src="orders-admin.js?build=loyalty-1"></script>
 <script defer src="options-admin.js?build=shift-toggle-1"></script>
 <script defer src="customers-admin.js?build=menu-focus-1"></script>
-<script defer src="admin.js?build=whatsapp-1"></script>
+<script defer src="admin.js?build=loyalty-1"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top">
@@ -143,6 +144,17 @@
 <p id="offers-error" class="error" role="alert" hidden></p>
 </div>
 </div>
+<form id="loyalty-settings-form" class="website-settings-form">
+  <fieldset id="loyalty-settings-fields" disabled>
+    <legend>برنامج نقاط الولاء</legend>
+    <label class="ordering-switch"><input id="loyalty-enabled" type="checkbox" role="switch"><span>تفعيل برنامج النقاط</span></label>
+    <label class="field">قيمة كل ١٠٠ نقطة بالريال<input id="loyalty-rate" type="number" min="0.01" max="1000" step="0.01" inputmode="decimal" required></label>
+    <p class="field-hint">يكسب الزبون ١٠ نقاط لكل ريال مدفوع بعد التسليم وموافقة الموظف. إيقاف البرنامج يحفظ الأرصدة.</p>
+    <button type="submit" class="btn btn-primary">حفظ إعدادات النقاط</button>
+  </fieldset>
+  <p id="loyalty-settings-error" class="error" role="alert" hidden></p>
+  <p id="loyalty-settings-notice" class="success" role="status" hidden></p>
+</form>
 <form id="whatsapp-settings-form" class="website-settings-form">
   <fieldset id="whatsapp-settings-fields" disabled>
     <legend>واتساب المقهى</legend>
@@ -311,6 +323,13 @@
 <p id="bulk-error" class="error" role="alert" hidden></p>
 <button class="btn btn-primary btn-block" type="submit">حفظ الربط</button>
 </form></dialog>
+<dialog id="loyalty-award-dialog" class="dialog order-dialog" aria-labelledby="loyalty-award-title">
+  <div class="dialog-head"><h2 id="loyalty-award-title">نقاط الطلب</h2><button type="button" data-close="loyalty-award-dialog" aria-label="إغلاق">×</button></div>
+  <p id="loyalty-award-info"></p>
+  <p id="loyalty-award-error" class="error" role="alert" hidden></p>
+  <button type="button" id="loyalty-award-submit" class="btn btn-primary">إعطاء النقاط</button>
+  <button type="button" class="btn btn-secondary" data-close="loyalty-award-dialog">لاحقًا</button>
+</dialog>
 <dialog id="invoice-dialog" class="dialog order-dialog" aria-labelledby="invoice-title">
   <p class="cashier-print-brand">سينامون فليفر</p>
   <div class="dialog-head"><h2 id="invoice-title">تفاصيل الفاتورة</h2><button type="button" id="print-invoice" class="btn btn-secondary">طباعة</button><button type="button" id="close-invoice" aria-label="إغلاق">×</button></div>

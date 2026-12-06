@@ -20,6 +20,9 @@
     CFOrdersAdmin.stop();
     CFCustomersAdmin.setOwner(false);
     $("car-eligibility-fields").disabled = true;
+    $("loyalty-settings-fields").disabled = true;
+    error("loyalty-settings-error", "");
+    error("loyalty-settings-notice", "");
     $("whatsapp-settings-fields").disabled = true;
     $("whatsapp-phone").value = "";
     error("whatsapp-settings-error", "");
@@ -184,8 +187,50 @@
       if (currentUser === user) whatsappFields.disabled = false;
     }
   });
+  const loyaltyFields = $("loyalty-settings-fields");
+  const loyaltyToggle = $("loyalty-enabled");
+  const loyaltyRate = $("loyalty-rate");
+  let loyaltyBusy = false;
+  function showLoyaltySettings(settings) {
+    loyaltyToggle.checked = settings.enabled;
+    loyaltyRate.value = settings.rate / 100;
+  }
+  async function loadLoyaltySettings() {
+    if (loyaltyBusy || !loyaltyFields.disabled) return;
+    const user = currentUser;
+    loyaltyBusy = true;
+    try {
+      const settings = await CFLoyalty.load();
+      if (user !== currentUser) return;
+      showLoyaltySettings(settings);
+      error("loyalty-settings-error", "");
+      loyaltyFields.disabled = false;
+    } catch {
+      if (user === currentUser) error("loyalty-settings-error", "تعذّر تحميل إعدادات النقاط.");
+    } finally { loyaltyBusy = false; }
+  }
+  $("loyalty-settings-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (loyaltyFields.disabled || currentUser?.role !== "owner") return;
+    const user = currentUser;
+    loyaltyFields.disabled = true;
+    loyaltyBusy = true;
+    error("loyalty-settings-error", "");
+    error("loyalty-settings-notice", "");
+    try {
+      const saved = await CFLoyalty.save(loyaltyToggle.checked, Math.round(loyaltyRate.valueAsNumber * 100));
+      if (user !== currentUser) return;
+      showLoyaltySettings(saved);
+      error("loyalty-settings-notice", "تم حفظ إعدادات النقاط.");
+    } catch {
+      if (user === currentUser) error("loyalty-settings-error", "تعذّر حفظ إعدادات النقاط. حاول مجددًا.");
+    } finally {
+      loyaltyBusy = false;
+      if (user === currentUser) loyaltyFields.disabled = false;
+    }
+  });
   function loadWebsiteSettings() {
-    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadCarMinimum(), loadWhatsApp()]);
+    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadCarMinimum(), loadWhatsApp(), loadLoyaltySettings()]);
   }
   document.querySelector('[data-panel="website-settings-panel"]').addEventListener("click", loadWebsiteSettings);
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});

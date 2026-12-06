@@ -31,6 +31,10 @@
     const closeCart = cartDialog.querySelector("[data-order-close]");
     const summary = byId("order-dock-summary");
     const cart = new Map();
+    const selectedForPoints = new Set();
+    const openWallet = CFLoyalty.bindShopper();
+    let reviewedRate = 0;
+    let redemptionInvalid = false;
     let enabled = window.CFSettings ? CFSettings.enabled() : true;
     let details = null;
     let optionsProductId = null;
@@ -132,6 +136,8 @@
       if (!enabled) return;
       report("order-method-error");
       resetEligibility();
+      const wallet = CFLoyalty.wallet();
+      if (!phone.value && wallet) phone.value = wallet.phone;
       methodDialog.showModal();
     }
 
@@ -206,6 +212,8 @@
       missing.forEach(id => cart.delete(id));
       updateDock();
       reviewLines = lines;
+      reviewedRate = CFLoyalty.settings().rate;
+      updateRedemptionSelection(lines);
       byId("cart-pickup").textContent = pickupText(details);
       const rows = lines.map(item => {
         const row = make("div", "cart-line");
@@ -231,15 +239,53 @@
           controls.append(button);
           if (delta === -1) controls.append(make("span", "qty-value", formatNumber.format(item.quantity)));
         }
+        if (CFLoyalty.settings().enabled && item.unit_halalas > 0) {
+          const wallet = CFLoyalty.wallet();
+          const label = make("label", "cart-loyalty-choice");
+          const input = make("input");
+          input.type = "checkbox";
+          input.checked = selectedForPoints.has(item.key);
+          input.disabled = sending || wallet?.phone !== details.phone;
+          input.addEventListener("change", () => {
+            if (input.checked) selectedForPoints.add(item.key);
+            else selectedForPoints.delete(item.key);
+            updateRedemptionSelection(lines);
+          });
+          label.append(input, make("span", "", "استبدال بـ" + formatNumber.format(CFLoyalty.cost(item.unit_halalas * item.quantity, reviewedRate)) + " نقطة"));
+          description.append(label);
+        }
         row.append(description, controls);
         return row;
       });
       byId("cart-items").replaceChildren(...(rows.length ? rows : [make("p", "empty", "أضف أصنافًا من المنيو لتكوين طلبك.")]));
-      byId("cart-total").replaceChildren(priceNode(totalFor(lines) / 100));
-      send.disabled = sending || !lines.length;
       report("cart-error", message || (missing.length ? "أزلنا الأصناف أو المحاصيل التي لم تعد متاحة. راجع الطلب قبل الإرسال." : ""));
       if (!cartDialog.open) cartDialog.showModal();
     }
+
+    function updateRedemptionSelection(lines) {
+      const settings = CFLoyalty.settings();
+      const wallet = CFLoyalty.wallet();
+      const eligible = settings.enabled && wallet?.phone === details.phone;
+      const keys = new Set(lines.filter(line => line.unit_halalas > 0).map(line => line.key));
+      for (const key of selectedForPoints) if (!eligible || !keys.has(key)) selectedForPoints.delete(key);
+      const selected = lines.filter(line => selectedForPoints.has(line.key));
+      const cost = selected.reduce((sum, line) => sum + CFLoyalty.cost(line.unit_halalas * line.quantity, reviewedRate), 0);
+      redemptionInvalid = selected.length > 0 && cost > wallet.balance;
+      byId("cart-loyalty").hidden = !settings.enabled || !lines.length;
+      byId("cart-loyalty-signin").hidden = eligible;
+      byId("cart-loyalty-summary").textContent = eligible
+        ? "رصيدك " + formatNumber.format(wallet.balance) + " نقطة" + (cost ? " · الاستبدال " + formatNumber.format(cost) + " نقطة" : "")
+          + (redemptionInvalid ? " · الرصيد غير كافٍ" : "")
+        : "سجّل برقم الجوال المستخدم في الطلب لاستبدال النقاط.";
+      byId("cart-total").replaceChildren(priceNode((totalFor(lines) - totalFor(selected)) / 100));
+      send.disabled = sending || !lines.length || redemptionInvalid;
+    }
+    byId("cart-loyalty-signin").addEventListener("click", () => openWallet(details?.phone));
+    CFLoyalty.subscribe(() => {
+      if (sending || !cartDialog.open || !details) return;
+      const changed = selectedForPoints.size && (reviewedRate !== CFLoyalty.settings().rate || !CFLoyalty.settings().enabled || CFLoyalty.wallet()?.phone !== details.phone);
+      openCart(changed ? "تغيّرت شروط الاستبدال. راجع اختيارك والمبلغ قبل الإرسال." : "");
+    });
 
     start.addEventListener("click", async () => {
       try { await CFSettings.load(); } catch { return; }
@@ -322,14 +368,16 @@
 
     function setSending(pending) {
       sending = pending;
-      send.disabled = pending || !enabled || cart.size === 0;
+      send.disabled = pending || !enabled || cart.size === 0 || redemptionInvalid;
       send.textContent = pending ? "جارٍ الإرسال…" : "إرسال الطلب";
       edit.disabled = closeCart.disabled = pending;
-      byId("cart-items").querySelectorAll("button").forEach(button => { button.disabled = pending; });
+      byId("cart-items").querySelectorAll("button, input").forEach(control => {
+        control.disabled = pending || (control.tagName === "INPUT" && CFLoyalty.wallet()?.phone !== details?.phone);
+      });
     }
 
     send.addEventListener("click", async () => {
-      if (sending || !details || !enabled) return;
+      if (sending || !details || !enabled || redemptionInvalid) return;
       const {lines, missing} = currentLines();
       if (missing.length || JSON.stringify(lines) !== JSON.stringify(reviewLines)) {
         openCart("تغيّر المنيو. راجع الأصناف والإجمالي ثم أرسل الطلب.");
@@ -341,17 +389,21 @@
       try {
         await CFSettings.load();
         if (!CFSettings.enabled()) throw Error("CF_ORDER_DISABLED");
-        const signature = JSON.stringify([details, lines]);
+        const positions = lines.flatMap((line, index) => selectedForPoints.has(line.key) ? [index + 1] : []);
+        const redemption = positions.length ? {positions, rate: reviewedRate} : null;
+        const signature = JSON.stringify([details, lines, redemption]);
         if (signature !== requestSignature) {
           requestId = crypto.randomUUID();
           requestSignature = signature;
         }
-        const order = await CFOrders.place(details, lines, totalFor(lines), requestId);
+        const order = await CFOrders.place(details, lines, totalFor(lines), requestId, redemption);
         byId("order-receipt-number").textContent = "رقم الطلب " + formatNumber.format(order.number);
         byId("order-receipt-pickup").textContent = pickupText(details);
         byId("order-track").href = CFOrders.trackingUrl(order.token);
         CFOrders.rememberTracking(order.token);
         cart.clear();
+        selectedForPoints.clear();
+        CFLoyalty.refreshWallet().catch(() => {});
         details = null;
         requestId = null;
         requestSignature = "";
@@ -370,6 +422,14 @@
         } else if (/CF_ORDER_(PRICE_CHANGED|UNAVAILABLE)/.test(message)) {
           try { await refreshMenu(); } catch {}
           openCart("تغيّرت الأسعار أو الخيارات المتاحة. راجع الطلب قبل إعادة الإرسال.");
+        } else if (message.includes("CF_LOYALTY_RATE_CHANGED") || message.includes("CF_LOYALTY_DISABLED")) {
+          try { await CFLoyalty.load(); } catch {}
+          openCart("تغيّرت إعدادات النقاط. راجع شرط الاستبدال قبل إعادة الإرسال.");
+        } else if (message.includes("CF_LOYALTY_INSUFFICIENT")) {
+          try { await CFLoyalty.refreshWallet(); } catch {}
+          openCart("رصيد النقاط غير كافٍ. عدّل الأصناف المختارة للاستبدال.");
+        } else if (message.includes("CF_LOYALTY_SIGN_IN")) {
+          report("cart-error", "أعد تسجيل الدخول برقم جوال الطلب قبل الاستبدال.");
         } else if (message.includes("CF_CAR_NOT_ELIGIBLE")) {
           report("cart-error", "الطلب من السيارة غير متاح لهذا الرقم حاليًا. عدّل طريقة الاستلام للمتابعة.");
         } else if (message.includes("CF_ORDER_RATE")) {
@@ -389,7 +449,9 @@
       if (!enabled) {
         editing = false;
         for (const dialog of [methodDialog, optionsDialog, cartDialog]) if (dialog.open) dialog.close();
-        cart.clear(); details = null; requestId = null; requestSignature = ""; reviewLines = [];
+        cart.clear();
+        selectedForPoints.clear();
+        CFLoyalty.refreshWallet().catch(() => {}); details = null; requestId = null; requestSignature = ""; reviewLines = [];
         form.reset();
         resetEligibility();
       }

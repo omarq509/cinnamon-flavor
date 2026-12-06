@@ -1,0 +1,202 @@
+"use strict";
+(() => {
+  const {client, preview, formatNumber, normalizePhone} = CF;
+  const settingsKey = "cf-loyalty-settings-preview";
+  const phoneKey = "cf-loyalty-phone-preview";
+  const columns = "loyalty_enabled,loyalty_halalas_per_100";
+  const listeners = new Set();
+  let current = {enabled: false, rate: 300};
+  let wallet = null;
+  let shopper;
+  let revision = 0;
+  let walletRevision = 0;
+  let watching = false;
+
+  function shopperClient() {
+    if (!shopper && client) {
+      const {supabaseUrl, supabaseKey} = window.CF_CONFIG;
+      shopper = window.supabase.createClient(supabaseUrl, supabaseKey, {auth: {
+        storageKey: "cf-loyalty-auth", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false
+      }});
+    }
+    return shopper;
+  }
+  function notify() {
+    for (const listener of listeners) listener();
+  }
+  function updateSettings(settings) {
+    const changed = settings.enabled !== current.enabled || settings.rate !== current.rate;
+    current = settings;
+    if (!settings.enabled) wallet = null;
+    if (changed) notify();
+    return settings;
+  }
+  async function load() {
+    const version = ++revision;
+    let settings = {enabled: false, rate: 300};
+    if (preview) settings = JSON.parse(localStorage.getItem(settingsKey)) || settings;
+    else {
+      if (!client) throw Error("CF_LOYALTY_OFFLINE");
+      const {data, error} = await client.from("cf_site_settings").select(columns).eq("id", true).single();
+      if (error) throw error;
+      settings = {enabled: data.loyalty_enabled, rate: data.loyalty_halalas_per_100};
+    }
+    return version === revision ? updateSettings(settings) : current;
+  }
+  async function save(enabled, rate) {
+    if (!Number.isInteger(rate) || rate < 1 || rate > 100000) throw Error("CF_LOYALTY_RATE");
+    ++revision;
+    if (preview) localStorage.setItem(settingsKey, JSON.stringify({enabled, rate}));
+    else {
+      const {data, error} = await client.from("cf_site_settings").update({
+        loyalty_enabled: enabled, loyalty_halalas_per_100: rate
+      }).eq("id", true).select(columns).single();
+      if (error) throw error;
+      ({loyalty_enabled: enabled, loyalty_halalas_per_100: rate} = data);
+    }
+    ++revision;
+    return updateSettings({enabled, rate});
+  }
+  async function refreshWallet() {
+    const version = ++walletRevision;
+    let next = null;
+    if (current.enabled && preview) {
+      const phone = localStorage.getItem(phoneKey);
+      if (phone) next = {phone, balance: CFOrders.previewLoyaltyBalance(phone)};
+    } else if (current.enabled && shopperClient()) {
+      const {data: {session}} = await shopper.auth.getSession();
+      if (session) {
+        const {data, error} = await shopper.rpc("cf_loyalty_wallet");
+        if (error && !/CF_LOYALTY_(SIGN_IN|DISABLED)/.test(error.message)) throw error;
+        next = data;
+      }
+    }
+    if (version !== walletRevision) return wallet;
+    if (!current.enabled) next = null;
+    if (next?.phone !== wallet?.phone || next?.balance !== wallet?.balance) {
+      wallet = next;
+      notify();
+    }
+    return wallet;
+  }
+  async function redeem(args) {
+    const connection = shopperClient();
+    if (!connection) throw Error("CF_LOYALTY_SIGN_IN");
+    const {data, error} = await connection.rpc("cf_redeem_loyalty", args);
+    if (error) throw error;
+    return data;
+  }
+  function bindShopper() {
+    const byId = id => document.getElementById(id);
+    const dialog = byId("loyalty-dialog"), entry = byId("loyalty-entry");
+    const phoneInput = byId("loyalty-phone"), code = byId("loyalty-code");
+    const submit = byId("loyalty-submit"), signOut = byId("loyalty-signout");
+    const guestForm = byId("loyalty-auth-form"), status = byId("loyalty-status");
+    const money = new Intl.NumberFormat("ar-SA", {maximumFractionDigits: 2});
+    let pendingPhone = null;
+    function report(message = "") {
+      status.textContent = message;
+      status.hidden = !message;
+    }
+    function render() {
+      entry.hidden = !current.enabled;
+      if (!current.enabled && dialog.open) dialog.close();
+      const label = wallet ? "رصيدك " + formatNumber.format(wallet.balance) + " نقطة" : "نقاطي";
+      byId("loyalty-open").textContent = label;
+      byId("loyalty-wallet-label").textContent = wallet ? label : "سجّل بجوالك لعرض رصيدك واستبدال نقاطك.";
+      byId("loyalty-rate-display").textContent = "كل ١٠٠ نقطة = " + money.format(current.rate / 100) + " ريال عند الاستبدال";
+      signOut.hidden = !wallet;
+      guestForm.hidden = !!wallet;
+    }
+    function open(prefill) {
+      if (!current.enabled) return;
+      report();
+      if (!pendingPhone && typeof prefill === "string") phoneInput.value = prefill;
+      if (!dialog.open) dialog.showModal();
+      refreshWallet().catch(() => report("تعذّر تحديث الرصيد. حاول مجددًا."));
+    }
+    function resetCode() {
+      pendingPhone = null;
+      code.value = "";
+      code.required = false;
+      byId("loyalty-code-label").hidden = true;
+      phoneInput.readOnly = false;
+      byId("loyalty-edit-phone").hidden = true;
+      submit.textContent = preview ? "دخول تجريبي" : "إرسال رمز التحقق";
+    }
+    byId("loyalty-open").addEventListener("click", open);
+    byId("loyalty-close").addEventListener("click", () => dialog.close());
+    byId("loyalty-edit-phone").addEventListener("click", () => { resetCode(); report(); phoneInput.focus(); });
+    guestForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      const phone = normalizePhone(phoneInput.value);
+      if (!/^05[0-9]{8}$/.test(phone)) return report("أدخل رقم جوال سعودي صحيحًا.");
+      submit.disabled = true;
+      report();
+      try {
+        if (preview) localStorage.setItem(phoneKey, phone);
+        else if (pendingPhone) {
+          const {error} = await shopperClient().auth.verifyOtp({phone: pendingPhone, token: normalizePhone(code.value.trim()), type: "sms"});
+          if (error) throw error;
+        } else {
+          const international = "+966" + phone.slice(1);
+          const {error} = await shopperClient().auth.signInWithOtp({phone: international});
+          if (error) throw error;
+          pendingPhone = international;
+          byId("loyalty-code-label").hidden = false;
+          byId("loyalty-edit-phone").hidden = false;
+          phoneInput.readOnly = true;
+          code.required = true;
+          submit.textContent = "تأكيد الرمز";
+          code.focus();
+          return;
+        }
+        resetCode();
+        await refreshWallet();
+        if (wallet) dialog.close();
+      } catch {
+        report(pendingPhone ? "تعذّر تأكيد الرمز. تحقّق منه أو اطلب رمزًا جديدًا." : "تعذّر إرسال رمز التحقق. حاول مجددًا لاحقًا.");
+      } finally { submit.disabled = false; }
+    });
+    signOut.addEventListener("click", async () => {
+      signOut.disabled = true;
+      report();
+      try {
+        if (preview) localStorage.removeItem(phoneKey);
+        else {
+          const {error} = await shopperClient().auth.signOut({scope: "local"});
+          if (error) throw error;
+        }
+        phoneInput.value = "";
+        resetCode();
+        await refreshWallet();
+      } catch { report("تعذّر تسجيل الخروج. حاول مجددًا."); }
+      finally { signOut.disabled = false; }
+    });
+    resetCode();
+    listeners.add(render);
+    render();
+    if (preview) CFOrders.watch(() => refreshWallet().catch(() => {}));
+    watch(true);
+    return open;
+  }
+  function watch(includeWallet = false) {
+    if (watching) return;
+    watching = true;
+    const refresh = () => {
+      if (!document.hidden) load().then(() => includeWallet && refreshWallet()).catch(() => {});
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    window.addEventListener("storage", event => { if (event.key === settingsKey || event.key === phoneKey) refresh(); });
+    setInterval(refresh, 10000);
+    refresh();
+  }
+  window.CFLoyalty = {load, save, watch, bindShopper, refreshWallet, redeem,
+    settings: () => current, wallet: () => wallet,
+    cost: (halalas, rate = current.rate) => Math.ceil(halalas * 100 / rate),
+    earned: halalas => Math.floor(halalas / 10),
+    subscribe: listener => listeners.add(listener)};
+})();
