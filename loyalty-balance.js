@@ -185,7 +185,7 @@
   }
 
   window.CFQuickLoyalty = {bind, recordOrder, remembered: () => remembered, lookupForOrder(phone, name) {
-    if (phone === remembered?.phone && name === remembered?.name && Date.now() - checkedAt < 15000) return;
-    query(phone, name).catch(() => {});
+    if (phone === remembered?.phone && name === remembered?.name && Date.now() - checkedAt < 15000) return Promise.resolve(balance);
+    return query(phone, name).catch(() => null);
   }};
 })();

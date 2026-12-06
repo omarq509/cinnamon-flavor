@@ -26,6 +26,14 @@
   const awardDialog = byId("loyalty-award-dialog");
   const awardButton = byId("loyalty-award-submit");
 
+  const redemptionDialog = byId("loyalty-confirm-dialog");
+  const verified = byId("loyalty-confirm-verified");
+  const applyDiscount = byId("loyalty-confirm-apply");
+  const skipDiscount = byId("loyalty-confirm-skip");
+  const cancelDiscount = byId("loyalty-confirm-cancel");
+  let redemptionOrder = null;
+  let completing = false;
+
   function message(id, text = "") {
     byId(id).textContent = text;
     byId(id).hidden = !text;
@@ -117,7 +125,80 @@
     return node;
   }
 
+  function openRedemption(order) {
+    redemptionOrder = order;
+    verified.checked = false;
+    applyDiscount.disabled = true;
+    message("loyalty-confirm-customer", "طلب " + formatNumber.format(order.number) + " · " +
+      [order.customer_name, order.phone].filter(Boolean).join(" · "));
+    const discount = order.loyalty_requested_discount_halalas;
+    const totals = [
+      ["الإجمالي قبل الخصم", priceNode(order.total_halalas / 100)],
+      ["الخصم المطلوب", priceNode(discount / 100)],
+      ["المبلغ بعد الخصم", priceNode((order.total_halalas - discount) / 100)],
+      ["النقاط التي ستُخصم", make("span", "", formatNumber.format(order.loyalty_requested_points))]
+    ];
+    byId("loyalty-confirm-totals").replaceChildren(...totals.map(([label, value]) => {
+      const row = make("div"), amount = make("dd");
+      amount.append(value);
+      row.append(make("dt", "", label), amount);
+      return row;
+    }));
+    message("loyalty-confirm-error");
+    redemptionDialog.showModal();
+  }
+
+  async function finishRedemption(accept) {
+    if (!redemptionOrder || completing || (accept && !verified.checked)) return;
+    completing = true;
+    const order = redemptionOrder, activeSession = session;
+    verified.disabled = applyDiscount.disabled = skipDiscount.disabled = cancelDiscount.disabled = true;
+    message("loyalty-confirm-error");
+    try {
+      const total = await CFOrders.advance(order, accept);
+      if (activeSession !== session) return;
+      redemptionDialog.close();
+      await refresh("orders");
+      if (activeSession !== session) return;
+      message("orders-notice", accept ? "تم التسليم وخصم النقاط." : "تم التسليم بالمبلغ الكامل.");
+      const delivered = {...order, status: "delivered", total_halalas: total};
+      if (canAward(delivered)) openAward(delivered);
+    } catch (error) {
+      if (activeSession !== session) return;
+      const reason = error.message || "";
+      if (reason.includes("CF_ORDER_CONFLICT")) {
+        redemptionDialog.close();
+        await refresh("orders");
+        message("orders-error", "تغيّرت حالة الطلب. راجع الحالة الحالية.");
+        return;
+      }
+      const text = reason.includes("CF_LOYALTY_INSUFFICIENT")
+        ? "الرصيد الحالي ما يكفي للخصم المطلوب. راجع المبلغ مع العميل قبل التسليم بالسعر الكامل."
+        : reason.includes("CF_LOYALTY_NAME")
+          ? "اسم الطلب لا يطابق الاسم المسجّل لحساب النقاط. راجع البيانات مع العميل."
+          : reason.includes("CF_LOYALTY_DISABLED")
+            ? "برنامج الولاء متوقف حاليًا. راجع المبلغ مع العميل."
+            : "تعذّر تأكيد التسليم. حاول مجددًا.";
+      message("loyalty-confirm-error", text);
+    } finally {
+      completing = false;
+      verified.disabled = skipDiscount.disabled = cancelDiscount.disabled = false;
+      applyDiscount.disabled = !verified.checked;
+    }
+  }
+
+  verified.onchange = () => { applyDiscount.disabled = !verified.checked; };
+  applyDiscount.onclick = () => finishRedemption(true);
+  skipDiscount.onclick = () => finishRedemption(false);
+  cancelDiscount.onclick = () => redemptionDialog.close();
+  redemptionDialog.addEventListener("cancel", event => { if (completing) event.preventDefault(); });
+  redemptionDialog.addEventListener("close", () => { if (!redemptionDialog.open) redemptionOrder = null; });
+
   async function advance(order, control) {
+    if (order.status === "preparing" && order.loyalty_requested_points > 0) {
+      openRedemption(order);
+      return;
+    }
     control.disabled = true;
     try {
       await CFOrders.advance(order);
@@ -162,6 +243,8 @@
   function actions(order, prefix) {
     const box = make("div", "manager-order-actions");
     box.append(button("التفاصيل", "secondary", () => openInvoice(order.number)));
+    if (prefix === "orders" && order.status !== "delivered" && order.loyalty_requested_points > 0)
+      box.append(make("span", "badge", "خصم نقاط بانتظار التأكيد"));
     if (prefix === "orders" && CFOrders.transitions[order.status]) {
       const next = button(order.status === "new" ? "بدء التجهيز" : "تم التسليم", "primary", () => advance(order, next));
       box.append(next);
@@ -265,6 +348,8 @@
     if (order.phone) entries.push(["رقم الجوال", order.phone]);
     if (order.loyalty_spent) entries.push(["النقاط المستبدلة", formatNumber.format(order.loyalty_spent) + " نقطة · خصم " + money(order.loyalty_discount_halalas) + " ريال"]);
     if (order.loyalty_earned) entries.push(["النقاط الممنوحة", formatNumber.format(order.loyalty_earned) + " نقطة"]);
+    if (order.loyalty_requested_points > 0 && !order.loyalty_spent) entries.push(["طلب خصم النقاط",
+      order.status === "delivered" ? "تم التسليم دون تطبيق الخصم" : "بانتظار التأكيد · " + money(order.loyalty_requested_discount_halalas) + " ريال"]);
     if (cashier) entries.push(["طريقة الدفع", paymentLabels[order.payment_method]]);
     if (order.mode === "car") entries.push(["رقم اللوحة", order.plate], ["نوع السيارة", order.car_model]);
     if (order.table_number) entries.push(["رقم الطاولة المسجل", formatNumber.format(order.table_number)]);
@@ -498,7 +583,7 @@
     stop() {
       stopWatch?.(); stopWatch = null; session++; chartVersion++; selectedInvoice = null;
       menuToggle.hidden = true;
-      for (const id of ["manager-menu", "invoice-dialog", "chart-dialog", "columns-dialog", "loyalty-award-dialog"]) if (byId(id).open) byId(id).close();
+      for (const id of ["manager-menu", "invoice-dialog", "chart-dialog", "columns-dialog", "loyalty-award-dialog", "loyalty-confirm-dialog"]) if (byId(id).open) byId(id).close();
       for (const prefix of ["orders", "invoices"]) {
         if (states[prefix]) states[prefix].version++;
         byId(prefix + "-results").replaceChildren(); byId(prefix + "-metrics").replaceChildren();
