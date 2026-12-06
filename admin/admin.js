@@ -25,6 +25,8 @@
     CFManagementAdmin.setRole(null);
     CFAdminGrowth.setOwner(false);
     CFAdminCampaigns.setOwner(false);
+    staffForm.reset();
+    renderStaffMode();
     $("car-eligibility-fields").disabled = true;
     $("loyalty-settings-fields").disabled = true;
     error("loyalty-settings-error", "");
@@ -684,22 +686,70 @@
       box.append(email, remove); return box;
     }));
   }
-  $("staff-form").onsubmit = async event => {
-    event.preventDefault(); setBusy(event.target, true); error("staff-error", "");
+  const staffForm = $("staff-form");
+  const staffPassword = $("staff-password");
+  const staffExisting = $("staff-existing");
+  const staffSubmit = $("staff-submit");
+  function renderStaffMode() {
+    $("staff-password-help").hidden = $("staff-password-field").hidden = staffPassword.disabled = staffExisting.checked;
+    staffPassword.required = !staffExisting.checked;
+    staffSubmit.textContent = staffExisting.checked ? "ربط الحساب" : "إنشاء حساب الموظف";
+    if (staffExisting.checked) staffPassword.value = "";
+  }
+  staffExisting.addEventListener("change",renderStaffMode);
+
+  const staffErrors = {
+    INVALID_EMAIL: "أدخل بريدًا إلكترونيًا صحيحًا.",
+    INVALID_PASSWORD: "استخدم كلمة مرور من ١٢ حرفًا على الأقل وتجنّب تكرار الرموز الطويلة.",
+    ACCOUNT_EXISTS: "هذا البريد مسجّل. اختر «ربط حساب موجود» لإضافته بصلاحية موظف.",
+    CF_STAFF_ACCOUNT: "هذا البريد غير مسجّل. ألغِ «ربط حساب موجود» لإنشاء حساب الموظف.",
+    CF_STAFF_OWNER: "هذا الحساب لديه صلاحية مالك بالفعل.",
+    OWNER_REQUIRED: "هذه العملية متاحة للمالك فقط.",
+    SIGN_IN_REQUIRED: "سجّل الدخول مجددًا ثم حاول مرة أخرى.",
+    RATE_LIMITED: "حاول مرة أخرى بعد قليل.",
+  };
+  staffForm.onsubmit = async event => {
+    event.preventDefault();
+    if (currentUser?.role!=="owner" || staffSubmit.disabled) return;
+    const user = currentUser;
     const email = $("staff-email").value.trim().toLowerCase();
+    const existing = staffExisting.checked;
+    const password = staffPassword.value;
+    error("staff-error","");
+    error("staff-notice","");
+    if (!existing && ([...password].length<12 || !password.trim() || new TextEncoder().encode(password).length>72)) {
+      error("staff-error",staffErrors.INVALID_PASSWORD);
+      return;
+    }
+    setBusy(staffForm,true);
+    staffExisting.disabled = true;
     try {
       if (preview) {
         const rows = JSON.parse(localStorage.getItem("cf-staff-preview") || "[]");
-        if (!rows.some(row => row.email === email)) rows.push({email});
-        localStorage.setItem("cf-staff-preview", JSON.stringify(rows));
+        if (!rows.some(row=>row.email===email)) rows.push({email});
+        localStorage.setItem("cf-staff-preview",JSON.stringify(rows));
+      } else if (existing) {
+        const {error} = await client.rpc("cf_set_staff",{p_email:email,p_enabled:true});
+        if (error) throw error;
       } else {
-        const result = await client.rpc("cf_set_staff", {p_email: email, p_enabled: true});
-        if (result.error) throw result.error;
+        const {data,error} = await client.functions.invoke("cf-create-staff",{body:{email,password}});
+        if (error) {
+          const response = await error.context?.json?.().catch(() => null);
+          throw Error(response?.code ?? (error.context?.status===401 ? "SIGN_IN_REQUIRED" : "CREATE_FAILED"));
+        }
+        if (data?.created!==true) throw Error("CREATE_FAILED");
       }
-      event.target.reset(); await renderStaff();
-    } catch (err) {
-      error("staff-error", err.message?.includes("CF_STAFF_ACCOUNT") ? "أنشئ حساب الموظف أولًا في نظام تسجيل الدخول، ثم أضف بريده هنا." : "تعذّر تعديل الصلاحية. راجع البريد وحاول مجددًا.");
-    } finally { setBusy(event.target, false); }
+      if (currentUser!==user) return;
+      staffForm.reset();
+      renderStaffMode();
+      error("staff-notice",existing ? "تم ربط الحساب وتفعيل صلاحية الموظف." : "تم إنشاء الحساب وتفعيل صلاحية الموظف.");
+      await renderStaff().catch(()=>error("staff-error","تم الحفظ. أعد تحميل الصفحة لتحديث قائمة الموظفين."));
+    } catch (failure) {
+      if (currentUser===user) error("staff-error",staffErrors[failure.message] ?? "تعذّر حفظ حساب الموظف. حاول مجددًا.");
+    } finally {
+      setBusy(staffForm,false);
+      staffExisting.disabled = false;
+    }
   };
   $("preview-sample-orders").onclick = async event => {
     const control = event.currentTarget;

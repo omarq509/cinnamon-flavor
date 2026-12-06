@@ -166,3 +166,7 @@
 .customer-points-entries li { display:grid; gap:4px; border:1px solid var(--line); border-radius:10px; padding:8px 12px; overflow-wrap:anywhere; }
 .customer-points-entries time { color:var(--muted); font-size:.83rem; }
 #customer-points-pagination[hidden] { display:none; }
+
+.staff-form > .field[hidden], .staff-form-options [hidden] { display:none; }
+.staff-form-options { flex:0 0 100%; display:grid; gap:4px; }
+#staff-form .staff-form-options .field { min-width:0; }
