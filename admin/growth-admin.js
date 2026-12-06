@@ -6,6 +6,7 @@
   const date=new Intl.DateTimeFormat("ar-SA-u-ca-gregory",{dateStyle:"medium",timeZone:"Asia/Riyadh"});
   const showDate=value=>date.format(new Date(value+"T12:00:00+03:00"));
   let owner=false, sourceRequest=0, weekRequest=0, weekOffset=0;
+  const sourceKinds = {table:"طاولة",counter:"كاونتر",other:"مصدر آخر"};
   function status(id,text="") { byId(id).textContent=text; }
   function action(label,fn) {
     const b=make("button","btn btn-secondary",label); b.type="button"; b.onclick=fn; return b;
@@ -35,11 +36,14 @@
     try {
       const rows=await service.sources(Number(byId("source-days").value));
       if (!owner||request!==sourceRequest) return;
-      byId("sources-list").replaceChildren(...rows.map(row=>{
+      const kind = byId("source-kind-filter").value;
+      const matching = kind ? rows.filter(row=>row.code && (row.kind??"other")===kind) : rows;
+      byId("sources-list").replaceChildren(...matching.map(row=>{
         const card=make("article","admin-row"), content=make("div","row-main");
         content.append(make("h3","",row.name),make("p","field-hint",(row.visits===null?"":formatNumber.format(row.visits)+" زيارة · ")+formatNumber.format(row.orders)+" طلب"));
         card.append(content);
         if (row.code) {
+          content.append(make("span","badge",sourceKinds[row.kind??"other"]));
           const link=make("a","btn btn-secondary","فتح الرابط");link.href=sourceLink(row.code);link.target="_blank";link.rel="noopener";
           const copy=action("نسخ الرابط",async()=>{
             try { await navigator.clipboard.writeText(sourceLink(row.code)); status("sources-status","تم نسخ الرابط."); }
@@ -53,11 +57,24 @@
     } catch { if (request===sourceRequest) status("sources-status","تعذّر تحميل المصادر."); }
   }
   byId("source-days").onchange=refreshSources;
+  byId("source-kind-filter").onchange=refreshSources;
+  byId("source-kind").onchange=event=>{
+    byId("source-name").placeholder = event.target.value==="table" ? "طاولة ١٢"
+      : event.target.value==="counter" ? "كاونتر ٢" : "باب المقهى";
+  };
   byId("source-form").onsubmit=async event=>{
     event.preventDefault(); if(!owner)return;
     const save=event.target.querySelector("button[type=submit]");save.disabled=true;
-    try { await service.saveSource(byId("source-code").value.trim(),byId("source-name").value.trim()); event.target.reset();await refreshSources(); }
-    catch { status("sources-status","تعذّر حفظ المصدر. راجع الاسم ورمز الرابط."); }
+    try {
+      const kind=byId("source-kind").value, name=byId("source-name").value.trim();
+      if (!name) return status("sources-status","اكتب اسم الرمز.");
+      const code=await service.createSource(kind,name);
+      if (!owner) return;
+      byId("source-name").value="";
+      await refreshSources();
+      if (owner) showCode({code,name});
+    }
+    catch { status("sources-status","تعذّر إنشاء الرمز. تحقق من الاسم وحاول مجددًا."); }
     finally { save.disabled=false; }
   };
 

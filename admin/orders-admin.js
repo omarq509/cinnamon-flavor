@@ -557,8 +557,9 @@
     for (const id of views) byId(id).hidden = id !== view;
     byId("dashboard-back").hidden = view === "home-panel";
     if (view === "customers-panel") CFCustomersAdmin.refresh();
-    else if (view === "availability-panel") CFManagementAdmin.select(view);
     else if (view === "orders-panel" || view === "invoices-panel") refresh(prefix);
+    CFManagementAdmin.select(view);
+    CFAdminGrowth.select(view);
   }
   menuToggle.addEventListener("click", () => {
     if (menu.open) return;
@@ -574,11 +575,10 @@
   for (const control of viewControls) {
     control.addEventListener("click", () => {
       if (control.closest("[hidden]")) return;
-      const {managerView: view, managerPanel: panel} = control.dataset;
+      const view = control.dataset.managerView;
       if (menu.open) menu.close();
       select(view);
-      if (panel) byId(view).querySelector(`[data-panel="${panel}"]`).click();
-      const heading = byId(panel || view).querySelector("h1, h2");
+      const heading = byId(view).querySelector("h1, h2");
       if (heading) {
         heading.tabIndex = -1;
         heading.focus({preventScroll: true});

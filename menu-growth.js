@@ -3,7 +3,8 @@
   const {client,preview} = CF;
   const siteDay = now => new Date(now+10800000).toISOString().slice(0,10);
   const sourceKey = "cf-menu-source-session";
-  const defaultSources = [{code:"tables",name:"الطاولات"},{code:"instagram",name:"إنستغرام"},{code:"counter",name:"الكاونتر"}];
+  const defaultSources = [{code:"tables",name:"الطاولات",kind:"table"},{code:"instagram",name:"إنستغرام",kind:"other"},{code:"counter",name:"الكاونتر",kind:"counter"}];
+  const campaignsKey = "cf-menu-campaigns-preview";
   function stored(key,fallback) {
     try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
   }
@@ -75,10 +76,40 @@
     return [...stored("cf-menu-sources-preview",defaultSources).map(s=>({...s,visits:visits.filter(v=>v.code===s.code).length,orders:orders.filter(o=>o.menu_source===s.code).length})),
       {code:null,name:"مباشر أو دون مصدر",visits:null,orders:orders.filter(o=>!o.menu_source).length}];
   }
-  async function saveSource(code,name) {
-    if (!preview) return rpc("cf_save_menu_source",{p_code:code,p_name:name});
-    const rows=stored("cf-menu-sources-preview",defaultSources);
-    persist("cf-menu-sources-preview",[...rows.filter(r=>r.code!==code),{code,name}]);
+  async function createSource(kind,name) {
+    if (!preview) return rpc("cf_create_menu_source",{p_kind:kind,p_name:name});
+    const code = kind + "-" + crypto.randomUUID().replaceAll("-", "");
+    persist("cf-menu-sources-preview",[...stored("cf-menu-sources-preview",defaultSources),{code,name,kind}]);
+    return code;
+  }
+  async function campaigns() {
+    return preview ? stored(campaignsKey,[]) : rpc("cf_menu_campaigns_admin");
+  }
+  async function createCampaign(values) {
+    if (!preview) return rpc("cf_create_menu_campaign",{
+      p_name:values.name,p_scope:values.scope,p_products:values.product_ids,p_category:values.category_id,
+      p_discount_bps:values.discount_bps,p_start:values.starts_on,p_end:values.ends_on
+    });
+    const id = crypto.randomUUID();
+    persist(campaignsKey,[{...values,id,enabled:true,created_at:new Date().toISOString()},...stored(campaignsKey,[])]);
+    return id;
+  }
+  async function setCampaign(id,enabled) {
+    if (!preview) return rpc("cf_set_menu_campaign",{p_id:id,p_enabled:enabled});
+    persist(campaignsKey,stored(campaignsKey,[]).map(row=>row.id===id?{...row,enabled}:row));
+  }
+  function campaignMatches(product,campaign) {
+    return campaign.scope==="all" || campaign.category_id===product.category_id || campaign.product_ids.includes(product.id);
+  }
+  function previewCampaigns(products) {
+    const priority = {products:0,category:1,all:2};
+    const day = siteDay(Date.now());
+    const active = stored(campaignsKey,[]).filter(row=>row.enabled && row.starts_on<=day && row.ends_on>=day)
+      .sort((a,b)=>priority[a.scope]-priority[b.scope] || b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+    return Object.fromEntries(products.flatMap(product=>{
+      const campaign = active.find(row=>campaignMatches(product,row));
+      return campaign ? [[product.id,campaign]] : [];
+    }));
   }
   async function weekly(offset) {
     if (!preview) return rpc("cf_weekly_menu_report",{p_offset:offset});
@@ -113,5 +144,5 @@
     return {start:days[0].day,end:days[6].day,days,orders:days.reduce((n,d)=>n+d.orders,0),prior_orders:days.reduce((n,d)=>n+d.prior_orders,0),
       products:[...products.values()].sort((a,b)=>b.units-a.units).slice(0,10),offers:[...offers.values()].sort((a,b)=>b.orders-a.orders)};
   }
-  window.CFMenuGrowth={rpc,source,trackSource,offerStamp,previewRemaining,sources,saveSource,weekly};
+  window.CFMenuGrowth={rpc,source,trackSource,offerStamp,previewRemaining,sources,createSource,weekly,campaigns,createCampaign,setCampaign,campaignMatches,previewCampaigns,campaignsKey,siteDay};
 })();

@@ -45,7 +45,7 @@
     saveOrders([{number, phone, products}, ...existing]);
   }
 
-  function favoriteProducts(phone) {
+  function favoriteProducts(phone, limit) {
     const counts = new Map();
     for (const order of storedOrders()) {
       if (order.phone !== phone) continue;
@@ -55,7 +55,7 @@
         else counts.set(id, {name, count: 1});
       }
     }
-    return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 3);
+    return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, limit);
   }
 
   function render() {
@@ -75,7 +75,7 @@
     byId("account-phone").textContent = remembered.phone;
     byId("account-points").textContent = formatNumber.format(balance) + " نقطة";
     byId("account-value").replaceChildren(CF.priceNode(Math.floor(balance * settings.rate / 100) / 100));
-    const favorites = settings.favorites ? favoriteProducts(remembered.phone) : [];
+    const favorites = settings.favorites ? favoriteProducts(remembered.phone, settings.favoritesCount) : [];
     byId("account-favorites").hidden = !settings.favorites;
     byId("account-favorites-empty").hidden = favorites.length > 0;
     byId("account-favorites-list").replaceChildren(...favorites.map(product => CF.make("li", "", product.name)));

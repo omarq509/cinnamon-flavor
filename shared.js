@@ -49,9 +49,9 @@
   function isSoldOut(product, now = Date.now()) {
     return !!product.sold_out_until && Date.parse(product.sold_out_until) > now;
   }
-  function offerPrice(product, now = Date.now()) {
+  function individualOfferPrice(product, now) {
     const price = configuredOfferPrice(product);
-    if (price === null || product.offer_limit && product.offer_remaining === 0) return null;
+    if (price === null) return null;
     const local = new Date(now + 10800000);
     const time = local.toISOString().slice(11,19);
     if (product.offer_start && product.offer_end) {
@@ -65,6 +65,22 @@
     if (product.offer_from && day < product.offer_from || product.offer_through && day > product.offer_through) return null;
     if (product.offer_days?.length && !product.offer_days.includes(local.getUTCDay() || 7)) return null;
     return price;
+  }
+  function campaignOffer(product, now = Date.now()) {
+    const campaign = product.campaign;
+    if (!campaign || individualOfferPrice(product, now) !== null) return null;
+    const day = new Date(now + 10800000).toISOString().slice(0,10);
+    const price = campaignPrice(product.price, campaign.discount_bps);
+    return day >= campaign.starts_on && day <= campaign.ends_on && price < Number(product.price) ? campaign : null;
+  }
+  function campaignPrice(price, bps) {
+    return Math.round(Math.round(Number(price) * 100) * (10000 - bps) / 10000) / 100;
+  }
+  function offerPrice(product, now = Date.now()) {
+    const individual = individualOfferPrice(product, now);
+    if (individual !== null) return product.offer_limit && product.offer_remaining === 0 ? null : individual;
+    const campaign = campaignOffer(product, now);
+    return campaign ? campaignPrice(product.price, campaign.discount_bps) : null;
   }
   function effectivePrice(product) {
     return offerPrice(product) ?? Number(product.price);
@@ -85,6 +101,8 @@
     const percent = currentStyle.percent;
     const label = rate < 0.0001 ? "خصم أقل من " + percent.format(0.0001) : "خصم " + percent.format(rate);
     prices.append(current, before, make("span", "offer-badge", label));
+    const campaign = campaignOffer(product);
+    if (campaign) prices.append(make("span", "offer-badge", campaign.name));
     return prices;
   }
   const digits = value => value.replace(/[٠-٩]/g, char => "٠١٢٣٤٥٦٧٨٩".indexOf(char))
@@ -108,9 +126,12 @@
       if (owner) return data;
       const categories = data.categories.filter(category => category.visible);
       const allowed = new Set(categories.map(category => category.id));
+      const products = data.products.filter(product => product.visible && allowed.has(product.category_id));
+      const campaigns = window.CFMenuGrowth?.previewCampaigns(products) ?? {};
+      for (const product of products) if (campaigns[product.id]) product.campaign = campaigns[product.id];
       return {
         categories,
-        products: data.products.filter(product => product.visible && allowed.has(product.category_id)),
+        products,
         groups: data.groups.filter(group => group.visible)
       };
     }
@@ -123,10 +144,14 @@
       products = products.eq("visible", true);
       groups = groups.eq("visible", true);
     }
-    const [a, b, c, inventory] = await Promise.all([cats, products, groups,
-      window.CFMenuGrowth ? client.rpc("cf_offer_remaining") : null]);
-    for (const result of [a, b, c, inventory]) if (result?.error) throw result.error;
-    for (const p of b.data) if (p.offer_limit) p.offer_remaining = inventory?.data?.[p.id] ?? p.offer_limit;
+    const [a, b, c, inventory, campaigns] = await Promise.all([cats, products, groups,
+      window.CFMenuGrowth ? client.rpc("cf_offer_remaining") : null,
+      !owner && window.CFMenuGrowth ? client.rpc("cf_active_menu_campaigns") : null]);
+    for (const result of [a, b, c, inventory, campaigns]) if (result?.error) throw result.error;
+    for (const p of b.data) {
+      if (p.offer_limit) p.offer_remaining = inventory?.data?.[p.id] ?? p.offer_limit;
+      if (campaigns?.data?.[p.id]) p.campaign = campaigns.data[p.id];
+    }
     return {categories: a.data, products: b.data, groups: c.data};
   }
   const initialCrops = [
@@ -187,5 +212,5 @@
     window.CFMenuManagement?.recordPreviewChange(collection, old, next);
   }
 
-  window.CF = {normalizePhone,client,connected,preview,previewMenuKey,changePreviewMenu,make,imageUrl,priceNode,productPriceNode,offerPrice,configuredOfferPrice,isSoldOut,effectivePrice,discountRate,loadMenu,initialMenu,formatNumber,formatPrice,setEnglishNumbers,getError};
+  window.CF = {normalizePhone,client,connected,preview,previewMenuKey,changePreviewMenu,make,imageUrl,priceNode,productPriceNode,offerPrice,configuredOfferPrice,campaignOffer,campaignPrice,isSoldOut,effectivePrice,discountRate,loadMenu,initialMenu,formatNumber,formatPrice,setEnglishNumbers,getError};
 })();

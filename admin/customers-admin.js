@@ -64,6 +64,9 @@
       make("strong", "customer-loyalty-balance", "رصيد النقاط: " + formatNumber.format(customer.loyalty_balance ?? 0)),
       make("small", "", "أول طلب " + displayDate(customer.first_order) + " · آخر طلب " + displayDate(customer.last_order)),
       make("small", "", "محلية مكتملة " + formatNumber.format(customer.completed_local) + " · إجمالي الطلبات " + formatNumber.format(customer.order_count)));
+    const sales = make("small", "", "إجمالي قيمة الطلبات المسلّمة ");
+    sales.append(priceNode((customer.delivered_halalas || 0) / 100));
+    details.append(sales);
     const actions = make("div", "row-buttons");
     actions.append(button("سجل الطلبات", () => openHistory(customer.phone)), button("تعديل الأهلية", () => openEditor(customer)));
     row.append(details, actions);
@@ -77,7 +80,7 @@
     byId("customers-page").textContent = "جارٍ تحميل الزبائن…";
     byId("customers-previous").disabled = byId("customers-next").disabled = true;
     try {
-      const result = await CFOrders.searchCustomers(query, page);
+      const result = await CFOrders.searchCustomers(query, page, byId("customer-sort").value);
       if (current !== lookup) return;
       pages = Math.max(1, Math.ceil(result.count / 25));
       byId("customer-results").replaceChildren(...(result.rows.length ? result.rows.map(customerCard)
@@ -150,6 +153,7 @@
 
   byId("add-customer").onclick = () => openEditor();
   byId("refresh-customers").onclick = refresh;
+  byId("customer-sort").onchange = () => { page = 1; refresh(); };
   byId("customers-previous").onclick = () => { if (page > 1) { page--; refresh(); } };
   byId("customers-next").onclick = () => { if (page < pages) { page++; refresh(); } };
   byId("customer-history-previous").onclick = () => { if (historyPage > 1) { historyPage--; refreshHistory(); } };
