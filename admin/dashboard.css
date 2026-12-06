@@ -168,3 +168,11 @@
 #customer-points-pagination[hidden] { display:none; }
 
 .staff-permissions { margin:0; padding-inline-start:20px; line-height:1.8; }
+.staff-owner-card { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; background:var(--paper, #f7f6ef); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:16px; }
+.staff-owner-card h2 { font-size:1rem; margin:0; }
+.staff-owner-card bdi { overflow-wrap:anywhere; }
+.staff-password-mask { display:inline-block; margin-inline:8px; color:var(--muted); font-size:.9rem; letter-spacing:.12em; }
+#staff-panel #password-settings { margin-block:12px 20px; }
+#staff-panel .staff-directory-row { flex-wrap:wrap; padding:12px; }
+#staff-panel .staff-directory-row .row-main { flex-basis:210px; }
+#staff-panel .staff-directory-row .row-buttons { justify-content:flex-start; }

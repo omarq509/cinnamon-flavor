@@ -6,8 +6,8 @@ const corsHeaders = {
 const jsonHeaders = {...corsHeaders, "Cache-Control": "no-store"};
 
 Deno.serve(async (request: Request) => {
-  const respond = (status: number, code?: string) =>
-    Response.json(code ? {code} : {created:true}, {status, headers:jsonHeaders});
+  const respond = (status: number, body: string | {created:boolean}) =>
+    Response.json(typeof body === "string" ? {code:body} : body, {status, headers:jsonHeaders});
 
   if (request.method === "OPTIONS") return new Response(null,{status:204,headers:corsHeaders});
   if (request.method !== "POST") return respond(405,"METHOD_NOT_ALLOWED");
@@ -43,11 +43,23 @@ Deno.serve(async (request: Request) => {
       headers:{apikey:serviceKey,Authorization:"Bearer " + serviceKey,"Content-Type":"application/json"},
       body:JSON.stringify({email,password,email_confirm:true,app_metadata:{cf_staff_provisioned_by:caller.id}}),
     });
-    if (result.ok) return respond(201);
+    if (result.ok) return respond(201,{created:true});
 
     const failure = await result.json().catch(() => null);
     const code = failure?.error_code || failure?.code;
-    if (["email_exists","user_already_exists"].includes(code)) return respond(409,"ACCOUNT_EXISTS");
+    if (["email_exists","user_already_exists"].includes(code)) {
+      const registered = await fetch(url + "/rest/v1/rpc/cf_change_staff_directory",{
+        method:"POST",
+        headers:{apikey:anonKey,Authorization:authorization,"Content-Type":"application/json"},
+        body:JSON.stringify({p_email:email,p_action:"register"}),
+      });
+      if (registered.ok) return respond(200,{created:false});
+      const problem = await registered.json().catch(() => null);
+      if (problem?.message==="CF_STAFF_OWNER") return respond(409,"OWNER_ACCOUNT");
+      if (problem?.message==="CF_STAFF_ACCOUNT") return respond(409,"ACCOUNT_UNAVAILABLE");
+      if (problem?.message==="CF_FORBIDDEN") return respond(403,"OWNER_REQUIRED");
+      return respond(503,"CREATE_FAILED");
+    }
     if (code === "weak_password") return respond(400,"INVALID_PASSWORD");
     if (code === "email_address_invalid") return respond(400,"INVALID_EMAIL");
     if (result.status === 429) return respond(429,"RATE_LIMITED");

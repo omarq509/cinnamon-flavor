@@ -8,7 +8,7 @@
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../style.css?build=menu-loyalty-rates-1">
-<link rel="stylesheet" href="dashboard.css?build=staff-panel-1">
+<link rel="stylesheet" href="dashboard.css?build=staff-directory-1">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
@@ -25,13 +25,13 @@
 <script defer src="campaigns-admin.js?build=menu-loyalty-rates-1"></script>
 <script defer src="../menu-management.js?build=menu-premium-1"></script>
 <script defer src="management-admin.js?build=menu-premium-1"></script>
-<script defer src="orders-admin.js?build=menu-loyalty-rates-1"></script>
+<script defer src="orders-admin.js?build=staff-directory-1"></script>
 <script defer src="options-admin.js?build=menu-loyalty-rates-1"></script>
 <script defer src="customers-admin.js?build=customer-controls-1"></script>
 <script defer src="branding-admin.js?build=menu-premium-1"></script>
 <script defer src="../premium.js?build=menu-loyalty-rates-1"></script>
 <script defer src="premium-admin.js?build=menu-loyalty-rates-1"></script>
-<script defer src="admin.js?build=staff-panel-1"></script>
+<script defer src="admin.js?build=staff-directory-1"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top">
@@ -87,7 +87,7 @@
         <button type="button" class="dashboard-tile" data-manager-view="menu-weekly-panel" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10zM13 3v6a1 1 0 0 0 1 1h6M8 17v-2m4 2v-4m4 4v-5"/></svg><span>التقرير الأسبوعي</span></button>
         <button type="button" class="dashboard-tile" data-manager-view="menu-performance-panel" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h11v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zm11 1h1a2 2 0 1 1 0 4h-1M2 20h13m3 0v-3m3 3v-7M6 8c2-1-2-2 0-4m4 4c2-1-2-2 0-4"/></svg><span>أداء الأصناف</span></button>
         <button type="button" class="dashboard-tile" data-manager-view="menu-audit-panel" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6M2 7h4m-4 5h4m-4 5h4m3-10h7m-7 4h5"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2h2"/></svg><span>سجل التعديلات</span></button>
-        <button type="button" class="dashboard-tile" data-manager-view="staff-panel" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2m2-16a3 3 0 0 1 0 6m1 4a4 4 0 0 1 3 4v2"/></svg><span>الموظفين</span></button>
+        <button type="button" class="dashboard-tile" data-manager-view="staff-panel"><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2m2-16a3 3 0 0 1 0 6m1 4a4 4 0 0 1 3 4v2"/></svg><span>الموظفين</span></button>
       </nav>
       <section class="dashboard-group" aria-labelledby="dashboard-settings-heading" data-owner-tab hidden>
         <h2 id="dashboard-settings-heading">إعدادات سريعة</h2>
@@ -259,22 +259,31 @@ FLAVOR</span></div>
   <p id="car-eligibility-notice" class="success" role="status" hidden></p>
 </form>
 
-<div class="account-settings-block">
-<div id="password-settings"><div class="panel-title"><h2>تغيير كلمة المرور</h2></div>
-<form class="password-form" id="change-password">
-<label class="field">كلمة المرور الحالية<input id="current-password" type="password" autocomplete="current-password" required></label>
-<label class="field">كلمة المرور الجديدة<input id="new-password" type="password" minlength="12" autocomplete="new-password" required></label>
-<label class="field">تأكيد كلمة المرور الجديدة<input id="confirm-password" type="password" minlength="12" autocomplete="new-password" required></label>
-<button type="submit" class="btn btn-primary">حفظ كلمة المرور</button>
-</form>
-</div></div>
 </section>
 <section id="staff-panel" class="panel" hidden>
   <div class="panel-title records-heading"><h1>الموظفين</h1></div>
+  <section class="staff-owner-card" aria-labelledby="staff-owner-title">
+    <div class="row-main">
+      <h2 id="staff-owner-title">الحساب الأساسي للمالك</h2>
+      <bdi id="staff-owner-email" dir="ltr"></bdi>
+      <span class="staff-password-mask" aria-label="كلمة المرور مخفية">••••••••</span>
+    </div>
+    <button type="button" id="staff-change-password" class="btn btn-secondary" aria-controls="password-settings" aria-expanded="false">تغيير كلمة المرور</button>
+  </section>
+  <div id="password-settings" hidden>
+    <form class="password-form" id="change-password">
+      <label class="field">كلمة المرور الحالية<input id="current-password" type="password" autocomplete="current-password" required></label>
+      <label class="field">كلمة المرور الجديدة<input id="new-password" type="password" autocomplete="new-password" required></label>
+      <label class="field">تأكيد كلمة المرور الجديدة<input id="confirm-password" type="password" autocomplete="new-password" required></label>
+      <button type="submit" class="btn btn-primary">حفظ كلمة المرور</button>
+    </form>
+  </div>
+  <p id="staff-password-error" class="error" role="alert" hidden></p>
+  <p id="staff-password-notice" class="success" role="status" hidden></p>
   <form id="staff-form" class="staff-form">
     <label class="field">البريد الإلكتروني<input id="staff-email" type="email" autocomplete="off" maxlength="254" required dir="ltr"></label>
     <label class="field">كلمة مرور الموظف<input id="staff-password" type="password" autocomplete="new-password" required dir="ltr"></label>
-    <button id="staff-submit" type="submit" class="btn btn-primary">إنشاء حساب الموظف</button>
+    <button id="staff-submit" type="submit" class="btn btn-primary">إضافة موظف</button>
   </form>
   <p id="staff-error" class="error" role="alert" hidden></p>
   <p id="staff-notice" class="success" role="status" hidden></p>
@@ -459,6 +468,14 @@ FLAVOR</span></div>
 </div>
 </section>
 </main>
+<dialog id="staff-access-dialog" class="dialog" aria-labelledby="staff-access-title">
+  <div class="panel-title">
+    <h2 id="staff-access-title">الدخول للمالك فقط</h2>
+    <svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></svg>
+  </div>
+  <p>إدارة الموظفين متاحة من حساب المالك.</p>
+  <form method="dialog"><button type="submit" class="btn btn-primary" autofocus>موافق</button></form>
+</dialog>
 <dialog id="manager-menu" class="manager-menu" aria-labelledby="manager-menu-title">
   <div class="manager-menu-body">
     <div class="manager-menu-head">
@@ -491,7 +508,7 @@ FLAVOR</span></div>
         <svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/><circle cx="9" cy="6" r="2" fill="var(--manager-icon-field, var(--white))"/><circle cx="15" cy="12" r="2" fill="var(--manager-icon-field, var(--white))"/><circle cx="10" cy="18" r="2" fill="var(--manager-icon-field, var(--white))"/></svg>
         <span>المنتجات</span>
       </button>
-      <button type="button" class="manager-tab" data-manager-view="staff-panel" data-owner-tab hidden>الموظفين</button>
+      <button type="button" class="manager-tab" data-manager-view="staff-panel">الموظفين</button>
     </nav>
   </div>
 </dialog>
