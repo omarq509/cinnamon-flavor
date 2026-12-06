@@ -27,7 +27,6 @@
     const plate = byId("order-plate");
     const car = byId("order-car");
     const send = byId("send-order");
-    const edit = byId("edit-order-details");
     const closeCart = cartDialog.querySelector("[data-order-close]");
     const summary = byId("order-dock-summary");
     const cart = new Map();
@@ -43,7 +42,6 @@
     let details = null;
     let optionsProductId = null;
     let reviewLines = [];
-    let editing = false;
     let eligiblePhone = null;
     let lookupVersion = 0;
     let sending = false;
@@ -88,9 +86,7 @@
       methodDialog.close();
       updateDock();
       onStart();
-      if (editing) openCart();
-      else byId("menu-area").scrollIntoView({block: "start"});
-      editing = false;
+      byId("menu-area").scrollIntoView({block: "start"});
     }
 
     function currentLines() {
@@ -246,7 +242,7 @@
             const next = [...byId("cart-items").querySelectorAll("button")].find(candidate =>
               candidate.dataset.line === item.key && candidate.dataset.delta === String(delta)
             );
-            (next || edit).focus();
+            (next || closeCart).focus();
           });
           controls.append(button);
           if (delta === -1) controls.append(make("span", "qty-value", formatNumber.format(item.quantity)));
@@ -292,6 +288,7 @@
       const summaryNode = byId("cart-loyalty-summary");
       if (summaryNode.textContent !== summary) summaryNode.textContent = summary;
       summaryNode.hidden = !summary;
+      byId("cart-pickup-panel").hidden = !summary && details?.mode !== "car";
       byId("cart-pickup-panel").classList.toggle("has-loyalty-balance", hasBalance);
       report("cart-loyalty-quote", redemptionInvalid ? "عدّل قيمة الخصم أو ألغِ طلب الخصم." : valid
         ? "الخصم " + CF.formatPrice.format(desired / 100) + " ريال مقابل " + formatNumber.format(CFLoyalty.cost(desired, reviewedRate)) + " نقطة، بعد موافقة الموظف عند التسليم." : "");
@@ -366,16 +363,8 @@
         }
       }
     });
-    edit.addEventListener("click", () => {
-      editing = true;
-      cartDialog.close();
-      openMethod();
-    });
     methodDialog.addEventListener("close", () => {
       if (!methodDialog.open) resetEligibility();
-      if (!editing) return;
-      editing = false;
-      if (details && !cartDialog.open) openCart();
     });
     document.querySelectorAll("[data-order-close]").forEach(button => {
       button.addEventListener("click", () => byId(button.dataset.orderClose).close());
@@ -393,7 +382,7 @@
       sending = pending;
       send.disabled = pending || !enabled || cart.size === 0 || redemptionInvalid;
       send.textContent = pending ? "جارٍ الإرسال…" : "إرسال الطلب";
-      edit.disabled = closeCart.disabled = pending;
+      closeCart.disabled = pending;
       for (const control of byId("cart-items").querySelectorAll("button")) control.disabled = pending;
       usePoints.disabled = pointsAmount.disabled = pending;
     }
@@ -474,7 +463,6 @@
     function setEnabled(value) {
       enabled = value;
       if (!enabled) {
-        editing = false;
         for (const dialog of [methodDialog, optionsDialog, cartDialog]) if (dialog.open) dialog.close();
         cart.clear();
         clearPoints();

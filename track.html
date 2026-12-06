@@ -9,14 +9,14 @@
 <title>تتبّع طلبك | سينامون فليفر</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css?build=dashboard-expansion-1">
-<link rel="stylesheet" href="tracking.css?build=tracking-redesign-1">
+<link rel="stylesheet" href="tracking.css?build=brew-tracking-1">
 <script defer src="config.js"></script>
 <script defer src="vendor/supabase.js"></script>
 <script defer src="shared.js?build=dashboard-expansion-1"></script>
 <script defer src="site-settings.js?build=tracking-review-1"></script>
 <script defer src="orders-core.js?build=customer-pickup-1"></script>
 <script defer src="orders-api.js?build=dashboard-expansion-1"></script>
-<script defer src="tracking.js?build=tracking-redesign-1"></script>
+<script defer src="tracking.js?build=brew-tracking-1"></script>
 </head>
 <body class="tracking-page">
 <header class="tracking-header">
@@ -47,12 +47,13 @@
         <li data-step="delivered"><span class="tracking-step-dot" aria-hidden="true"></span><span>التسليم</span></li>
       </ol>
       <p id="tracking-error" class="error" role="alert" hidden></p>
-      <section class="tracking-review-panel" id="tracking-review-panel" aria-labelledby="tracking-review-title" hidden>
-        <div>
-          <h2 id="tracking-review-title">كيف كانت تجربتك؟</h2>
-          <p>شارك تقييمك لسينامون فليفر.</p>
+      <section class="tracking-review-panel" id="tracking-review-panel" aria-label="مشاركة وتقييم" hidden>
+        <div class="tracking-review-actions">
+          <a id="tracking-review-link" class="btn btn-primary" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1">قيّم الموقع</a>
+          <button type="button" id="tracking-share" class="btn btn-secondary">مشاركة مع صديق</button>
         </div>
-        <a id="tracking-review-link" class="btn btn-primary" target="_blank" rel="noopener noreferrer">قيّمنا على خرائط Google</a>
+        <p id="tracking-review-note">رابط التقييم غير متاح حاليًا.</p>
+        <p id="tracking-share-message" class="tracking-feedback" role="status" hidden></p>
       </section>
       <div class="tracking-controls">
         <a href="./" class="btn btn-secondary">العودة للمنيو</a>
@@ -61,7 +62,18 @@
       </div>
       <p id="tracking-copy-message" class="tracking-feedback" role="status" hidden></p>
     </section>
-    <div class="tracking-photo" aria-hidden="true"><img src="assets/images/hero.webp" alt="" width="1200" height="900"></div>
+    <div class="tracking-brew" id="tracking-brew" data-stage="loading" aria-hidden="true">
+      <span class="brew-label">V60</span>
+      <div class="brew-route"><i></i><i></i><i></i></div>
+      <div class="brew-traveler">
+        <div class="brew-kit">
+          <i class="brew-steam"></i>
+          <i class="brew-dripper"></i>
+          <i class="brew-pour"></i>
+          <i class="brew-server"><i class="brew-coffee"></i></i>
+        </div>
+      </div>
+    </div>
   </div>
 </main>
 </body>

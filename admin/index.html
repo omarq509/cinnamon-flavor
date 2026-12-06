@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#253722">
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css?build=dashboard-expansion-1">
+<link rel="stylesheet" href="../style.css?build=service-polish-1">
 <link rel="stylesheet" href="dashboard.css?build=2">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
@@ -20,7 +20,7 @@
 <script defer src="../loyalty.js?build=dashboard-expansion-1"></script>
 <script defer src="../menu-growth.js?build=source-lifecycle-1"></script>
 <script defer src="../vendor/qrcode-generator.js"></script>
-<script defer src="growth-admin.js?build=source-lifecycle-1"></script>
+<script defer src="growth-admin.js?build=service-polish-1"></script>
 <script defer src="campaigns-admin.js?build=dashboard-expansion-1"></script>
 <script defer src="../menu-management.js?build=statistics-reset-1"></script>
 <script defer src="management-admin.js?build=offer-remaining-1"></script>
@@ -316,14 +316,16 @@
     <label class="field">اسم الرمز<input id="source-name" maxlength="80" placeholder="طاولة ١٢" required></label>
     <button type="submit" class="btn btn-primary">إنشاء رمز QR</button>
   </form>
-  <label class="field source-kind-filter">عرض الرموز<select id="source-kind-filter"><option value="">كل الرموز</option><option value="table">الطاولات</option><option value="counter">الكاونترات</option><option value="other">المصادر الأخرى</option></select></label>
-  <label class="field source-kind-filter">حالة الرمز<select id="source-state"><option value="active">الرموز النشطة</option><option value="archived">الرموز المؤرشفة</option></select></label>
+  <div class="source-filters">
+    <label class="field">عرض الرموز<select id="source-kind-filter"><option value="">كل الرموز</option><option value="table">الطاولات</option><option value="counter">الكاونترات</option><option value="other">المصادر الأخرى</option></select></label>
+    <label class="field">حالة الرمز<select id="source-state"><option value="active">الرموز النشطة</option><option value="archived">الرموز المؤرشفة</option></select></label>
+  </div>
   <p class="field-hint">تُحسب الزيارة مرة لكل متصفح ومصدر في اليوم. يُربط الطلب بالمصدر المستخدم في جلسة التصفح.</p>
   <p id="sources-status" role="status"></p><div id="sources-list" class="admin-list"></div>
 </section>
 <section id="menu-weekly-panel" class="panel" hidden>
   <div class="panel-title"><h2>التقرير الأسبوعي</h2><div class="record-toolbar"><button type="button" id="weekly-older" class="btn btn-secondary">الأسبوع الأسبق</button><button type="button" id="weekly-newer" class="btn btn-secondary" disabled>الأسبوع الأحدث</button></div></div>
-  <p id="weekly-status" role="status"></p><div id="weekly-report"></div>
+  <p id="weekly-status" class="weekly-period" role="status"></p><div id="weekly-report" class="weekly-report"></div>
 </section>
   </div>
 </div>

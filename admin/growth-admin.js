@@ -4,7 +4,9 @@
   const service=CFMenuGrowth;
   const byId=id=>document.getElementById(id);
   const date=new Intl.DateTimeFormat("ar-SA-u-ca-gregory",{dateStyle:"medium",timeZone:"Asia/Riyadh"});
-  const showDate=value=>date.format(new Date(value+"T12:00:00+03:00"));
+  const asDate = value => new Date(value+"T12:00:00+03:00");
+  const showDate = value => date.format(asDate(value));
+  const weekday = new Intl.DateTimeFormat("ar-SA", {weekday:"long",timeZone:"Asia/Riyadh"});
   let owner=false, sourceRequest=0, weekRequest=0, weekOffset=0;
   const removeDialog = byId("source-remove-dialog");
   const removeConfirm = byId("source-remove-confirm");
@@ -76,12 +78,19 @@
       const archived = byId("source-state").value === "archived";
       const matching = rows.filter(row=>(row.active===false)===archived && (!kind || row.code && (row.kind??"other")===kind));
       byId("sources-list").replaceChildren(...matching.map(row=>{
-        const card=make("article","admin-row"), content=make("div","row-main");
-        content.append(make("h3","",row.name),make("p","field-hint",(row.visits===null?"":formatNumber.format(row.visits)+" زيارة · ")+formatNumber.format(row.orders)+" طلب"));
+        const card=make("article",archived?"admin-row qr-source-card is-archived":"admin-row qr-source-card");
+        const content=make("div","row-main");
+        const header=make("div","qr-source-heading");
+        header.append(make("h3","",row.name));
+        if (row.code) header.append(make("span","badge",sourceKinds[row.kind??"other"]));
+        content.append(header);
+        const stats=make("div","qr-source-stats");
+        if (row.visits!==null) stats.append(make("span","",formatNumber.format(row.visits)+" زيارة"));
+        stats.append(make("span","",formatNumber.format(row.orders)+" طلب"));
+        content.append(stats);
         card.append(content);
         if (row.code) {
-          content.append(make("span","badge",sourceKinds[row.kind??"other"]));
-          const buttons=make("div","row-buttons");
+          const buttons=make("div","row-buttons qr-source-actions");
           if (archived) {
             const restore=action("إعادة تشغيل الرمز",async()=>{
               restore.disabled=true;
@@ -100,7 +109,8 @@
               catch { status("sources-status",sourceLink(row.code)); }
             });
             const remove=action(row.has_history ? "أرشفة الرمز" : "حذف الرمز",()=>confirmRemoval(row));
-            if (!row.has_history) remove.className="btn btn-danger";
+            if (row.has_history) remove.title="له سجل محفوظ، ويمكن أرشفته وإعادته لاحقًا.";
+            else remove.className="btn btn-danger";
             buttons.append(action("رمز QR",()=>showCode(row)),copy,link,remove);
           }
           card.append(buttons);
@@ -133,34 +143,108 @@
     finally { save.disabled=false; }
   };
 
-  function table(title,headers,rows) {
-    const section=make("section","weekly-section");section.append(make("h3","",title));
-    if (!rows.length) {section.append(make("p","field-hint","لا توجد نتائج في هذه الفترة."));return section;}
-    const wrap=make("div","records-table-wrap"),table=make("table","records-table"),head=make("thead"),body=make("tbody"),headRow=make("tr");
-    for(const label of headers){ const th=make("th","",label);th.scope="col";headRow.append(th); }
-    head.append(headRow);
-    for(const cells of rows){ const row=make("tr"); for(const [i,value] of cells.entries()) {
-      const cell=make(i?"td":"th","",typeof value==="number"?formatNumber.format(value):value);if(!i)cell.scope="row";row.append(cell);
-    }body.append(row); }
-    table.append(head,body);wrap.append(table);section.append(wrap);return section;
+  function weeklySection(title) {
+    const section = make("section","weekly-section");
+    section.append(make("h3","",title));
+    return section;
+  }
+  function addTable(parent,headers,rows) {
+    if (!rows.length) {
+      parent.append(make("p","field-hint","لا توجد نتائج في هذه الفترة."));
+      return;
+    }
+    const wrap = make("div","records-table-wrap");
+    const table = make("table","records-table weekly-table");
+    const head = make("thead"), body = make("tbody"), header = make("tr");
+    for (const label of headers) {
+      const cell = make("th","",label);
+      cell.scope = "col";
+      header.append(cell);
+    }
+    head.append(header);
+    for (const cells of rows) {
+      const row = make("tr");
+      for (const [index,value] of cells.entries()) {
+        const cell = make(index ? "td" : "th");
+        if (!index) cell.scope = "row";
+        if (typeof value === "object" && value) {
+          cell.append(document.createTextNode(value.name));
+          if (value.category) cell.append(make("small","report-category",value.category));
+        } else cell.textContent = typeof value === "number" ? formatNumber.format(value) : value;
+        row.append(cell);
+      }
+      body.append(row);
+    }
+    table.append(head,body);
+    wrap.append(table);
+    parent.append(wrap);
+  }
+  function dailyReport(days,today) {
+    const section = weeklySection("الطلبات حسب اليوم");
+    const legend = make("div","weekly-legend");
+    legend.append(make("span","weekly-key current","الأسبوع المعروض"),make("span","weekly-key prior","الأسبوع السابق"));
+    const chart = make("div","weekly-chart");
+    chart.setAttribute("aria-hidden","true");
+    const max = Math.max(1,...days.flatMap(day=>[day.orders,day.prior_orders]));
+    for (const day of days) {
+      const line = make("div","weekly-chart-row");
+      const dateLabel = make("div","weekly-chart-date",weekday.format(asDate(day.day)));
+      dateLabel.append(make("small","",showDate(day.day)));
+      const bars = make("div","weekly-bar-group");
+      for (const [series,value] of [["current",day.day<=today ? day.orders : null],["prior",day.prior_orders]]) {
+        const pair = make("div","weekly-bar-pair "+series);
+        const rail = make("span","weekly-bar-rail");
+        const bar = make("span","weekly-bar-fill");
+        bar.style.width = ((value??0)/max*100)+"%";
+        rail.append(bar);
+        pair.append(rail,make("strong","",value===null ? "—" : formatNumber.format(value)));
+        bars.append(pair);
+      }
+      line.append(dateLabel,bars);
+      chart.append(line);
+    }
+    const exact = make("details","weekly-exact");
+    exact.append(make("summary","","عرض الأرقام في جدول"));
+    addTable(exact,["اليوم","الأسبوع المعروض","الأسبوع السابق"],days.map(day=>[
+      showDate(day.day),day.day<=today ? day.orders : "—",day.prior_orders
+    ]));
+    section.append(legend,chart,exact);
+    return section;
   }
   async function refreshWeekly() {
-    if(!owner)return;
-    const request=++weekRequest;status("weekly-status","جارٍ تحميل التقرير…");
-    byId("weekly-newer").disabled=weekOffset===0;byId("weekly-older").disabled=weekOffset>=52;
+    if (!owner) return;
+    const request = ++weekRequest, offset = weekOffset;
+    status("weekly-status","جارٍ تحميل التقرير…");
+    byId("weekly-newer").disabled = offset===0;
+    byId("weekly-older").disabled = offset>=52;
     try {
-      const r=await service.weekly(weekOffset);
-      if(!owner||request!==weekRequest)return;
-      const summary=make("div","metrics");
-      for(const [value,label] of [[r.orders,"طلبات هذا الأسبوع"],[r.prior_orders,"طلبات الأسبوع السابق"]]) {
-        const metric=make("div","metric");metric.append(make("strong","",formatNumber.format(value)),make("span","",label));summary.append(metric);
+      const [r,menu] = await Promise.all([service.weekly(offset),CF.loadMenu(true).catch(()=>null)]);
+      if (!owner || request!==weekRequest) return;
+      const categories = new Map(menu?.categories.map(category=>[category.id,category.name]));
+      const productCategories = new Map(menu?.products.map(product=>[product.id,categories.get(product.category_id)]));
+      const productName = product => ({name:product.name,category:productCategories.get(product.id)});
+      const summary = make("div","weekly-summary");
+      const offerUnits = r.offers.reduce((sum, offer)=>sum+Number(offer.units),0);
+      for (const [label,value] of [[offset===0?"طلبات هذا الأسبوع حتى الآن":"طلبات الأسبوع المعروض",r.orders],
+          ["طلبات الأسبوع السابق كاملًا",r.prior_orders],["الوحدات المباعة بالعروض",offerUnits]]) {
+        const metric = make("div","weekly-metric");
+        metric.append(make("span","",label),make("strong","",formatNumber.format(value)));
+        summary.append(metric);
       }
-      byId("weekly-report").replaceChildren(summary,
-        table("الطلبات حسب اليوم",["التاريخ","هذا الأسبوع","نفس اليوم الأسبوع السابق"],r.days.map(d=>[showDate(d.day),d.orders,d.prior_orders])),
-        table("الأكثر طلبًا",["الصنف","الوحدات","الطلبات"],r.products.map(p=>[p.name,p.units,p.orders])),
-        table("استخدام العروض",["الصنف","سعر العرض (ريال)","طلبات استفادت","وحدات بالعرض","طلبات العرض الأسبوع السابق"],r.offers.map(p=>[p.name,p.offer_price_halalas==null?"—":p.offer_price_halalas/100,p.orders,p.units,p.prior_orders])));
-      status("weekly-status",showDate(r.start)+" إلى "+showDate(r.end)+(weekOffset===0?" · الأسبوع الجاري حتى الآن":""));
-    } catch { if(request===weekRequest)status("weekly-status","تعذّر تحميل التقرير."); }
+      const products = weeklySection("الأصناف الأكثر طلبًا");
+      addTable(products,["الصنف","الوحدات","الطلبات"],r.products.map(p=>[productName(p),p.units,p.orders]));
+      const offers = weeklySection("أداء العروض");
+      addTable(offers,["الصنف","سعر العرض","الطلبات","الوحدات","الأسبوع السابق"],r.offers.map(offer=>[
+        productName(offer),offer.offer_price_halalas==null ? "—" : CF.formatPrice.format(offer.offer_price_halalas/100)+" ريال",
+        offer.orders,offer.units,offer.prior_orders
+      ]));
+      const breakdown = make("div","weekly-breakdown");
+      breakdown.append(products,offers);
+      byId("weekly-report").replaceChildren(summary,dailyReport(r.days,service.siteDay(Date.now())),breakdown);
+      status("weekly-status",showDate(r.start)+" إلى "+showDate(r.end));
+    } catch {
+      if (request===weekRequest) status("weekly-status","تعذّر تحميل التقرير.");
+    }
   }
   byId("weekly-older").onclick=()=>{if(weekOffset<52){weekOffset++;refreshWeekly();}};
   byId("weekly-newer").onclick=()=>{if(weekOffset>0){weekOffset--;refreshWeekly();}};
