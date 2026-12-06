@@ -50,16 +50,20 @@
   }
 
   function cartState() {
+    const allocated = new Map();
     const entries = [...cart.entries()].map(([key, row]) => {
       try {
         const product = products.get(row.productId);
-        if (!product) throw Error("الصنف غير متاح.");
-        return {...row, key, priced: CFOptions.priceLine(product, row.selectionIds, menu.groups)};
+        if (!product || CF.isSoldOut(product)) throw Error("الصنف غير متاح.");
+        const used=allocated.get(product.id)||0;
+        const priced=CFOptions.quoteLine(product,row.selectionIds,menu.groups,row.quantity,used);
+        allocated.set(product.id,used+priced.offer_units);
+        return {...row,key,priced};
       } catch (error) {
         return {...row, key, error:error.message};
       }
     });
-    const total = entries.reduce((sum, row) => sum + (row.priced?.unit_halalas ?? 0) * row.quantity, 0);
+    const total = entries.reduce((sum, row) => sum + (row.priced ? CFOptions.lineTotal(row.priced) : 0), 0);
     return {entries, total, valid:entries.length > 0 && entries.every(row => row.priced)};
   }
 
@@ -72,7 +76,7 @@
       if (row.priced) {
         const selections = CFOptions.selectionText(row.priced);
         if (selections) text.append(make("small", "order-crop-name", selections));
-        text.append(priceNode(row.priced.unit_halalas * row.quantity / 100));
+        text.append(priceNode(CFOptions.lineTotal(row.priced) / 100));
       } else text.append(make("small", "error", row.error));
       const controls = make("div", "quantity-controls");
       for (const [label, delta, symbol] of [["ناقص",-1,"−"],["زائد",1,"+"]]) {

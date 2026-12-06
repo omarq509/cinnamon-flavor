@@ -42,7 +42,7 @@
   }
   function offerPrice(product, now = Date.now()) {
     const price = configuredOfferPrice(product);
-    if (price === null) return null;
+    if (price === null || product.offer_limit && product.offer_remaining === 0) return null;
     const local = new Date(now + 10800000);
     const time = local.toISOString().slice(11,19);
     if (product.offer_start && product.offer_end) {
@@ -92,6 +92,10 @@
   async function loadMenu(owner = false) {
     if (preview) {
       const data = readPreviewMenu();
+      if (window.CFMenuGrowth) {
+        const remaining=CFMenuGrowth.previewRemaining(data.products);
+        for (const p of data.products) if (p.offer_limit) p.offer_remaining=remaining[p.id];
+      }
       if (owner) return data;
       const categories = data.categories.filter(category => category.visible);
       const allowed = new Set(categories.map(category => category.id));
@@ -110,8 +114,10 @@
       products = products.eq("visible", true);
       groups = groups.eq("visible", true);
     }
-    const [a, b, c] = await Promise.all([cats, products, groups]);
-    for (const result of [a, b, c]) if (result.error) throw result.error;
+    const [a, b, c, inventory] = await Promise.all([cats, products, groups,
+      window.CFMenuGrowth ? client.rpc("cf_offer_remaining") : null]);
+    for (const result of [a, b, c, inventory]) if (result?.error) throw result.error;
+    for (const p of b.data) if (p.offer_limit) p.offer_remaining = inventory?.data?.[p.id] ?? p.offer_limit;
     return {categories: a.data, products: b.data, groups: c.data};
   }
   const initialCrops = [

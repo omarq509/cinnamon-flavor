@@ -24,6 +24,8 @@
     } catch {}
   }
   refreshWhatsApp();
+  CFMenuGrowth.trackSource().catch(() => {});
+  window.addEventListener("focus", () => CFMenuGrowth.trackSource().catch(() => {}));
   document.addEventListener("visibilitychange", refreshWhatsApp);
   window.addEventListener("online", refreshWhatsApp);
   const previewBanner = document.querySelector("#preview-banner");
@@ -112,6 +114,7 @@
     }
     const actions = make("div", "product-actions");
     actions.append(productPriceNode(p));
+    if (offerPrice(p) !== null && p.offer_limit) actions.append(make("small","field-hint","متبقي من العرض " + formatNumber.format(p.offer_remaining ?? p.offer_limit)));
     const add = checkout?.productAction(p, options);
     if (CF.isSoldOut(p)) actions.append(make("span", "badge off", "نفد مؤقتًا"));
     else if (add) actions.append(add);
@@ -175,7 +178,7 @@
   setInterval(refreshTimedItems, 1000);
   if(CF.preview){
     window.addEventListener("storage", async event => {
-      if(event.key !== CF.previewMenuKey) return;
+      if(event.key !== CF.previewMenuKey && event.key !== "cinnamon-orders-preview-v1") return;
       data = await loadMenu(false);
       display();
     });

@@ -4,7 +4,7 @@
   const activityKey = "cf-menu-activity-preview";
   const auditKey = "cf-menu-audit-preview";
   const localDate = date => new Date(date + 10800000).toISOString().slice(0,10);
-  const fields = ["name","price","offer_price","offer_start","offer_end","offer_days","offer_from","offer_through","sold_out_until","note","image","category_id","position","visible","option_group_ids","mode","required","min_select","max_select","choices"];
+  const fields = ["name","price","offer_price","offer_start","offer_end","offer_days","offer_from","offer_through","offer_limit","sold_out_until","note","image","category_id","position","visible","option_group_ids","mode","required","min_select","max_select","choices"];
   const sent = new Set();
   let visitor;
 

@@ -208,16 +208,21 @@
       }
       if (details.mode === "car" && !await canOrderFromCar(details.phone)) throw Error("CF_CAR_NOT_ELIGIBLE");
       const menu = await CF.loadMenu();
+      const allocated=new Map();
       const priced = items.map(item => {
         const product = menu.products.find(product => product.id === item.product_id);
         if (!product) throw Error("CF_ORDER_UNAVAILABLE");
         if (CF.isSoldOut(product)) throw Error("CF_ORDER_SOLD_OUT");
         try {
-          return {product_id: product.id, quantity: item.quantity,
-            ...CFOptions.priceLine(product, (item.selections || []).map(choice => choice.id), menu.groups)};
+          const used=allocated.get(product.id)||0;
+          const price=CFOptions.quoteLine(product,(item.selections||[]).map(choice=>choice.id),menu.groups,item.quantity,used);
+          allocated.set(product.id,used+price.offer_units);
+          const stamp=CFMenuGrowth.offerStamp(product);
+          return {product_id:product.id,...price,offer_stamp:product.offer_limit?stamp:null,
+            offer_revision:price.offer_units?JSON.stringify(JSON.parse(stamp).slice(1)):null};
         } catch { throw Error("CF_ORDER_UNAVAILABLE"); }
       });
-      const calculated = priced.reduce((sum, item) => sum + item.unit_halalas * item.quantity, 0);
+      const calculated = priced.reduce((sum, item) => sum + CFOptions.lineTotal(item), 0);
       if (calculated !== total) throw Error("CF_ORDER_PRICE_CHANGED");
       let spent = 0, discount = 0;
       if (redemption) {
@@ -235,7 +240,7 @@
       }
       const number = orders.reduce((max, order) => Math.max(max, order.number), 0) + 1;
       const token = crypto.randomUUID(), now = new Date().toISOString();
-      orders.unshift({...details, request_id: requestId, tracking_token: token, number,
+      orders.unshift({...details, menu_source:details.source==="cashier"?null:CFMenuGrowth.source(), request_id: requestId, tracking_token: token, number,
         created_at: now, status: "new", version: 1, items: priced, total_halalas: total - discount, loyalty_spent: spent, loyalty_discount_halalas: discount,
         history: [{status: "new", at: now, actor: details.source === "cashier" ? "الكاشير" : "الزبون"}]});
       saveOrders(orders);
@@ -258,13 +263,11 @@
     const args = {
       p_request_id: requestId, p_mode: details.mode, p_phone: details.phone,
       p_plate: details.plate, p_car_model: details.car_model,
-      p_items: orderItems(items), p_total_halalas: total
+      p_items: orderItems(items), p_total_halalas: total, p_source:CFMenuGrowth.source()
     };
     if (redemption) return CFLoyalty.redeem({...args, p_name: details.customer_name || null,
       p_lines: redemption.positions, p_rate: redemption.rate});
-    const {data, error} = details.customer_name
-      ? await client.rpc("cf_place_named_order", {...args, p_name: details.customer_name})
-      : await client.rpc("cf_place_order", args);
+    const {data, error} = await client.rpc("cf_place_menu_order", {...args, p_name:details.customer_name||null});
     if (error) throw error;
     return data;
   }

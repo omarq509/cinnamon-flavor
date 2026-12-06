@@ -37,6 +37,19 @@
     return {name: product.name, base_halalas: base, unit_halalas: base + extra, selections: choices};
   }
 
+  function lineTotal(item) { return item.line_halalas ?? item.unit_halalas*item.quantity; }
+
+  function quoteLine(product,selectedIds,groups,quantity,used=0) {
+    const priced=priceLine(product,selectedIds,groups);
+    const regularBase=Math.round(Number(product.price)*100);
+    const regular=regularBase+priced.unit_halalas-priced.base_halalas;
+    const available=product.offer_limit ? Math.max(0,(product.offer_remaining??product.offer_limit)-used) : quantity;
+    const offerUnits=priced.base_halalas<regularBase ? Math.min(quantity,available) : 0;
+    return {...priced,quantity,base_halalas:offerUnits?priced.base_halalas:regularBase,
+      unit_halalas:offerUnits?priced.unit_halalas:regular,regular_unit_halalas:regular,offer_units:offerUnits,
+      line_halalas:priced.unit_halalas*offerUnits+regular*(quantity-offerUnits)};
+  }
+
   function selectionText(item) {
     if (item.selections?.length) return item.selections.map(choice => choice.group_name + " · " + choice.name).join("، ");
     return item.crop_name || "";
@@ -67,5 +80,5 @@
     return group;
   }
 
-  window.CFOptions = {groupsFor, selectionKey, priceLine, selectionText, validateGroup};
+  window.CFOptions = {groupsFor, selectionKey, priceLine, quoteLine, lineTotal, selectionText, validateGroup};
 })();
