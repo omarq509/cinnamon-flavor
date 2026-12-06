@@ -4,7 +4,6 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const jsonHeaders = {...corsHeaders, "Cache-Control": "no-store"};
-const bytes = new TextEncoder();
 
 Deno.serve(async (request: Request) => {
   const respond = (status: number, code?: string) =>
@@ -37,8 +36,7 @@ Deno.serve(async (request: Request) => {
     const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body?.password === "string" ? body.password : "";
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length>254) return respond(400,"INVALID_EMAIL");
-    if ([...password].length<12 || bytes.encode(password).length>72 || !password.trim())
-      return respond(400,"INVALID_PASSWORD");
+    if (!password) return respond(400,"INVALID_PASSWORD");
 
     const result = await fetch(url + "/auth/v1/admin/users",{
       method:"POST",
@@ -51,7 +49,7 @@ Deno.serve(async (request: Request) => {
     const code = failure?.error_code || failure?.code;
     if (["email_exists","user_already_exists"].includes(code)) return respond(409,"ACCOUNT_EXISTS");
     if (code === "weak_password") return respond(400,"INVALID_PASSWORD");
-    if (code === "email_address_invalid" || code === "validation_failed") return respond(400,"INVALID_EMAIL");
+    if (code === "email_address_invalid") return respond(400,"INVALID_EMAIL");
     if (result.status === 429) return respond(429,"RATE_LIMITED");
     return respond(503,"CREATE_FAILED");
   } catch {
