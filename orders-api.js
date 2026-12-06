@@ -2,7 +2,6 @@
 (() => {
   const {client, preview} = CF;
   const storageKey = "cinnamon-orders-preview-v1";
-  const latestTrackingKey = "cinnamon-latest-tracking-v1";
   const customerKey = "cinnamon-customers-preview";
   const shiftKey = "cinnamon-cashier-shifts-preview";
   const tokenPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -212,6 +211,7 @@
       const priced = items.map(item => {
         const product = menu.products.find(product => product.id === item.product_id);
         if (!product) throw Error("CF_ORDER_UNAVAILABLE");
+        if (CF.isSoldOut(product)) throw Error("CF_ORDER_SOLD_OUT");
         try {
           return {product_id: product.id, quantity: item.quantity,
             ...CFOptions.priceLine(product, (item.selections || []).map(choice => choice.id), menu.groups)};
@@ -282,17 +282,6 @@
 
   function trackingUrl(token) {
     return "./track.html#" + encodeURIComponent(token);
-  }
-
-  function rememberTracking(token) {
-    try { localStorage.setItem(latestTrackingKey, token); } catch {}
-  }
-
-  function latestTracking() {
-    try {
-      const token = localStorage.getItem(latestTrackingKey);
-      return validTrackingToken(token) ? token : null;
-    } catch { return null; }
   }
 
   function validTrackingToken(token) {
@@ -409,6 +398,6 @@
     };
   }
 
-  window.CFOrders = {awardLoyalty, previewLoyaltyBalance, previewNamedLoyaltyBalance, cashierShifts, openCashierShift, closeCashierShift, placeCashier, canOrderFromCar, searchCustomers, saveCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl, rememberTracking,
-    latestTracking, validTrackingToken, statusLabels, transitions};
+  window.CFOrders = {awardLoyalty, previewLoyaltyBalance, previewNamedLoyaltyBalance, cashierShifts, openCashierShift, closeCashierShift, placeCashier, canOrderFromCar, searchCustomers, saveCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl,
+    previewOrders: localOrders, previewIdentity: () => identity, validTrackingToken, statusLabels, transitions};
 })();

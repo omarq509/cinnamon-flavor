@@ -133,8 +133,6 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 .floating-items { list-style: none; margin: 4px 0 0; padding: 0; font-size: 12px; color: #545d4d }
 .floating-items > li { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .floating-items .floating-more { font-size: 11px }
-.latest-tracking { margin-block: 12px 0; text-align: left }
-.latest-tracking a { display: inline-flex; align-items: center; min-height: 44px; color: var(--green); text-decoration: underline; text-underline-offset: 4px; font-weight: 700 }
 .product-crops { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; color: #5e6656 }
 .product-actions { display: grid; justify-items: end; gap: 6px; flex: 0 0 auto }
 .add-to-order { min-height: 44px; padding-inline: 12px }
@@ -585,3 +583,20 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 .account-favorites ol { margin: 0; padding-inline-start: 1.35rem }
 .account-favorites li { padding-block: .2rem; overflow-wrap: anywhere }
 .account-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-block-start: 1rem }
+
+.product-detail-link { appearance: none; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; text-align: start; text-underline-offset: .2em }
+.product-detail-link:hover { text-decoration: underline }
+.product-detail-image { width: 100%; max-height: 240px; object-fit: cover; border-radius: 12px; margin-block-end: .75rem }
+
+.manager-main-nav { display:flex; align-items:center; gap:.4rem; overflow-x:auto; padding:.25rem .25rem .65rem; margin-block-end:1rem; scrollbar-width:thin }
+.manager-main-nav .manager-tab { display:inline-flex; justify-content:center; align-items:center; gap:.4rem; width:auto; min-height:44px; flex:0 0 auto; padding:.45rem .75rem; border:1px solid var(--line); background:var(--white); color:var(--green); border-radius:10px; font-size:.88rem; font-weight:700 }
+.manager-main-nav .manager-tab.current { background:var(--green); color:var(--white); border-color:var(--green) }
+.account-settings-block { border-top:1px solid var(--line); margin-block-start:1.2rem; padding-block-start:1rem }
+#menu-performance-panel .panel-title { flex-wrap:wrap }
+#menu-performance-panel .panel-title .field { margin:0 }
+#menu-audit-rows details { display:block; padding:.75rem }
+#menu-audit-rows summary { cursor:pointer; overflow-wrap:anywhere }
+#menu-audit-rows ul { margin:.5rem 0 0; padding-inline-start:1.25rem; overflow-wrap:anywhere }
+#more-menu-audit { margin-block-start:1rem }
+
+.report-category { display:block; color:var(--muted); font-weight:400; font-size:.78rem }

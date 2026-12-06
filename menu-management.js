@@ -1,0 +1,78 @@
+"use strict";
+(() => {
+  const {client, preview, isSoldOut, loadMenu, changePreviewMenu} = CF;
+  const activityKey = "cf-menu-activity-preview";
+  const auditKey = "cf-menu-audit-preview";
+  const localDate = date => new Date(date + 10800000).toISOString().slice(0,10);
+  const fields = ["name","price","offer_price","offer_start","offer_end","sold_out_until","note","image","category_id","position","visible","option_group_ids","mode","required","min_select","max_select","choices"];
+  const sent = new Set();
+  let visitor;
+
+  function readRows(key) {
+    try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; }
+  }
+  function writeRows(key, rows) {
+    try { localStorage.setItem(key, JSON.stringify(rows)); } catch {}
+  }
+  async function rpc(name, args) {
+    if (!client) throw Error("الاتصال غير متاح.");
+    const {data, error} = await client.rpc(name, args);
+    if (error) throw error;
+    return data;
+  }
+  async function soldOut(product, value) {
+    if (!preview) return rpc("cf_set_menu_sold_out", {p_id:product.id,p_sold_out:value});
+    const until = value ? new Date(Date.parse(localDate(Date.now()) + "T00:00:00+03:00") + 86400000).toISOString() : null;
+    changePreviewMenu("products", product.id, {sold_out_until:until});
+    return until;
+  }
+  function recordPreviewChange(collection, old, next) {
+    const changes = {};
+    for (const key of fields) {
+      const from = old?.[key] ?? null, to = next?.[key] ?? null;
+      if (JSON.stringify(from) !== JSON.stringify(to)) changes[key] = {from,to};
+    }
+    if (!Object.keys(changes).length) return;
+    const rows = readRows(auditKey);
+    const entity = {products:"cf_menu_products",categories:"cf_menu_categories",groups:"cf_option_groups"}[collection];
+    rows.unshift({id:(rows[0]?.id || 0)+1,at:new Date().toISOString(),entity,label:next?.name ?? old?.name,
+      action:!old ? "INSERT" : !next ? "DELETE" : "UPDATE",actor:CFOrders.previewIdentity().label,changes});
+    writeRows(auditKey, rows);
+  }
+  async function auditPage(before) {
+    if (!preview) return rpc("cf_menu_audit", {p_before:before});
+    return readRows(auditKey).filter(row => before === null || row.id < before).slice(0,31);
+  }
+  function activity(product, event) {
+    if (!preview && !client) return;
+    const day = localDate(Date.now()), key = day + "|" + product + "|" + event;
+    if (sent.has(key)) return;
+    sent.add(key);
+    if (preview) {
+      const rows = readRows(activityKey);
+      if (!rows.some(row => row.key === key)) writeRows(activityKey, [...rows,{key,day,product,event}]);
+      return;
+    }
+    if (!visitor) {
+      visitor = crypto.randomUUID();
+      try {
+        const stored = localStorage.getItem("cf-menu-browser-v1");
+        if (stored && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(stored)) visitor = stored;
+        else localStorage.setItem("cf-menu-browser-v1", visitor);
+      } catch {}
+    }
+    rpc("cf_record_menu_activity", {p_product:product,p_visitor:visitor,p_event:event}).catch(() => sent.delete(key));
+  }
+  async function performance(days) {
+    if (!preview) return rpc("cf_menu_performance", {p_days:days});
+    const since = localDate(Date.now() - (days-1)*86400000);
+    const activityRows = readRows(activityKey).filter(row => row.day >= since);
+    const orders = CFOrders.previewOrders().filter(row => row.source !== "cashier" && localDate(Date.parse(row.created_at)) >= since);
+    const {products,categories} = await loadMenu(true);
+    const categoryNames = new Map(categories.map(row => [row.id,row.name]));
+    return products.map(p => ({id:p.id,name:p.name,category:categoryNames.get(p.category_id),views:activityRows.filter(r => r.product === p.id && r.event === "view").length,
+      carts:activityRows.filter(r => r.product === p.id && r.event === "cart").length,
+      orders:orders.filter(r => r.items.some(item => item.product_id === p.id)).length})).sort((a,b) => b.views-a.views || b.orders-a.orders);
+  }
+  window.CFMenuManagement = {isSoldOut,soldOut,recordPreviewChange,activity,auditPage,performance};
+})();

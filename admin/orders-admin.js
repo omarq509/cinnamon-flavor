@@ -5,7 +5,7 @@
   const byId = id => document.getElementById(id);
   const menu = byId("manager-menu");
   const menuToggle = byId("manager-menu-toggle");
-  const viewControls = [...menu.querySelectorAll("[data-manager-view]")];
+  const viewControls = [...document.querySelectorAll("[data-manager-view]")];
   const numberFormat = new Intl.NumberFormat("ar-SA", {maximumFractionDigits: 2});
   const dates = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Riyadh"});
   const labels = {number: "رقم الطلب", date: "التاريخ والوقت", mode: "الاستلام", phone: "الجوال", car: "السيارة واللوحة", status: "الحالة", units: "عدد الوحدات", total: "الإجمالي"};
@@ -31,7 +31,7 @@
   }
   function updateNewOrderCount(value) {
     const count = formatNumber.format(value);
-    for (const id of ["new-order-count","manager-menu-count"]) {
+    for (const id of ["new-order-count","manager-menu-count","main-new-order-count"]) {
       const badge = byId(id);
       badge.hidden = value === 0;
       badge.textContent = count;
@@ -425,7 +425,8 @@
       byId(control.dataset.managerView).hidden = !active;
     }
     if (view === "customers-panel") CFCustomersAdmin.refresh();
-    else if (view !== "management-panel") refresh(prefix);
+    else if (view === "availability-panel") CFManagementAdmin.select(view);
+    else if (view === "orders-panel" || view === "invoices-panel") refresh(prefix);
   }
   menuToggle.addEventListener("click", () => {
     if (menu.open) return;
@@ -440,9 +441,9 @@
   });
   for (const control of viewControls) {
     control.addEventListener("click", () => {
-      if (control.hidden || !menu.open) return;
+      if (control.hidden) return;
       const view = control.dataset.managerView;
-      menu.close();
+      if (menu.open) menu.close();
       select(view);
       const heading = byId(view).querySelector("h1");
       if (heading) {

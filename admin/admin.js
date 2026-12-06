@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-  const {client,preview,make,imageUrl,productPriceNode,offerPrice,discountRate,formatNumber,loadMenu,changePreviewMenu}=CF;
+  const {client,preview,make,imageUrl,productPriceNode,configuredOfferPrice,isSoldOut,discountRate,formatNumber,loadMenu,changePreviewMenu}=CF;
   const $=id=>document.getElementById(id);
   let data={categories:[],products:[],groups:[]}, currentUser=null, editingProduct=null, editingCategory=null;
   function error(id,msg){const n=$(id);n.textContent=msg||"";n.hidden=!msg;}
@@ -19,6 +19,7 @@
     currentUser=null;
     CFOrdersAdmin.stop();
     CFCustomersAdmin.setOwner(false);
+    CFManagementAdmin.setRole(null);
     $("car-eligibility-fields").disabled = true;
     $("loyalty-settings-fields").disabled = true;
     error("loyalty-settings-error", "");
@@ -35,8 +36,9 @@
     const identity = await CFOrders.session();
     const user = preview ? {id: "preview"} : (await client.auth.getUser()).data.user;
     currentUser = {...user, role: identity.role};
-    document.querySelector('[data-manager-view="management-panel"]').hidden = identity.role !== "owner";
-    document.querySelector('[data-manager-view="customers-panel"]').hidden = identity.role !== "owner";
+    for (const tab of document.querySelectorAll("[data-owner-tab]")) tab.hidden = identity.role !== "owner";
+    for (const tab of document.querySelectorAll("[data-staff-tab]")) tab.hidden = identity.role !== "staff";
+    CFManagementAdmin.setRole(identity.role);
     CFCustomersAdmin.setOwner(identity.role === "owner");
     $("preview-role-label").hidden = !preview;
     $("preview-sample-orders").hidden = identity.role !== "owner";
@@ -234,9 +236,9 @@
   function loadWebsiteSettings() {
     if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadCarMinimum(), loadWhatsApp(), loadLoyaltySettings()]);
   }
-  document.querySelector('[data-panel="website-settings-panel"]').addEventListener("click", loadWebsiteSettings);
+  document.querySelectorAll('[data-manager-view="website-settings-panel"]').forEach(tab => tab.addEventListener("click", loadWebsiteSettings));
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});
-  document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>{for(const t of document.querySelectorAll("[data-panel]")){const yes=t===b;t.classList.toggle("current",yes);t.setAttribute("aria-pressed",String(yes));$(t.dataset.panel).hidden=!yes;}});
+  document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>{for(const t of document.querySelectorAll("[data-panel]")){const yes=t===b;t.classList.toggle("current",yes);t.setAttribute("aria-pressed",String(yes));$(t.dataset.panel).hidden=!yes;}CFManagementAdmin.select(b.dataset.panel);});
   document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).close());
   function button(label,kind,action){const b=make("button","btn btn-"+kind,label);b.type="button";b.addEventListener("click",async()=>{b.disabled=true;try{await action();}catch(e){notice(textError(e),true);}finally{b.disabled=false;}});return b;}
   function option(value,label){const o=make("option","",label);o.value=value;return o;}
@@ -274,14 +276,20 @@
       });
       main.prepend(select);
       main.append(productPriceNode(p),badge(p.visible&&c?.visible));
+      if (p.offer_start) main.append(make("small", "", "عرض يومي " + p.offer_start.slice(0,5) + " إلى " + p.offer_end.slice(0,5)));
+      if (isSoldOut(p)) main.append(make("span", "badge off", "نفد مؤقتًا"));
       const actions=make("div","row-buttons");
       actions.append(button("تعديل","secondary",()=>openProduct(p)),
-        button(offerPrice(p) === null ? "إضافة عرض" : "تعديل العرض", "secondary", () => openProduct(p, true)),
+        button(configuredOfferPrice(p) === null ? "إضافة عرض" : "تعديل العرض", "secondary", () => openProduct(p, true)),
         button(p.visible?"إخفاء":"إظهار","secondary",async()=>{
         await saveEntry("products",p.id,{visible:!p.visible});await reload("تم تحديث التوفر.");
       }),button("حذف","danger",async()=>{
         if(!confirm("حذف "+p.name+"؟"))return;
         await saveEntry("products",p.id,null);await reload("تم حذف المنتج.");
+      }));
+      if (p.visible && c?.visible) actions.prepend(button(isSoldOut(p)?"إعادة التوفر":"نفد اليوم", "secondary", async () => {
+        await CFMenuManagement.soldOut(p, !isSoldOut(p));
+        await reload("تم تحديث توفر الصنف.");
       }));
       row.append(img,main,actions);return row;
     });
@@ -341,6 +349,8 @@
   const basePrice = $("product-price");
   const discountedPrice = $("product-offer-price");
   const offerRate = $("product-offer-rate");
+  const scheduleEnabled = $("offer-schedule-enabled");
+  const offerStart = $("offer-start"), offerEnd = $("offer-end");
   let offerInput = offerRate;
   function showOfferFields() {
     const enabled = offerEnabled.checked;
@@ -350,6 +360,11 @@
     }
     discountedPrice.required = enabled;
     $("product-offer-hint").hidden = !enabled;
+    $("product-offer-schedule").hidden = $("product-offer-schedule").disabled = !enabled;
+    const timed = enabled && scheduleEnabled.checked;
+    $("offer-schedule-times").hidden = !timed;
+    offerStart.disabled = offerEnd.disabled = !timed;
+    offerStart.required = offerEnd.required = timed;
   }
   function updateOfferFields() {
     if (!offerEnabled.checked) return;
@@ -366,6 +381,7 @@
     }
   }
   offerEnabled.addEventListener("change", showOfferFields);
+  scheduleEnabled.addEventListener("change", showOfferFields);
   basePrice.addEventListener("input", updateOfferFields);
   for (const input of [discountedPrice, offerRate]) {
     input.addEventListener("input", () => {
@@ -388,7 +404,10 @@
     }));
     if (!data.groups.length) $("product-groups").append(make("p", "field-hint", "أضف مجموعة من قسم خيارات المنتجات."));
     $("product-name").value=p?.name||"";basePrice.value=p?.price??"";
-    const discount = p ? offerPrice(p) : null;
+    const discount = p ? configuredOfferPrice(p) : null;
+    scheduleEnabled.checked = Boolean(p?.offer_start);
+    offerStart.value = p?.offer_start?.slice(0,5) || "";
+    offerEnd.value = p?.offer_end?.slice(0,5) || "";
     offerEnabled.checked = editOffer || discount !== null;
     discountedPrice.value = discount === null ? "" : discount.toFixed(2);
     offerRate.value = discount === null ? "" : Number(discountRate(p.price, discount).toFixed(6));
@@ -444,7 +463,9 @@
       if([...note].length>250)throw Error("الملاحظة يجب ألا تتجاوز 250 حرفًا.");
       const option_group_ids = new FormData(e.target).getAll("option_group_id");
       if (option_group_ids.length > 20) throw Error("الحد الأعلى ٢٠ مجموعة خيارات للمنتج.");
-      const values={name,price,offer_price,position,note:note||null,category_id:$("product-category").value,visible:$("product-visible").checked,image,option_group_ids};
+      const scheduled = offer_price !== null && scheduleEnabled.checked;
+      if (scheduled && (!offerStart.value || !offerEnd.value || offerStart.value === offerEnd.value)) throw Error("حدد وقتين مختلفين لبداية العرض ونهايته.");
+      const values={name,price,offer_price,offer_start:scheduled?offerStart.value:null,offer_end:scheduled?offerEnd.value:null,position,note:note||null,category_id:$("product-category").value,visible:$("product-visible").checked,image,option_group_ids};
       await saveEntry("products",editingProduct?.id,values);committed=true;
       $("product-dialog").close();await reload("تم حفظ المنتج.");
     }catch(err){if(uploaded&&!committed)await client.storage.from("cf-menu-images").remove([uploaded]);error("product-error",textError(err));if(committed)notice("تم الحفظ، لكن تعذّر تحديث العرض. أعد تحميل الصفحة.",true);}

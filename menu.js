@@ -5,7 +5,8 @@
   const offerSection = document.querySelector("#offers-section");
   const offerGrid = document.querySelector("#offer-products");
   const offerCount = document.querySelector("#offers-count");
-  let data,selected,checkout;
+  let data,selected,checkout,productState;
+  const productDetails = document.querySelector("#product-details-dialog");
   const whatsappLink = document.querySelector("#footer-whatsapp");
   async function refreshWhatsApp() {
     if (document.hidden) return;
@@ -47,11 +48,15 @@
     if(photoTrigger?.isConnected)photoTrigger.focus({preventScroll:true});
     photoTrigger=null;
   });
+  function temporalState() {
+    return data.products.map(product => [offerPrice(product), CF.isSoldOut(product)]).join("|");
+  }
   function display() {
+    productState = temporalState();
     checkout?.updateDock();
     const visibleCategories = new Set(data.categories.map(category => category.id));
     const offers = CFSettings.offers.enabled()
-      ? data.products.filter(product => visibleCategories.has(product.category_id) && offerPrice(product) !== null)
+      ? data.products.filter(product => visibleCategories.has(product.category_id) && !CF.isSoldOut(product) && offerPrice(product) !== null)
       : [];
     offerSection.hidden = !offers.length;
     offerCount.textContent = formatNumber.format(offers.length) + " أصناف";
@@ -85,13 +90,19 @@
       zoom.setAttribute("aria-hidden","true");
       zoom.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg>';
       photo.append(img,zoom);
-      photo.addEventListener("click",()=>openPhoto(img,photo));
+      photo.addEventListener("click",()=>{ CFMenuManagement.activity(p.id, "view"); openPhoto(img,photo); });
       card.append(photo);
     }
     else card.classList.add("no-photo");
     const body=make("div","card-info");
     const text=make("div","product-copy");
-    text.append(make("h2","",p.name));
+    const title = make("h2");
+    const open = make("button", "product-detail-link", p.name);
+    open.type = "button";
+    open.setAttribute("aria-haspopup", "dialog");
+    open.addEventListener("click", () => showProductDetails(p.id));
+    title.append(open);
+    text.append(title);
     if(typeof p.note==="string" && p.note.trim())text.append(make("p","product-note",p.note.trim()));
     const options = CFOptions.groupsFor(p, data.groups || []);
     if (options.length) {
@@ -102,10 +113,41 @@
     const actions = make("div", "product-actions");
     actions.append(productPriceNode(p));
     const add = checkout?.productAction(p, options);
-    if (add) actions.append(add);
+    if (CF.isSoldOut(p)) actions.append(make("span", "badge off", "نفد مؤقتًا"));
+    else if (add) actions.append(add);
     body.append(text, actions);
     card.append(body);
     return card;
+  }
+  function showProductDetails(id) {
+    const product = data.products.find(item => item.id === id);
+    if (!product || productDetails.open) return;
+    CFMenuManagement.activity(id, "view");
+    document.querySelector("#product-details-title").textContent = product.name;
+    const body = document.querySelector("#product-details-body");
+    body.replaceChildren();
+    const url = imageUrl(product.image);
+    if (url) {
+      const img = make("img", "product-detail-image");
+      img.src = url;
+      img.alt = product.name;
+      body.append(img);
+    }
+    if (product.note) body.append(make("p", "product-note", product.note));
+    const groups = CFOptions.groupsFor(product, data.groups || []);
+    for (const group of groups) body.append(make("p", "field-hint", group.name + " · " + group.choices.filter(choice => choice.visible).map(choice => choice.name).join("، ")));
+    const footer = make("div", "order-total");
+    footer.append(productPriceNode(product));
+    if (CF.isSoldOut(product)) footer.append(make("span", "badge off", "نفد مؤقتًا"));
+    else {
+      const action = checkout?.productAction(product, groups);
+      if (action) {
+        action.addEventListener("click", () => productDetails.close(), {capture:true});
+        footer.append(action);
+      }
+    }
+    body.append(footer);
+    productDetails.showModal();
   }
   try {
     if(CF.preview) data = await loadMenu(false);
@@ -128,6 +170,9 @@
   CFSettings.offers.subscribe(display);
   CFSettings.offers.watch();
   display();
+  const refreshTimedItems = () => { if (!document.hidden && temporalState() !== productState) display(); };
+  document.addEventListener("visibilitychange", refreshTimedItems);
+  setInterval(refreshTimedItems, 1000);
   if(CF.preview){
     window.addEventListener("storage", async event => {
       if(event.key !== CF.previewMenuKey) return;
@@ -143,6 +188,6 @@
     }
     document.addEventListener("visibilitychange",refresh);
     window.addEventListener("focus",refresh);
-    setInterval(refresh,60000);
+    setInterval(refresh,15000);
   }
 })();
