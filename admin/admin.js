@@ -2,6 +2,7 @@
 (() => {
   const {client,preview,make,imageUrl,productPriceNode,configuredOfferPrice,isSoldOut,discountRate,formatNumber,loadMenu,changePreviewMenu}=CF;
   const $=id=>document.getElementById(id);
+  const branding = initBrandingAdmin({optimize, previewImage, requireOwner});
   let data={categories:[],products:[],groups:[]}, currentUser=null, editingProduct=null, editingCategory=null;
   function error(id,msg){const n=$(id);n.textContent=msg||"";n.hidden=!msg;}
   function notice(msg,failed=false){const n=$("notice");n.className=failed?"error":"success";n.textContent=msg;n.hidden=false;}
@@ -17,6 +18,7 @@
   }
   function showLogin(){
     currentUser=null;
+    branding.setOwner(false);
     CFOrdersAdmin.stop();
     CFCustomersAdmin.setOwner(false);
     CFManagementAdmin.setRole(null);
@@ -46,6 +48,7 @@
     for (const tab of document.querySelectorAll("[data-owner-tab]")) tab.hidden = identity.role !== "owner";
     for (const tab of document.querySelectorAll("[data-staff-tab]")) tab.hidden = identity.role !== "staff";
     CFManagementAdmin.setRole(identity.role);
+    branding.setOwner(identity.role === "owner");
     CFAdminGrowth.setOwner(identity.role === "owner");
     CFAdminCampaigns.setOwner(identity.role === "owner");
     CFCustomersAdmin.setOwner(identity.role === "owner");
@@ -357,7 +360,7 @@
   });
 
   function loadWebsiteSettings() {
-    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadMenuNumbers(), loadCarMinimum(), loadStatisticsReset()]);
+    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadMenuNumbers(), loadCarMinimum(), loadStatisticsReset(), branding.open()]);
   }
   document.querySelectorAll('[data-manager-view="website-settings-panel"]').forEach(tab => tab.addEventListener("click", loadWebsiteSettings));
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});

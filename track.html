@@ -9,7 +9,7 @@
 <title>تتبّع طلبك | سينامون فليفر</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css?build=dashboard-expansion-1">
-<link rel="stylesheet" href="tracking.css?build=brew-tracking-1">
+<link rel="stylesheet" href="tracking.css?build=oven-tracking-1">
 <script defer src="config.js"></script>
 <script defer src="vendor/supabase.js"></script>
 <script defer src="shared.js?build=dashboard-expansion-1"></script>
@@ -63,14 +63,35 @@
       <p id="tracking-copy-message" class="tracking-feedback" role="status" hidden></p>
     </section>
     <div class="tracking-brew" id="tracking-brew" data-stage="loading" aria-hidden="true">
-      <span class="brew-label">V60</span>
-      <div class="brew-route"><i></i><i></i><i></i></div>
-      <div class="brew-traveler">
-        <div class="brew-kit">
-          <i class="brew-steam"></i>
-          <i class="brew-dripper"></i>
-          <i class="brew-pour"></i>
-          <i class="brew-server"><i class="brew-coffee"></i></i>
+      <div class="brew-coffee-lane">
+        <span class="brew-label">V60</span>
+        <div class="brew-route"><i></i><i></i><i></i></div>
+        <div class="brew-serving"><i class="brew-cup-vapor"></i><i class="brew-cup"></i></div>
+        <div class="brew-traveler">
+          <div class="brew-kit">
+            <i class="brew-steam"></i>
+            <i class="brew-dripper"></i>
+            <i class="brew-pour"></i>
+            <i class="brew-server"><i class="brew-coffee"></i></i>
+          </div>
+        </div>
+      </div>
+      <div class="brew-oven-lane">
+        <span class="oven-label">الفرن</span>
+        <div class="oven-scene">
+          <div class="oven">
+            <span class="oven-knobs"><i></i><i></i><i></i></span>
+            <div class="oven-door">
+              <i class="oven-rack"></i>
+              <i class="oven-roll"></i>
+              <i class="oven-vapor"></i>
+            </div>
+          </div>
+          <div class="oven-serving">
+            <i class="serving-plate"></i>
+            <i class="oven-roll"></i>
+            <i class="oven-vapor"></i>
+          </div>
         </div>
       </div>
     </div>

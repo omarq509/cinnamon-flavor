@@ -9,11 +9,12 @@
 <meta property="og:description" content="تصفح قائمة المشروبات والحلى وأسعارها.">
 <title>سينامون فليفر | قائمة الطعام</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?build=service-polish-1">
+<link rel="stylesheet" href="style.css?build=menu-branding-1">
 <script defer src="config.js"></script>
 <script defer src="vendor/supabase.js"></script>
 <script defer src="menu-data.js"></script>
 <script defer src="shared.js?build=dashboard-expansion-1"></script>
+<script defer src="branding.js?build=menu-branding-1"></script>
 <script defer src="site-settings.js?build=tracking-review-1"></script>
 <script defer src="options.js?build=dashboard-expansion-1"></script>
 <script defer src="orders-core.js?build=customer-pickup-1"></script>
@@ -25,8 +26,9 @@
 <script defer src="checkout.js?build=service-polish-1"></script>
 <script defer src="menu.js?build=dashboard-expansion-1"></script>
 </head>
-<body class="guest">
-<header class="top"><div class="wrap top-content"><a class="wordmark" href="./"><span class="mini-mark" aria-hidden="true"></span><span>CINNAMON<br>FLAVOR</span></a><div class="account-header">
+<body class="guest" data-public-branding>
+<header class="top"><div class="wrap top-content"><a class="wordmark" data-brand-home href="./"><span class="mini-mark" data-brand-emblem aria-hidden="true"></span><img class="brand-header-logo" data-brand-image="headerLogo" alt="" hidden><span data-brand-text="headerName" dir="auto">CINNAMON
+FLAVOR</span></a><div class="account-header">
   <span class="top-label">قائمة المقهى <span>MENU</span></span>
   <button type="button" class="account-button" id="quick-loyalty-open" aria-label="حسابي" aria-haspopup="dialog" aria-controls="quick-loyalty-dialog" hidden><span class="account-icon" aria-hidden="true"></span></button>
 </div></div></header>
@@ -36,8 +38,8 @@
 </div>
 <main>
 <section class="intro wrap">
-<div class="intro-text"><img class="logo" src="assets/images/logo.png" alt="سينامون فليفر"><p class="intro-line">قهوة وحلى، على ذوقك.</p></div>
-<div class="intro-art"><img src="assets/images/hero.webp" alt="سينابون من سينامون فليفر"><span>منيو سينامون فليفر</span></div>
+<div class="intro-text"><img class="logo" data-brand-image="heroLogo" src="assets/images/logo.png" data-default-src="assets/images/logo.png" alt="سينامون فليفر"><p class="intro-line" data-brand-text="tagline">قهوة وحلى، على ذوقك.</p></div>
+<div class="intro-art"><img data-brand-image="heroPhoto" src="assets/images/hero.webp" data-default-src="assets/images/hero.webp" alt="سينابون من سينامون فليفر"><span data-brand-text="caption">منيو سينامون فليفر</span></div>
 </section>
 <div class="wrap loyalty-entry" id="quick-loyalty" hidden>
   <strong id="quick-loyalty-balance" role="status" hidden></strong>
@@ -55,7 +57,7 @@
 </section>
 </main>
 <footer class="wrap foot">
-  <img src="assets/images/logo.png" alt="سينامون فليفر">
+  <img data-brand-image="footerLogo" src="assets/images/logo.png" data-default-src="assets/images/logo.png" alt="سينامون فليفر">
   <div class="footer-contact">
     <a id="footer-whatsapp" class="footer-whatsapp" target="_blank" rel="noopener noreferrer" hidden>
       <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor" aria-hidden="true">

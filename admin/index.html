@@ -7,12 +7,13 @@
 <meta name="theme-color" content="#253722">
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css?build=service-polish-1">
-<link rel="stylesheet" href="dashboard.css?build=2">
+<link rel="stylesheet" href="../style.css?build=menu-branding-1">
+<link rel="stylesheet" href="dashboard.css?build=menu-branding-1">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
 <script defer src="../shared.js?build=dashboard-expansion-1"></script>
+<script defer src="../branding.js?build=menu-branding-1"></script>
 <script defer src="../site-settings.js?build=tracking-review-1"></script>
 <script defer src="../options.js?build=dashboard-expansion-1"></script>
 <script defer src="../orders-core.js?build=shift-toggle-1"></script>
@@ -27,7 +28,8 @@
 <script defer src="orders-admin.js?build=dashboard-expansion-1"></script>
 <script defer src="options-admin.js?build=shift-toggle-1"></script>
 <script defer src="customers-admin.js?build=dashboard-expansion-1"></script>
-<script defer src="admin.js?build=dashboard-expansion-1"></script>
+<script defer src="branding-admin.js?build=menu-branding-1"></script>
+<script defer src="admin.js?build=menu-branding-1"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top">
@@ -192,6 +194,49 @@
   <p id="statistics-reset-status" role="status" hidden></p>
 </div>
 </div>
+<section class="menu-branding-settings" aria-labelledby="menu-branding-heading">
+  <h2 id="menu-branding-heading">هوية المنيو</h2>
+  <div id="menu-branding-preview" class="menu-branding-preview" aria-label="معاينة مباشرة للمنيو">
+    <div class="top"><div class="wrap top-content">
+      <div class="wordmark" data-brand-home><span class="mini-mark" data-brand-emblem aria-hidden="true"></span><img class="brand-header-logo" data-brand-image="headerLogo" alt="" hidden><span data-brand-text="headerName" dir="auto">CINNAMON
+FLAVOR</span></div>
+      <div class="top-label">قائمة المقهى <span>MENU</span></div>
+    </div></div>
+    <div class="wrap">
+      <div class="intro">
+        <div class="intro-text">
+          <img class="logo" data-brand-image="heroLogo" src="../assets/images/logo.png" data-default-src="../assets/images/logo.png" alt="سينامون فليفر">
+          <p class="intro-line" data-brand-text="tagline">قهوة وحلى، على ذوقك.</p>
+        </div>
+        <div class="intro-art">
+          <img data-brand-image="heroPhoto" src="../assets/images/hero.webp" data-default-src="../assets/images/hero.webp" alt="سينابون من سينامون فليفر">
+          <span data-brand-text="caption">منيو سينامون فليفر</span>
+        </div>
+      </div>
+      <div class="foot">
+        <img data-brand-image="footerLogo" src="../assets/images/logo.png" data-default-src="../assets/images/logo.png" alt="سينامون فليفر">
+        <span>CINNAMON FLAVOR</span>
+      </div>
+    </div>
+  </div>
+  <form id="menu-branding-form">
+    <fieldset disabled>
+      <legend class="sr-only">تعديل هوية المنيو</legend>
+      <div class="menu-branding-fields">
+        <div class="menu-branding-image"><label class="field">شعار الشريط العلوي<input type="file" name="headerLogo" accept="image/jpeg,image/png,image/webp"></label><button type="button" class="btn btn-secondary" data-brand-reset="headerLogo">استعادة شعار الشريط الأصلي</button></div>
+        <div class="menu-branding-image"><label class="field">الشعار الكبير<input type="file" name="heroLogo" accept="image/jpeg,image/png,image/webp"></label><button type="button" class="btn btn-secondary" data-brand-reset="heroLogo">استعادة الشعار الكبير الأصلي</button></div>
+        <div class="menu-branding-image"><label class="field">صورة واجهة المنيو<input type="file" name="heroPhoto" accept="image/jpeg,image/png,image/webp"></label><button type="button" class="btn btn-secondary" data-brand-reset="heroPhoto">استعادة صورة الواجهة الأصلية</button></div>
+        <div class="menu-branding-image"><label class="field">شعار أسفل المنيو<input type="file" name="footerLogo" accept="image/jpeg,image/png,image/webp"></label><button type="button" class="btn btn-secondary" data-brand-reset="footerLogo">استعادة شعار الأسفل الأصلي</button></div>
+        <label class="field">الاسم بجانب شعار الشريط<textarea name="headerName" rows="2" maxlength="50" dir="auto"></textarea></label>
+        <label class="field">الجملة تحت الشعار الكبير<input name="tagline" maxlength="120" dir="auto"></label>
+        <label class="field">النص في زاوية الصورة<input name="caption" maxlength="60" dir="auto"></label>
+      </div>
+      <button type="submit" class="btn btn-primary">حفظ هوية المنيو</button>
+    </fieldset>
+    <p id="menu-branding-status" role="status" aria-live="polite" hidden></p>
+    <button id="menu-branding-retry" type="button" class="btn btn-secondary" hidden>إعادة تحميل الهوية</button>
+  </form>
+</section>
 <form id="car-eligibility-form" class="website-settings-form">
   <fieldset id="car-eligibility-fields" disabled>
     <legend>أهلية الطلب من السيارة</legend>
