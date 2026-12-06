@@ -2,6 +2,7 @@
 (() => {
   const {client,preview,make,imageUrl,productPriceNode,configuredOfferPrice,isSoldOut,discountRate,formatNumber,loadMenu,changePreviewMenu}=CF;
   const $=id=>document.getElementById(id);
+  const {has} = CFStaffAccess;
   const branding = initBrandingAdmin({optimize, previewImage, requireOwner});
   let data={categories:[],products:[],groups:[]}, currentUser=null, editingProduct=null, editingCategory=null;
   function error(id,msg){const n=$(id);n.textContent=msg||"";n.hidden=!msg;}
@@ -18,6 +19,7 @@
   }
   function showLogin(){
     currentUser=null;
+    CFStaffAccess.set(null);
     branding.setOwner(false);
     CFAdminPremium.setOwner(false);
     CFOrdersAdmin.stop();
@@ -53,6 +55,10 @@
     const identity = await CFOrders.session();
     const user = preview ? {id: "preview"} : (await client.auth.getUser()).data.user;
     currentUser = {...user, role: identity.role};
+    CFStaffAccess.set(identity);
+    $("loyalty-settings-fields").disabled = true;
+    favoritesReady = false;
+    if ($("staff-permissions-dialog").open) $("staff-permissions-dialog").close();
     if (identity.role!=="owner") {
       staffForm.reset();
       closeOwnerPassword();
@@ -64,12 +70,17 @@
     }
     for (const tab of document.querySelectorAll("[data-owner-tab]")) tab.hidden = identity.role !== "owner";
     for (const tab of document.querySelectorAll("[data-staff-tab]")) tab.hidden = identity.role !== "staff";
+    for (const tab of document.querySelectorAll("[data-manager-view]:not([data-owner-tab])")) {
+      if (["orders-panel","invoices-panel","availability-panel","products-panel","categories-panel","options-panel",
+        "showcase-panel","customers-panel","loyalty-panel"].includes(tab.dataset.managerView))
+        tab.hidden = !CFStaffAccess.openPanel(tab.dataset.managerView);
+    }
     CFManagementAdmin.setRole(identity.role);
     branding.setOwner(identity.role === "owner");
     CFAdminPremium.setOwner(identity.role === "owner");
     CFAdminGrowth.setOwner(identity.role === "owner");
-    CFAdminCampaigns.setOwner(identity.role === "owner");
-    CFCustomersAdmin.setOwner(identity.role === "owner");
+    CFAdminCampaigns.setOwner(has("offers"));
+    CFCustomersAdmin.setOwner(identity.role === "owner" || has("loyalty_view") || has("loyalty_adjust"));
     $("preview-role-label").hidden = !preview;
     $("preview-sample-orders").hidden = identity.role !== "owner";
     $("login").hidden = true;
@@ -77,11 +88,12 @@
     $("logout").hidden = preview;
     $("statistics-reset-open").disabled = identity.role !== "owner";
     CFOrdersAdmin.start(currentUser);
-    if (identity.role !== "owner") return;
     try {
-      data = await loadMenu(true);
-      render();
-      await loadWebsiteSettings();
+      if (["products","categories","options","offers"].some(has)) {
+        data = await loadMenu(true);
+        render();
+      }
+      if (identity.role==="owner") await loadWebsiteSettings();
     } catch (err) {
       notice(textError(err), true);
     }
@@ -99,14 +111,14 @@
     }catch(err){error("login-error",textError(err));}
     finally{setBusy(e.target,false);}
   });
-  function bindWebsiteSetting(setting, inputId, quickId, prefix, enabledText, disabledText) {
+  function bindWebsiteSetting(setting, inputId, quickId, prefix, enabledText, disabledText, allowed = () => currentUser?.role==="owner") {
     const toggles = quickId ? [$(inputId), $(quickId)] : [$(inputId)];
     const status = $(prefix + "-status");
     let saving = false;
     function renderSetting() {
       for (const toggle of toggles) {
         toggle.checked = setting.enabled();
-        toggle.disabled = saving || !setting.ready() || currentUser?.role !== "owner";
+        toggle.disabled = saving || !setting.ready() || !allowed();
       }
       if (saving) status.textContent = "جارٍ الحفظ…";
       else if (!setting.ready()) status.textContent = "تعذّر قراءة الإعداد.";
@@ -123,7 +135,7 @@
     }
     setting.subscribe(renderSetting);
     async function saveSetting(event) {
-      if (saving || currentUser?.role !== "owner") return;
+      if (saving || !allowed()) return;
       const value = event.currentTarget.checked;
       saving = true;
       for (const toggle of toggles) toggle.disabled = true;
@@ -149,7 +161,7 @@
   const loadCarOrders = bindWebsiteSetting(CFSettings.carOrders, "car-orders-enabled", "quick-car-orders", "car-orders",
     "طلبات السيارة متاحة للزبائن المؤهلين.", "طلبات السيارة متوقفة حاليًا.");
   const loadOffers = bindWebsiteSetting(CFSettings.offers, "offers-first", null, "offers",
-    "قسم العروض يظهر أعلى المنيو.", "المنتجات المخفّضة تظهر ضمن أقسامها.");
+    "قسم العروض يظهر أعلى المنيو.", "المنتجات المخفّضة تظهر ضمن أقسامها.", () => has("offers"));
   const loadMenuNumbers = bindWebsiteSetting(CFSettings.englishNumbers, "menu-english-numbers", null, "menu-numbers",
     "المنيو يعرض الأرقام بصيغة 123.", "المنيو يعرض الأرقام بصيغة ١٢٣.");
   const eligibilityFields = $("car-eligibility-fields");
@@ -253,12 +265,12 @@
   function renderFavorites() {
     const enabled = CFLoyalty.settings().favorites;
     favoritesToggle.checked = enabled;
-    favoritesToggle.disabled = favoritesCount.disabled = saveFavoritesCount.disabled = favoritesBusy || !favoritesReady || currentUser?.role !== "owner";
+    favoritesToggle.disabled = favoritesCount.disabled = saveFavoritesCount.disabled = favoritesBusy || !favoritesReady || !has("loyalty_settings");
     if (!favoritesBusy) favoritesStatus.textContent = !favoritesReady ? "تعذّر تحميل الإعداد."
       : enabled ? "يظهر حتى " + formatNumber.format(CFLoyalty.settings().favoritesCount) + " أصناف في حساب الزبون." : "اقتراحات الأصناف مخفية.";
   }
   async function updateFavorites(changes) {
-    if (currentUser?.role !== "owner" || favoritesBusy) return;
+    if (!has("loyalty_settings") || favoritesBusy) return;
     const user = currentUser;
     favoritesBusy = true;
     favoritesToggle.disabled = favoritesCount.disabled = saveFavoritesCount.disabled = true;
@@ -290,7 +302,7 @@
   }));
   $("schedule-product-open").onclick = () => {
     const product = data.products.find(row=>row.id===$("schedule-product").value);
-    if (currentUser?.role==="owner" && product) openProduct(product,true);
+    if (has("offers") && product) openProduct(product,true);
   };
   favoritesToggle.addEventListener("change", () => updateFavorites({enabled: favoritesToggle.checked}));
   $("favorites-count-form").addEventListener("submit", event => {
@@ -307,7 +319,7 @@
     loyaltyRate.value = settings.rate / 100;
   }
   async function loadLoyaltySettings() {
-    if (loyaltyBusy || !loyaltyFields.disabled || currentUser?.role !== "owner") return;
+    if (loyaltyBusy || !loyaltyFields.disabled || !has("loyalty_settings")) return;
     const user = currentUser;
     loyaltyBusy = true;
     error("loyalty-settings-error", "");
@@ -322,7 +334,7 @@
   }
   $("loyalty-settings-form").addEventListener("submit", async event => {
     event.preventDefault();
-    if (loyaltyFields.disabled || loyaltyBusy || currentUser?.role !== "owner") return;
+    if (loyaltyFields.disabled || loyaltyBusy || !has("loyalty_settings")) return;
     const user = currentUser;
     loyaltyFields.disabled = true;
     loyaltyBusy = true;
@@ -432,7 +444,8 @@
         if(!confirm("حذف "+p.name+"؟"))return;
         await saveEntry("products",p.id,null);await reload("تم حذف المنتج.");
       }));
-      if (p.visible && c?.visible) actions.prepend(...CFMenuManagement.availabilityActions(p, (label, mode) =>
+      if (!has("offers")) actions.children[1].remove();
+      if (p.visible && c?.visible && has("availability")) actions.prepend(...CFMenuManagement.availabilityActions(p, (label, mode) =>
         button(label, "secondary", async () => {
           await CFMenuManagement.soldOut(p, mode);
           await reload("تم تحديث توفر الصنف.");
@@ -502,7 +515,7 @@
   });
   let offerInput = offerRate;
   function showOfferFields() {
-    const enabled = offerEnabled.checked;
+    const enabled = has("offers") && offerEnabled.checked;
     for (const input of [discountedPrice, offerRate]) {
       input.closest(".field").hidden = !enabled;
       input.disabled = !enabled;
@@ -557,7 +570,12 @@
     if (!data.groups.length) $("product-groups").append(make("p", "field-hint", "أضف مجموعة من قسم خيارات المنتجات."));
     $("product-name").value=p?.name||"";basePrice.value=p?.price??"";
     const discount = p ? configuredOfferPrice(p) : null;
-    $("remove-product-offer").hidden = discount === null;
+    $("remove-product-offer").hidden = !has("offers") || discount === null;
+    offerEnabled.closest(".product-offer-controls").hidden = !has("offers");
+    const productFields = ["product-name","product-note","product-category","product-position","product-image","product-visible"];
+    for (const id of productFields) $(id).disabled = !has("products");
+    basePrice.readOnly = !has("products");
+    for (const input of $("product-groups").querySelectorAll("input")) input.disabled = !has("options");
     scheduleEnabled.checked = Boolean(p?.offer_start || p?.offer_from || p?.offer_through || p?.offer_days?.length);
     offerFrom.value = p?.offer_from || "";
     offerThrough.value = p?.offer_through || "";
@@ -572,7 +590,7 @@
     offerInput = offerRate;
     showOfferFields();
     $("product-position").value=p?.position??Math.max(-1,...data.products.filter(x=>x.category_id===$("product-category").value).map(x=>x.position))+1;
-    $("product-visible").checked=p?.visible??true;$("remove-image").checked=false;$("remove-image").disabled=!p?.image;
+    $("product-visible").checked=p?.visible??true;$("remove-image").checked=false;$("remove-image").disabled=!has("products") || !p?.image;
     const existing=imageUrl(p?.image);$("product-preview").hidden=!existing;if(existing)$("product-preview").src=existing;else $("product-preview").removeAttribute("src");
     $("product-dialog").showModal();
     if (editOffer) discountedPrice.focus();
@@ -596,7 +614,7 @@
   }
   $("remove-product-offer").onclick = async () => {
     const product = editingProduct;
-    if (!product || currentUser?.role!=="owner" || !confirm("حذف عرض «" + product.name + "»؟")) return;
+    if (!product || !has("offers") || !confirm("حذف عرض «" + product.name + "»؟")) return;
     const control = $("remove-product-offer"), form = $("product-form");
     control.disabled = true;
     setBusy(form,true);
@@ -615,8 +633,8 @@
     try{
       const name=$("product-name").value.trim(),price=$("product-price").valueAsNumber,position=$("product-position").valueAsNumber;
       if(!name||!Number.isFinite(price)||price<0||!Number.isInteger(position)||position<0)throw Error("تأكد من الاسم والسعر وترتيب العرض.");
-      const offer_price = offerEnabled.checked ? discountedPrice.valueAsNumber : null;
-      if (offerEnabled.checked && (!Number.isFinite(offer_price) || offer_price < 0 || offer_price >= price)) {
+      const offer_price = has("offers") && offerEnabled.checked ? discountedPrice.valueAsNumber : null;
+      if (has("offers") && offerEnabled.checked && (!Number.isFinite(offer_price) || offer_price < 0 || offer_price >= price)) {
         throw Error("أدخل سعر عرض أقل من السعر الأساسي، أو عدّل نسبة العرض.");
       }
       let image=$("remove-image").checked?null:editingProduct?.image||null;
@@ -645,7 +663,11 @@
       if (scheduled && !days.length && !start && !from && !through) throw Error("اختر يومًا أو تاريخًا أو وقتًا للعرض.");
       const offer_limit = offer_price !== null && offerLimit.value ? offerLimit.valueAsNumber : null;
       if (offer_limit !== null && (!Number.isInteger(offer_limit) || offer_limit<1 || offer_limit>100000)) throw Error("اكتب حد كمية العرض من ١ إلى ١٠٠٬٠٠٠.");
-      const values={name,price,offer_price,offer_limit,show_offer_remaining:showOfferRemaining.checked,offer_start:start,offer_end:end,offer_days:days.length?days:null,offer_from:from,offer_through:through,position,note:note||null,category_id:$("product-category").value,visible:$("product-visible").checked,image,option_group_ids};
+      const values = {};
+      if (has("products")) Object.assign(values,{name,price,position,note:note||null,category_id:$("product-category").value,visible:$("product-visible").checked,image});
+      if (has("offers")) Object.assign(values,{offer_price,offer_limit,show_offer_remaining:showOfferRemaining.checked,offer_start:start,
+        offer_end:end,offer_days:days.length?days:null,offer_from:from,offer_through:through});
+      if (has("options")) values.option_group_ids=option_group_ids;
       await saveEntry("products",editingProduct?.id,values);committed=true;
       $("product-dialog").close();await reload("تم حفظ المنتج.");
     }catch(err){if(uploaded&&!committed)await client.storage.from("cf-menu-images").remove([uploaded]);error("product-error",textError(err));if(committed)notice("تم الحفظ، لكن تعذّر تحديث العرض. أعد تحميل الصفحة.",true);}
@@ -757,6 +779,7 @@
             if (currentUser===user) error("staff-error","تعذّر تحديث الموظف. حاول مجددًا.");
           } finally { for (const control of actions.querySelectorAll("button")) control.disabled = false; }
         };
+        actions.append(button("تعديل الصلاحيات","secondary",()=>editStaffPermissions(row)));
         actions.append(button(row.enabled ? "سحب الصلاحية" : "إعطاء صلاحية","secondary",()=>change(row.enabled ? "revoke" : "grant")));
         actions.append(button("حذف من القائمة","danger",()=>{
           if (confirm("حذف «" + row.email + "» من قائمة الموظفين وسحب صلاحيته؟")) return change("remove");
@@ -770,6 +793,60 @@
     }
   }
   document.querySelectorAll('[data-manager-view="staff-panel"]').forEach(control=>control.addEventListener("click",renderStaff));
+
+  const permissionsDialog = $("staff-permissions-dialog");
+  const permissionsForm = $("staff-permissions-form");
+  const preset = permissionsForm.elements.preset;
+  let permissionTarget;
+  const permissionChoices = Object.entries(CFStaffAccess.labels).map(([key,label])=>{
+    const input = make("input"); input.type="checkbox"; input.name="permission"; input.value=key;
+    const field = make("label"); field.append(input,make("span","",label));
+    $("staff-permissions-options").append(field);
+    return input;
+  });
+  preset.onchange = () => {
+    $("staff-permissions-custom").hidden = preset.value!=="custom";
+    if (preset.value!=="custom") {
+      for (const input of permissionChoices) input.checked = preset.value==="all" || input.value==="orders";
+    }
+  };
+  function editStaffPermissions(row) {
+    if (currentUser?.role!=="owner") return;
+    permissionTarget = row;
+    const values = row.permissions ?? ["orders"];
+    $("staff-permissions-email").textContent = row.email;
+    for (const input of permissionChoices) input.checked = values.includes(input.value);
+    preset.value = values.length===permissionChoices.length ? "all" : values.length===1 && values[0]==="orders" ? "orders" : "custom";
+    preset.onchange();
+    error("staff-permissions-error","");
+    permissionsDialog.showModal();
+  }
+  permissionsForm.onsubmit = async event=>{
+    event.preventDefault();
+    const user = currentUser;
+    if (user?.role!=="owner" || !permissionTarget) return;
+    const permissions = permissionChoices.filter(input=>input.checked).map(input=>input.value);
+    if (!permissions.length) { error("staff-permissions-error","اختر صلاحية واحدة على الأقل."); return; }
+    const submit = permissionsForm.querySelector("button[type=submit]");
+    if (submit.disabled) return;
+    const {email} = permissionTarget;
+    submit.disabled = true;
+    try {
+      if (preview) {
+        localStorage.setItem("cf-staff-preview",JSON.stringify(previewStaff().map(row=>row.email===email ? {...row,permissions} : row)));
+        localStorage.setItem("cf-preview-selected-staff-permissions",JSON.stringify(permissions));
+      } else {
+        const result = await client.rpc("cf_set_staff_permissions",{p_email:email,p_permissions:permissions});
+        if (result.error) throw result.error;
+      }
+      if (currentUser!==user) return;
+      permissionsDialog.close();
+      error("staff-notice","تم حفظ صلاحيات الموظف.");
+      await renderStaff();
+    } catch {
+      if (currentUser===user) error("staff-permissions-error","تعذّر حفظ الصلاحيات.");
+    } finally { submit.disabled=false; }
+  };
 
   const staffErrors = {
     INVALID_EMAIL: "أدخل بريدًا إلكترونيًا صحيحًا.",
@@ -798,7 +875,7 @@
       if (preview) {
         const rows = previewStaff();
         created = !rows.some(row=>row.email===email);
-        if (created) rows.push({email,enabled:false});
+        if (created) rows.push({email,enabled:false,permissions:["orders"]});
         localStorage.setItem("cf-staff-preview",JSON.stringify(rows));
       } else {
         const {data,error} = await client.functions.invoke("cf-create-staff",{body:{email,password}});

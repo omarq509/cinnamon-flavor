@@ -1,6 +1,7 @@
 "use strict";
 (() => {
   const {make, formatNumber, normalizePhone, priceNode} = CF;
+  const {has} = CFStaffAccess;
   const {orderMode, statusLabels} = CFOrderCore;
   const byId = id => document.getElementById(id);
   const dates = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {
@@ -35,7 +36,7 @@
   }
 
   function openEditor(customer = null) {
-    if (!owner) return;
+    if (!owner || !has("customer_admin")) return;
     editing = customer;
     phoneInput.value = customer?.phone || "";
     phoneInput.readOnly = Boolean(customer);
@@ -68,16 +69,17 @@
       heading.append(number, badge);
       details.append(heading);
     }
-    details.append(
-      make("strong", "customer-loyalty-balance", "رصيد النقاط: " + formatNumber.format(customer.loyalty_balance ?? 0)),
-      make("small", "", "أول طلب " + displayDate(customer.first_order) + " · آخر طلب " + displayDate(customer.last_order)),
-      make("small", "", "محلية مكتملة " + formatNumber.format(customer.completed_local) + " · إجمالي الطلبات " + formatNumber.format(customer.order_count)));
-    const sales = make("small", "", "إجمالي قيمة الطلبات المسلّمة ");
-    sales.append(priceNode((customer.delivered_halalas || 0) / 100));
-    details.append(sales);
+    details.append(make("strong","customer-loyalty-balance","رصيد النقاط: "+formatNumber.format(customer.loyalty_balance ?? 0)));
+    if (has("orders")) {
+      const sales = make("small","","إجمالي قيمة الطلبات المسلّمة ");
+      sales.append(priceNode((customer.delivered_halalas || 0) / 100));
+      details.append(make("small","","أول طلب "+displayDate(customer.first_order)+" · آخر طلب "+displayDate(customer.last_order)),
+        make("small","","محلية مكتملة "+formatNumber.format(customer.completed_local)+" · إجمالي الطلبات "+formatNumber.format(customer.order_count)),sales);
+    }
     const actions = make("div", "row-buttons");
-    actions.append(button("سجل الطلبات", () => openHistory(customer.phone)), button("تعديل الأهلية", () => openEditor(customer)),
-      button("خصم النقاط", () => openPoints(customer)));
+    if (has("orders") || has("invoices")) actions.append(button("سجل الطلبات",()=>openHistory(customer.phone)));
+    if (has("customer_admin")) actions.append(button("تعديل الأهلية",()=>openEditor(customer)));
+    if (has("loyalty_adjust")) actions.append(button("خصم النقاط",()=>openPoints(customer)));
     row.append(details, actions);
     return row;
   }
@@ -123,7 +125,7 @@
   }
 
   function openPoints(customer) {
-    if (!owner) return;
+    if (!owner || !has("loyalty_adjust")) return;
     pointsCustomer = {phone:customer.phone,balance:Number(customer.loyalty_balance ?? 0)};
     pointsPage = 1;
     deducting = false;
@@ -152,7 +154,7 @@
   pointsForm.addEventListener("submit",async event=>{
     event.preventDefault();
     const points = amountInput.valueAsNumber;
-    if (!owner || deducting || !Number.isSafeInteger(points) || points<1 || points>pointsCustomer.balance) return;
+    if (!owner || !has("loyalty_adjust") || deducting || !Number.isSafeInteger(points) || points<1 || points>pointsCustomer.balance) return;
     const reason = pointsForm.elements.reason.value.trim() || null;
     const phone = pointsCustomer.phone;
     const current = session;
@@ -288,7 +290,7 @@
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (!owner || save.disabled) return;
+    if (!owner || !has("customer_admin") || save.disabled) return;
     const phone = normalizePhone(phoneInput.value);
     if (!/^05[0-9]{8}$/.test(phone)) {
       message("customer-save-error", "أدخل رقم جوال سعودي صحيحًا.");
@@ -326,6 +328,10 @@
     refresh,
     setOwner(value) {
       owner = value;
+      byId("add-customer").hidden = !has("customer_admin");
+      const sort = byId("customer-sort");
+      for (const option of sort.options) if (["orders","sales"].includes(option.value)) option.hidden = option.disabled = !has("orders");
+      if (!has("orders")) sort.value = "points";
       session++; lookup++; historyLookup++;
       query = byId("customer-query").value = "";
       page = 1; pages = 1;

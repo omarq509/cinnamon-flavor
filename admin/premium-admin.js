@@ -1,6 +1,7 @@
 "use strict";
 (() => {
   const {make,formatNumber,formatPrice,loadMenu} = CF;
+  const {has} = CFStaffAccess;
   const byId = id => document.getElementById(id);
   const statusLabels = {new:"جديدة",reviewing:"قيد المتابعة",resolved:"تمت المعالجة"};
   const date = new Intl.DateTimeFormat("ar-SA-u-ca-gregory",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Riyadh"});
@@ -99,7 +100,7 @@
   }
 
   async function loadCoupons() {
-    if (!owner) return;
+    if (!has("offers")) return;
     const current = generation, request = ++couponRequest;
     status("coupon-list-status","جارٍ تحميل الكوبونات…");
     try {
@@ -135,7 +136,7 @@
   }
 
   byId("coupon-open").onclick = async () => {
-    if (!owner) return;
+    if (!has("offers")) return;
     const current = generation;
     byId("coupon-open").disabled = true;
     try {
@@ -159,7 +160,7 @@
   couponForm.elements.scope.onchange = updateScope;
   couponForm.onsubmit = async event => {
     event.preventDefault();
-    if (!owner) return;
+    if (!has("offers")) return;
     const fields = couponForm.elements;
     const productIds = fields.scope.value==="products" ? new FormData(couponForm).getAll("product") : [];
     if (fields.end.value < fields.start.value || (fields.scope.value==="products" && (!productIds.length || productIds.length>100))) {
@@ -186,7 +187,7 @@
   }
 
   async function loadBonus() {
-    if (!owner) return;
+    if (!has("loyalty_settings")) return;
     const current = generation;
     bonusFields.disabled = true;
     status("loyalty-bonus-status");
@@ -204,7 +205,7 @@
   bonusForm.elements.multiplier.onchange = bonusDates;
   bonusForm.onsubmit = async event => {
     event.preventDefault();
-    if (!owner || bonusFields.disabled) return;
+    if (!has("loyalty_settings") || bonusFields.disabled) return;
     const fields = bonusForm.elements, current = generation;
     const multiplier = Number(fields.multiplier.value);
     const start = multiplier>1 ? fields.start.value : null, end = multiplier>1 ? fields.end.value : null;
@@ -228,7 +229,7 @@
       : "يُطبق المعدل العام على الأصناف التي لم تحدد لها معدلًا خاصًا.";
   }
   async function loadPoints() {
-    if (!owner) return;
+    if (!has("loyalty_settings")) return;
     const current = generation;
     pointsFields.disabled = true;
     status("loyalty-product-status");
@@ -253,7 +254,7 @@
   pointsForm.elements.target.onchange = () => { drawPoints(); status("loyalty-product-status"); };
   pointsForm.onsubmit = async event => {
     event.preventDefault();
-    if (!owner || pointsFields.disabled) return;
+    if (!has("loyalty_settings") || pointsFields.disabled) return;
     const product = pointsProducts.find(row=>row.id===pointsForm.elements.target.value);
     const input = pointsForm.elements.points;
     const rate = input.value ? input.valueAsNumber : null;
@@ -295,7 +296,6 @@
 
   window.CFAdminPremium = {
     setOwner(value) {
-      if (owner===value) return;
       owner = value;
       generation++;
       countsPending = false;

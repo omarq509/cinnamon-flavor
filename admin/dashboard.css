@@ -176,3 +176,9 @@
 #staff-panel .staff-directory-row { flex-wrap:wrap; padding:12px; }
 #staff-panel .staff-directory-row .row-main { flex-basis:210px; }
 #staff-panel .staff-directory-row .row-buttons { justify-content:flex-start; }
+
+.employee-permission-options { border:1px solid var(--line); border-radius:10px; margin-block:12px; padding:10px; min-width:0; }
+.employee-permission-options[hidden] { display:none; }
+#staff-permissions-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:10px; }
+#staff-permissions-options label { display:flex; align-items:center; gap:5px; }
+.product-offer-controls[hidden] { display:none; }

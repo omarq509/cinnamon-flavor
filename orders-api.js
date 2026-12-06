@@ -103,7 +103,7 @@
   async function customerOrders(phone, page) {
     const offset = (page - 1) * 20;
     if (preview) {
-      const orders = localOrders().filter(order => order.phone === phone).sort((a, b) => b.number - a.number);
+      const orders = localOrders().filter(order => order.phone === phone && (window.CFStaffAccess?.has("orders") !== false || order.status==="delivered")).sort((a, b) => b.number - a.number);
       return {rows: orders.slice(offset, offset + 20), count: orders.length};
     }
     const {data, count, error} = await client.from("cf_orders")
@@ -196,7 +196,7 @@
 
   async function deductCustomerPoints({id, phone, points, reason}) {
     if (preview) return lockedWrite(()=>{
-      if (identity.role!=="owner") throw Error("CF_FORBIDDEN");
+      if (!(window.CFStaffAccess?.has("loyalty_adjust") || (!window.CFStaffAccess && identity.role==="owner"))) throw Error("CF_FORBIDDEN");
       const rows = previewDeductions(), balance = previewLoyaltyBalance(phone);
       const previous = rows.find(row=>row.id===id);
       if (previous) {
@@ -219,7 +219,7 @@
   async function customerPointDeductions(phone, page) {
     const offset = (page-1)*10;
     if (preview) {
-      if (identity.role!=="owner") throw Error("CF_FORBIDDEN");
+      if (!(window.CFStaffAccess?.has("loyalty_view") || window.CFStaffAccess?.has("loyalty_adjust") || (!window.CFStaffAccess && identity.role==="owner"))) throw Error("CF_FORBIDDEN");
       const rows = previewDeductions().filter(entry=>entry.phone===phone);
       return {rows:rows.slice(offset,offset+10),count:rows.length};
     }
@@ -376,7 +376,7 @@
     CFOrderCore.validateFilter(filter);
     if (preview) {
       const resetAt = CFSettings.statistics.previewReset();
-      const orders = localOrders();
+      const orders = localOrders().filter(order=> window.CFStaffAccess?.has("orders") !== false || order.status==="delivered");
       const current = orders.filter(order => CFSettings.statistics.includes(order.created_at, resetAt));
       const result = CFOrderCore.search(filter.include_previous ? orders : current, filter, page);
       return {...result, new_count: current.filter(order => order.status === "new").length,
@@ -409,7 +409,13 @@
   }
 
   async function session() {
-    if (preview) return identity;
+    if (preview) {
+      if (identity.role==="staff") {
+        const stored = localStorage.getItem("cf-preview-selected-staff-permissions");
+        if (stored) return {...identity,permissions:JSON.parse(stored)};
+      }
+      return identity;
+    }
     const {data, error} = await client.rpc("cf_order_identity");
     if (error || !data?.role) throw Error("هذا الحساب لا يملك صلاحية الدخول.");
     identity = data;
