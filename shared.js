@@ -42,11 +42,20 @@
   }
   function offerPrice(product, now = Date.now()) {
     const price = configuredOfferPrice(product);
-    if (price === null || !product.offer_start || !product.offer_end) return price;
-    const time = new Date(now + 10800000).toISOString().slice(11,19);
-    const start = (product.offer_start.length === 5 ? product.offer_start + ":00" : product.offer_start),
-      end = (product.offer_end.length === 5 ? product.offer_end + ":00" : product.offer_end);
-    return (start < end ? time >= start && time < end : time >= start || time < end) ? price : null;
+    if (price === null) return null;
+    const local = new Date(now + 10800000);
+    const time = local.toISOString().slice(11,19);
+    if (product.offer_start && product.offer_end) {
+      const start = product.offer_start.length === 5 ? product.offer_start + ":00" : product.offer_start;
+      const end = product.offer_end.length === 5 ? product.offer_end + ":00" : product.offer_end;
+      const overnight = start > end;
+      if (overnight && time < end) local.setUTCDate(local.getUTCDate() - 1);
+      if (!(overnight ? time >= start || time < end : time >= start && time < end)) return null;
+    }
+    const day = local.toISOString().slice(0,10);
+    if (product.offer_from && day < product.offer_from || product.offer_through && day > product.offer_through) return null;
+    if (product.offer_days?.length && !product.offer_days.includes(local.getUTCDay() || 7)) return null;
+    return price;
   }
   function effectivePrice(product) {
     return offerPrice(product) ?? Number(product.price);

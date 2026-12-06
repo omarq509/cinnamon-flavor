@@ -4,7 +4,7 @@
   const {soldOut,performance,auditPage} = CFMenuManagement;
   const byId = id => document.getElementById(id);
   const time = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Riyadh"});
-  const labels = {name:"الاسم",price:"السعر الأساسي",offer_price:"سعر العرض",offer_start:"بداية العرض",offer_end:"نهاية العرض",sold_out_until:"النفاد المؤقت",note:"الملاحظة",image:"الصورة",category_id:"القسم",position:"ترتيب الظهور",visible:"الظهور",option_group_ids:"مجموعات الخيارات",mode:"نوع الاختيار",required:"إلزامي",min_select:"أقل عدد خيارات",max_select:"أقصى عدد خيارات",choices:"الخيارات"};
+  const labels = {name:"الاسم",price:"السعر الأساسي",offer_price:"سعر العرض",offer_start:"بداية العرض",offer_end:"نهاية العرض",offer_days:"أيام العرض",offer_from:"تاريخ بداية العرض",offer_through:"تاريخ نهاية العرض",sold_out_until:"النفاد المؤقت",note:"الملاحظة",image:"الصورة",category_id:"القسم",position:"ترتيب الظهور",visible:"الظهور",option_group_ids:"مجموعات الخيارات",mode:"نوع الاختيار",required:"إلزامي",min_select:"أقل عدد خيارات",max_select:"أقصى عدد خيارات",choices:"الخيارات"};
   const entities = {cf_menu_products:"صنف",cf_menu_categories:"قسم",cf_option_groups:"مجموعة خيارات"};
   const actions = {INSERT:"إضافة",UPDATE:"تعديل",DELETE:"حذف"};
   const versions = {availability:0,performance:0,audit:0};
@@ -64,6 +64,10 @@
   function valueFor(key,value) {
     if (value == null) return document.createTextNode("—");
     if (key === "price" || key === "offer_price") return priceNode(Number(value));
+    if (key === "offer_days") {
+      const days = ["", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"];
+      return document.createTextNode(value.map(day => days[day]).join("، "));
+    }
     if (key === "sold_out_until") return document.createTextNode(time.format(new Date(value)));
     if (typeof value === "boolean") return document.createTextNode(value ? "نعم" : "لا");
     if (key === "choices") return document.createTextNode(value.map(choice => choice.name + " (" + formatNumber.format(choice.extra_halalas/100) + " ريال" + (choice.visible ? "" : "، مخفي") + ")").join("، ") || "—");
