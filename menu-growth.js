@@ -14,7 +14,7 @@
     if (error) throw error;
     return data;
   }
-  let attributed = null, visitDay;
+  let attributed = null;
   function source() {
     const requested=new URLSearchParams(location.search).get("src");
     if (requested && /^[a-z0-9][a-z0-9-]{0,39}$/.test(requested)) {
@@ -29,7 +29,6 @@
     try { if (!code) code = sessionStorage.getItem(sourceKey); } catch {}
     if (!code || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(code)) return;
     const day = siteDay(Date.now());
-    if (visitDay === day && attributed === code) return;
     let visitor = stored("cf-menu-source-visitor",null);
     if (!visitor || !/^[a-f0-9-]{36}$/.test(visitor)) {
       visitor = crypto.randomUUID();
@@ -40,12 +39,14 @@
       valid = stored("cf-menu-sources-preview",defaultSources).some(row=>row.code===code);
       if (valid) {
         const rows=stored("cf-menu-visits-preview",[]);
-        if (!rows.some(r=>r.code===code&&r.day===day&&r.visitor===visitor)) persist("cf-menu-visits-preview",[...rows,{code,day,visitor}]);
+        const matches = row => row.code === code && row.day === day && row.visitor === visitor;
+        if (!rows.some(row => matches(row) && CFSettings.statistics.includes(row.recorded_at))) {
+          persist("cf-menu-visits-preview", [...rows.filter(row => !matches(row)), {code,day,visitor,recorded_at:new Date().toISOString()}]);
+        }
       }
     } else valid = await rpc("cf_record_menu_source",{p_source:code,p_visitor:visitor});
     if (valid) {
       attributed = code;
-      visitDay = day;
       try { sessionStorage.setItem(sourceKey,code); } catch {}
     }
   }
@@ -67,8 +68,10 @@
   async function sources(days) {
     if (!preview) return rpc("cf_menu_sources_report",{p_days:days});
     const since=siteDay(Date.now()-(days-1)*86400000);
-    const visits=stored("cf-menu-visits-preview",[]).filter(r=>r.day>=since);
-    const orders=CFOrders.previewOrders().filter(o=>o.source!=="cashier"&&siteDay(Date.parse(o.created_at))>=since);
+    const resetAt = CFSettings.statistics.previewReset();
+    const visits=stored("cf-menu-visits-preview",[]).filter(r=>r.day>=since && CFSettings.statistics.includes(r.recorded_at, resetAt));
+    const orders=CFOrders.previewOrders().filter(o=>o.source!=="cashier" && siteDay(Date.parse(o.created_at))>=since &&
+      CFSettings.statistics.includes(o.created_at, resetAt));
     return [...stored("cf-menu-sources-preview",defaultSources).map(s=>({...s,visits:visits.filter(v=>v.code===s.code).length,orders:orders.filter(o=>o.menu_source===s.code).length})),
       {code:null,name:"مباشر أو دون مصدر",visits:null,orders:orders.filter(o=>!o.menu_source).length}];
   }
@@ -83,9 +86,10 @@
     const start=Number(today)-(new Date(Number(today)+10800000).getUTCDay()+offset*7)*86400000;
     const days=Array.from({length:7},(_,i)=>({day:siteDay(start+i*86400000),orders:0,prior_orders:0}));
     const products=new Map(),offers=new Map();
+    const resetAt = CFSettings.statistics.previewReset();
     for (const order of CFOrders.previewOrders()) {
       const index=Math.floor((Date.parse(order.created_at)-start)/86400000);
-      if (index < -7 || index >= 7 || order.source==="cashier") continue;
+      if (index < -7 || index >= 7 || order.source==="cashier" || !CFSettings.statistics.includes(order.created_at, resetAt)) continue;
       const older=index<0;
       days[older?index+7:index][older?"prior_orders":"orders"]++;
       const seen=new Set(),seenOffers=new Set();

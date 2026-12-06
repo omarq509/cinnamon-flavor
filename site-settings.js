@@ -155,11 +155,39 @@
       return links;
     }
   };
+  const statisticsKey = "cf-statistics-reset-preview";
+  function previewStatisticsReset() {
+    return localStorage.getItem(statisticsKey);
+  }
+  const statistics = {
+    previewReset: previewStatisticsReset,
+    includes(value, reset = previewStatisticsReset()) {
+      return !reset || Boolean(value && Date.parse(value) >= Date.parse(reset));
+    },
+    async load() {
+      if (CF.preview) return previewStatisticsReset();
+      const {data, error} = await CF.client.from("cf_site_settings").select("statistics_reset_at").eq("id", true).single();
+      if (error) throw error;
+      return data.statistics_reset_at === "-infinity" ? null : data.statistics_reset_at;
+    },
+    async reset() {
+      if (CF.preview) {
+        const resetAt = new Date().toISOString();
+        localStorage.setItem(statisticsKey, resetAt);
+        window.dispatchEvent(new Event("cf-orders-changed"));
+        return resetAt;
+      }
+      const {data, error} = await CF.client.rpc("cf_reset_statistics");
+      if (error) throw error;
+      return data;
+    }
+  };
   const englishNumbers = setting("menu_english_numbers", "cf-menu-english-numbers-preview", false);
   englishNumbers.subscribe(CF.setEnglishNumbers);
   window.CFSettings = {
     englishNumbers,
     contacts,
+    statistics,
     carMinimum,
     ...setting("ordering_enabled", "cf-ordering-preview", true),
     offers: setting("offers_first", "cf-offers-first-preview", false),

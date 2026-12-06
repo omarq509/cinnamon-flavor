@@ -82,7 +82,11 @@
       pages = Math.max(1, Math.ceil(result.count / 25));
       byId("customer-results").replaceChildren(...(result.rows.length ? result.rows.map(customerCard)
         : [make("p", "empty", "ما فيه زبائن مطابقون.")]));
-      byId("customers-page").textContent = formatNumber.format(result.count) + " زبون · صفحة " + formatNumber.format(page) + " من " + formatNumber.format(pages);
+      const total = formatNumber.format(result.count);
+      const scope = result.statistics_reset_at
+        ? formatNumber.format(result.active_count) + " زبون منذ التصفير · " + total + " في السجل"
+        : total + " زبون";
+      byId("customers-page").textContent = scope + " · صفحة " + formatNumber.format(page) + " من " + formatNumber.format(pages);
       byId("customers-previous").disabled = page <= 1;
       byId("customers-next").disabled = page >= pages;
     } catch {

@@ -52,14 +52,20 @@
   async function searchCustomers(query, page) {
     if (preview) {
       const rows = new Map();
-      for (const customer of previewCustomers()) rows.set(customer.phone, {order_count: 0, completed_local: 0, ...customer});
+      const resetAt = CFSettings.statistics.previewReset();
+      const inPeriod = value => CFSettings.statistics.includes(value, resetAt);
+      for (const customer of previewCustomers()) rows.set(customer.phone, {order_count: 0, completed_local: 0, lifetime_local: 0, ...customer});
       for (const order of localOrders()) {
         if (!order.phone) continue;
-        const row = rows.get(order.phone) || {phone: order.phone, order_count: 0, completed_local: 0, car_enabled_manually: false};
-        row.order_count++;
-        if (order.mode === "table" && order.status === "delivered") row.completed_local++;
-        if (!row.first_order || order.created_at < row.first_order) row.first_order = order.created_at;
-        if (!row.last_order || order.created_at > row.last_order) row.last_order = order.created_at;
+        const row = rows.get(order.phone) || {phone: order.phone, order_count: 0, completed_local: 0, lifetime_local: 0, car_enabled_manually: false};
+        const local = order.mode === "table" && order.status === "delivered";
+        if (local) row.lifetime_local++;
+        if (inPeriod(order.created_at)) {
+          row.order_count++;
+          if (local) row.completed_local++;
+          if (!row.first_order || order.created_at < row.first_order) row.first_order = order.created_at;
+          if (!row.last_order || order.created_at > row.last_order) row.last_order = order.created_at;
+        }
         if (order.customer_name && (!row.name_order || order.created_at > row.name_order)) {
           row.name = order.customer_name;
           row.name_order = order.created_at;
@@ -72,10 +78,12 @@
         || (a.first_order || "").localeCompare(b.first_order || "")
         || (a.registered_at || "").localeCompare(b.registered_at || "")
         || a.phone.localeCompare(b.phone));
-      return {count: matching.length, rows: matching.slice((page - 1) * 25, page * 25).map(row => ({
-        ...row, loyalty_balance: previewLoyaltyBalance(row.phone),
-        car_eligible: row.car_enabled_manually || row.completed_local >= minimum
-      }))};
+      return {count: matching.length, statistics_reset_at: resetAt,
+        active_count: matching.filter(row => row.order_count || inPeriod(row.registered_at)).length,
+        rows: matching.slice((page - 1) * 25, page * 25).map(row => ({
+          ...row, loyalty_balance: previewLoyaltyBalance(row.phone),
+          car_eligible: row.car_enabled_manually || row.lifetime_local >= minimum
+        }))};
     }
     const {data, error} = await client.rpc("cf_search_customers", {p_query: query, p_page: page});
     if (error) throw error;
@@ -305,7 +313,16 @@
 
   async function search(filter, page = 1) {
     CFOrderCore.validateFilter(filter);
-    if (preview) return CFOrderCore.search(localOrders(), filter, page);
+    if (preview) {
+      const resetAt = CFSettings.statistics.previewReset();
+      const orders = localOrders();
+      const current = orders.filter(order => CFSettings.statistics.includes(order.created_at, resetAt));
+      const result = CFOrderCore.search(filter.include_previous ? orders : current, filter, page);
+      return {...result, new_count: current.filter(order => order.status === "new").length,
+        previous_open_count: orders.filter(order => order.status !== "delivered" &&
+          !CFSettings.statistics.includes(order.created_at, resetAt)).length,
+        statistics_reset_at: resetAt};
+    }
     const {data, error} = await client.rpc("cf_search_orders", {p_filter: filter, p_page: page, p_page_size: 20});
     if (error) throw error;
     return data;
