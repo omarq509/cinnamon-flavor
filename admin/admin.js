@@ -276,7 +276,12 @@
       });
       main.prepend(select);
       main.append(productPriceNode(p),badge(p.visible&&c?.visible));
-      if (p.offer_start) main.append(make("small", "", "عرض يومي " + p.offer_start.slice(0,5) + " إلى " + p.offer_end.slice(0,5)));
+      if (p.offer_start || p.offer_from || p.offer_through || p.offer_days?.length) {
+        const description = [p.offer_days?.map(day => weekDays[day]).join("، ") || "كل الأيام",
+          p.offer_from && "من " + p.offer_from, p.offer_through && "حتى " + p.offer_through,
+          p.offer_start ? p.offer_start.slice(0,5) + " إلى " + p.offer_end.slice(0,5) : "طوال اليوم"];
+        main.append(make("small", "", "عرض مجدول · " + description.filter(Boolean).join(" · ")));
+      }
       if (isSoldOut(p)) main.append(make("span", "badge off", "نفد مؤقتًا"));
       const actions=make("div","row-buttons");
       actions.append(button("تعديل","secondary",()=>openProduct(p)),
@@ -351,6 +356,16 @@
   const offerRate = $("product-offer-rate");
   const scheduleEnabled = $("offer-schedule-enabled");
   const offerStart = $("offer-start"), offerEnd = $("offer-end");
+  const offerFrom = $("offer-from"), offerThrough = $("offer-through");
+  const weekDays = ["", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"];
+  const dayInputs = [6,7,1,2,3,4,5].map(day => {
+    const label = make("label"), input = make("input");
+    input.type = "checkbox";
+    input.value = String(day);
+    label.append(input, make("span", "", weekDays[day]));
+    $("offer-days-list").append(label);
+    return input;
+  });
   let offerInput = offerRate;
   function showOfferFields() {
     const enabled = offerEnabled.checked;
@@ -363,8 +378,7 @@
     $("product-offer-schedule").hidden = $("product-offer-schedule").disabled = !enabled;
     const timed = enabled && scheduleEnabled.checked;
     $("offer-schedule-times").hidden = !timed;
-    offerStart.disabled = offerEnd.disabled = !timed;
-    offerStart.required = offerEnd.required = timed;
+    for (const input of [offerStart,offerEnd,offerFrom,offerThrough,...dayInputs]) input.disabled = !timed;
   }
   function updateOfferFields() {
     if (!offerEnabled.checked) return;
@@ -405,7 +419,10 @@
     if (!data.groups.length) $("product-groups").append(make("p", "field-hint", "أضف مجموعة من قسم خيارات المنتجات."));
     $("product-name").value=p?.name||"";basePrice.value=p?.price??"";
     const discount = p ? configuredOfferPrice(p) : null;
-    scheduleEnabled.checked = Boolean(p?.offer_start);
+    scheduleEnabled.checked = Boolean(p?.offer_start || p?.offer_from || p?.offer_through || p?.offer_days?.length);
+    offerFrom.value = p?.offer_from || "";
+    offerThrough.value = p?.offer_through || "";
+    for (const input of dayInputs) input.checked = Boolean(p?.offer_days?.includes(Number(input.value)));
     offerStart.value = p?.offer_start?.slice(0,5) || "";
     offerEnd.value = p?.offer_end?.slice(0,5) || "";
     offerEnabled.checked = editOffer || discount !== null;
@@ -464,8 +481,13 @@
       const option_group_ids = new FormData(e.target).getAll("option_group_id");
       if (option_group_ids.length > 20) throw Error("الحد الأعلى ٢٠ مجموعة خيارات للمنتج.");
       const scheduled = offer_price !== null && scheduleEnabled.checked;
-      if (scheduled && (!offerStart.value || !offerEnd.value || offerStart.value === offerEnd.value)) throw Error("حدد وقتين مختلفين لبداية العرض ونهايته.");
-      const values={name,price,offer_price,offer_start:scheduled?offerStart.value:null,offer_end:scheduled?offerEnd.value:null,position,note:note||null,category_id:$("product-category").value,visible:$("product-visible").checked,image,option_group_ids};
+      const days = scheduled ? dayInputs.filter(input => input.checked).map(input => Number(input.value)).sort((a,b) => a-b) : [];
+      const start = scheduled && offerStart.value || null, end = scheduled && offerEnd.value || null;
+      const from = scheduled && offerFrom.value || null, through = scheduled && offerThrough.value || null;
+      if (Boolean(start) !== Boolean(end) || start && start === end) throw Error("أدخل وقتين مختلفين، أو اترك الوقت فارغًا لعرض اليوم الكامل.");
+      if (from && through && from > through) throw Error("تاريخ النهاية لازم يكون بعد البداية أو في نفس اليوم.");
+      if (scheduled && !days.length && !start && !from && !through) throw Error("اختر يومًا أو تاريخًا أو وقتًا للعرض.");
+      const values={name,price,offer_price,offer_start:start,offer_end:end,offer_days:days.length?days:null,offer_from:from,offer_through:through,position,note:note||null,category_id:$("product-category").value,visible:$("product-visible").checked,image,option_group_ids};
       await saveEntry("products",editingProduct?.id,values);committed=true;
       $("product-dialog").close();await reload("تم حفظ المنتج.");
     }catch(err){if(uploaded&&!committed)await client.storage.from("cf-menu-images").remove([uploaded]);error("product-error",textError(err));if(committed)notice("تم الحفظ، لكن تعذّر تحديث العرض. أعد تحميل الصفحة.",true);}

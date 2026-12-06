@@ -7,22 +7,22 @@
 <meta name="theme-color" content="#253722">
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css?build=menu-management-1">
+<link rel="stylesheet" href="../style.css?build=offer-calendar-1">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
-<script defer src="../shared.js?build=menu-management-1"></script>
+<script defer src="../shared.js?build=offer-calendar-1"></script>
 <script defer src="../site-settings.js?build=whatsapp-1"></script>
 <script defer src="../options.js?build=shift-toggle-1"></script>
 <script defer src="../orders-core.js?build=shift-toggle-1"></script>
 <script defer src="../orders-api.js?build=menu-management-1"></script>
 <script defer src="../loyalty.js?build=account-drawer-1"></script>
-<script defer src="../menu-management.js?build=menu-management-1"></script>
-<script defer src="management-admin.js?build=menu-management-1"></script>
+<script defer src="../menu-management.js?build=offer-calendar-1"></script>
+<script defer src="management-admin.js?build=offer-calendar-1"></script>
 <script defer src="orders-admin.js?build=menu-management-1"></script>
 <script defer src="options-admin.js?build=shift-toggle-1"></script>
 <script defer src="customers-admin.js?build=loyalty-2"></script>
-<script defer src="admin.js?build=menu-management-1"></script>
+<script defer src="admin.js?build=offer-calendar-1"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top">
@@ -301,12 +301,22 @@
 </div>
 <fieldset id="product-offer-schedule" class="product-crop-field" hidden disabled>
   <legend>موعد العرض</legend>
-  <label class="ordering-switch"><input id="offer-schedule-enabled" type="checkbox" role="switch"><span>جدولة العرض يوميًا</span></label>
-  <div id="offer-schedule-times" class="two-fields" hidden>
-    <label class="field">يبدأ<input id="offer-start" type="time" step="60"></label>
-    <label class="field">ينتهي<input id="offer-end" type="time" step="60"></label>
+  <label class="ordering-switch"><input id="offer-schedule-enabled" type="checkbox" role="switch"><span>جدولة العرض</span></label>
+  <div id="offer-schedule-times" hidden>
+    <fieldset class="offer-days">
+      <legend>أيام العرض</legend><div id="offer-days-list" class="offer-days-list"></div>
+      <p class="field-hint">إذا ما حددت يومًا، ينطبق العرض على كل الأيام ضمن الفترة.</p>
+    </fieldset>
+    <div class="two-fields">
+      <label class="field">تاريخ البداية<input id="offer-from" type="date"></label>
+      <label class="field">تاريخ النهاية<input id="offer-through" type="date"></label>
+    </div>
+    <div class="two-fields">
+      <label class="field">وقت البداية<input id="offer-start" type="time" step="60"></label>
+      <label class="field">وقت النهاية<input id="offer-end" type="time" step="60"></label>
+    </div>
   </div>
-  <p class="field-hint">بتوقيت السعودية. إذا كان وقت النهاية قبل البداية، ينتهي العرض في اليوم التالي.</p>
+  <p class="field-hint">التواريخ شاملة وبتوقيت السعودية. اترك الوقت فارغًا لعرض اليوم الكامل. إذا كان وقت النهاية قبل البداية، يكمل العرض بعد منتصف الليل.</p>
 </fieldset>
 <p class="field-hint" id="product-offer-hint" hidden>الأسعار بالريال. عدّل سعر العرض أو النسبة ليُحسب الحقل الآخر تلقائيًا.</p>
 </fieldset>

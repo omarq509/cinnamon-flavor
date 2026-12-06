@@ -600,3 +600,7 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 #more-menu-audit { margin-block-start:1rem }
 
 .report-category { display:block; color:var(--muted); font-weight:400; font-size:.78rem }
+
+.offer-days { border:0; padding:0; margin:.65rem 0 0 }
+.offer-days-list { display:flex; flex-wrap:wrap; gap:.45rem; margin-block:.35rem }
+.offer-days-list label { display:inline-flex; align-items:center; gap:.25rem; border:1px solid var(--line); border-radius:8px; padding:.25rem .5rem }
