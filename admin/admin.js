@@ -32,6 +32,8 @@
     error("cafe-contacts-notice", "");
     $("statistics-reset-open").disabled = true;
     error("statistics-reset-status", "");
+    favoritesReady = false;
+    favoritesToggle.disabled = true;
     $("login").hidden=false;
     $("dashboard").hidden=true;
     $("logout").hidden=true;
@@ -122,7 +124,7 @@
   }
   const loadOrdering = bindWebsiteSetting(CFSettings, "ordering-enabled", "quick-ordering", "ordering",
     "الطلبات مفعّلة · يمكن للزبائن الطلب من الموقع.", "منيو فقط · استقبال الطلبات متوقف.");
-  const loadOffers = bindWebsiteSetting(CFSettings.offers, "offers-first", "quick-offers", "offers",
+  const loadOffers = bindWebsiteSetting(CFSettings.offers, "offers-first", null, "offers",
     "قسم العروض يظهر أعلى المنيو.", "المنتجات المخفّضة تظهر ضمن أقسامها.");
   const loadMenuNumbers = bindWebsiteSetting(CFSettings.englishNumbers, "menu-english-numbers", null, "menu-numbers",
     "المنيو يعرض الأرقام بصيغة 123.", "المنيو يعرض الأرقام بصيغة ١٢٣.");
@@ -218,15 +220,52 @@
     }
   });
   document.querySelectorAll('[data-manager-view="cafe-contacts-panel"]').forEach(tab => tab.addEventListener("click", loadContacts));
+  const favoritesToggle = $("loyalty-favorites-enabled");
+  const favoritesStatus = $("favorites-status");
+  let favoritesBusy = false;
+  let favoritesReady = false;
+  function renderFavorites() {
+    const enabled = CFLoyalty.settings().favorites;
+    favoritesToggle.checked = enabled;
+    favoritesToggle.disabled = favoritesBusy || !favoritesReady || currentUser?.role !== "owner";
+    if (!favoritesBusy) favoritesStatus.textContent = !favoritesReady ? "تعذّر تحميل الإعداد."
+      : enabled ? "تظهر الأصناف الأكثر طلبًا في حساب الزبون." : "اقتراحات الأصناف مخفية.";
+  }
+  async function updateFavorites(value) {
+    if (currentUser?.role !== "owner" || favoritesBusy) return;
+    const user = currentUser;
+    favoritesBusy = true;
+    favoritesToggle.disabled = true;
+    const saving = value !== undefined;
+    favoritesStatus.textContent = saving ? "جارٍ الحفظ…" : "جارٍ تحميل الإعداد…";
+    error("favorites-error", "");
+    try {
+      if (saving) await CFLoyalty.saveFavorites(value);
+      else await CFLoyalty.load();
+      if (currentUser === user) favoritesReady = true;
+    } catch {
+      if (currentUser === user) {
+        if (!saving) favoritesReady = false;
+        error("favorites-error", saving ? "تعذّر حفظ الإعداد. حاول مجددًا." : "تعذّر تحميل الإعداد. افتح القسم مجددًا للمحاولة.");
+      }
+    } finally {
+      favoritesBusy = false;
+      renderFavorites();
+    }
+  }
+  document.querySelectorAll('[data-manager-view="showcase-panel"]').forEach(tab => tab.addEventListener("click", () => {
+    loadOffers();
+    updateFavorites();
+  }));
+  favoritesToggle.addEventListener("change", () => updateFavorites(favoritesToggle.checked));
+  CFLoyalty.subscribe(renderFavorites);
   const loyaltyFields = $("loyalty-settings-fields");
   const loyaltyToggle = $("loyalty-enabled");
   const loyaltyRate = $("loyalty-rate");
-  const loyaltyFavorites = $("loyalty-favorites-enabled");
   let loyaltyBusy = false;
   function showLoyaltySettings(settings) {
     loyaltyToggle.checked = settings.enabled;
     loyaltyRate.value = settings.rate / 100;
-    loyaltyFavorites.checked = settings.favorites;
   }
   async function loadLoyaltySettings() {
     if (loyaltyBusy || !loyaltyFields.disabled || currentUser?.role !== "owner") return;
@@ -251,7 +290,7 @@
     error("loyalty-settings-error", "");
     error("loyalty-settings-notice", "");
     try {
-      const saved = await CFLoyalty.save(loyaltyToggle.checked, Math.round(loyaltyRate.valueAsNumber * 100), loyaltyFavorites.checked);
+      const saved = await CFLoyalty.save(loyaltyToggle.checked, Math.round(loyaltyRate.valueAsNumber * 100));
       if (user !== currentUser) return;
       showLoyaltySettings(saved);
       error("loyalty-settings-notice", "تم حفظ إعدادات الولاء.");
@@ -307,7 +346,7 @@
   });
 
   function loadWebsiteSettings() {
-    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadMenuNumbers(), loadCarMinimum(), loadStatisticsReset()]);
+    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadMenuNumbers(), loadCarMinimum(), loadStatisticsReset()]);
   }
   document.querySelectorAll('[data-manager-view="website-settings-panel"]').forEach(tab => tab.addEventListener("click", loadWebsiteSettings));
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});
