@@ -32,6 +32,7 @@
     const summary = byId("order-dock-summary");
     const cart = new Map();
     const selectedForPoints = new Set();
+    CFQuickLoyalty.bind();
     const openWallet = CFLoyalty.bindShopper();
     let reviewedRate = 0;
     let redemptionInvalid = false;
@@ -74,6 +75,7 @@
     function acceptPickup(mode, cleanPhone, plateText = null, carText = null) {
       details = {mode, phone: cleanPhone, plate: plateText, car_model: carText,
         customer_name: customerName.value.trim()};
+      CFQuickLoyalty.lookupForOrder(cleanPhone, details.customer_name);
       methodDialog.close();
       updateDock();
       onStart();
@@ -137,7 +139,9 @@
       report("order-method-error");
       resetEligibility();
       const wallet = CFLoyalty.wallet();
-      if (!phone.value && wallet) phone.value = wallet.phone;
+      const remembered = CFQuickLoyalty.remembered();
+      if (!phone.value) phone.value = wallet?.phone || remembered?.phone || "";
+      if (!customerName.value && phone.value === remembered?.phone) customerName.value = remembered.name;
       methodDialog.showModal();
     }
 
@@ -239,7 +243,7 @@
           controls.append(button);
           if (delta === -1) controls.append(make("span", "qty-value", formatNumber.format(item.quantity)));
         }
-        if (CFLoyalty.settings().enabled && item.unit_halalas > 0) {
+        if (CFLoyalty.shopperEnabled() && item.unit_halalas > 0) {
           const wallet = CFLoyalty.wallet();
           const label = make("label", "cart-loyalty-choice");
           const input = make("input");
@@ -263,15 +267,15 @@
     }
 
     function updateRedemptionSelection(lines) {
-      const settings = CFLoyalty.settings();
+      const available = CFLoyalty.shopperEnabled();
       const wallet = CFLoyalty.wallet();
-      const eligible = settings.enabled && wallet?.phone === details.phone;
+      const eligible = available && wallet?.phone === details.phone;
       const keys = new Set(lines.filter(line => line.unit_halalas > 0).map(line => line.key));
       for (const key of selectedForPoints) if (!eligible || !keys.has(key)) selectedForPoints.delete(key);
       const selected = lines.filter(line => selectedForPoints.has(line.key));
       const cost = selected.reduce((sum, line) => sum + CFLoyalty.cost(line.unit_halalas * line.quantity, reviewedRate), 0);
       redemptionInvalid = selected.length > 0 && cost > wallet.balance;
-      byId("cart-loyalty").hidden = !settings.enabled || !lines.length;
+      byId("cart-loyalty").hidden = !available || !lines.length;
       byId("cart-loyalty-signin").hidden = eligible;
       byId("cart-loyalty-summary").textContent = eligible
         ? "رصيدك " + formatNumber.format(wallet.balance) + " نقطة" + (cost ? " · الاستبدال " + formatNumber.format(cost) + " نقطة" : "")
@@ -283,7 +287,7 @@
     byId("cart-loyalty-signin").addEventListener("click", () => openWallet(details?.phone));
     CFLoyalty.subscribe(() => {
       if (sending || !cartDialog.open || !details) return;
-      const changed = selectedForPoints.size && (reviewedRate !== CFLoyalty.settings().rate || !CFLoyalty.settings().enabled || CFLoyalty.wallet()?.phone !== details.phone);
+      const changed = selectedForPoints.size && (reviewedRate !== CFLoyalty.settings().rate || !CFLoyalty.shopperEnabled() || CFLoyalty.wallet()?.phone !== details.phone);
       openCart(changed ? "تغيّرت شروط الاستبدال. راجع اختيارك والمبلغ قبل الإرسال." : "");
     });
 

@@ -61,6 +61,7 @@
       details.append(heading);
     }
     details.append(
+      make("strong", "customer-loyalty-balance", "رصيد النقاط: " + formatNumber.format(customer.loyalty_balance ?? 0)),
       make("small", "", "أول طلب " + displayDate(customer.first_order) + " · آخر طلب " + displayDate(customer.last_order)),
       make("small", "", "محلية مكتملة " + formatNumber.format(customer.completed_local) + " · إجمالي الطلبات " + formatNumber.format(customer.order_count)));
     const actions = make("div", "row-buttons");

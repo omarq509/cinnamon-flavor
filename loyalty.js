@@ -3,9 +3,9 @@
   const {client, preview, formatNumber, normalizePhone} = CF;
   const settingsKey = "cf-loyalty-settings-preview";
   const phoneKey = "cf-loyalty-phone-preview";
-  const columns = "loyalty_enabled,loyalty_halalas_per_100";
+  const columns = "loyalty_enabled,loyalty_halalas_per_100,loyalty_self_service_enabled";
   const listeners = new Set();
-  let current = {enabled: false, rate: 300};
+  let current = {enabled: false, rate: 300, selfService: false};
   let wallet = null;
   let shopper;
   let revision = 0;
@@ -25,45 +25,47 @@
     for (const listener of listeners) listener();
   }
   function updateSettings(settings) {
-    const changed = settings.enabled !== current.enabled || settings.rate !== current.rate;
+    const changed = settings.enabled !== current.enabled || settings.rate !== current.rate || settings.selfService !== current.selfService;
     current = settings;
-    if (!settings.enabled) wallet = null;
+    if (!settings.enabled || !settings.selfService) wallet = null;
     if (changed) notify();
     return settings;
   }
   async function load() {
     const version = ++revision;
-    let settings = {enabled: false, rate: 300};
+    let settings = {enabled: false, rate: 300, selfService: false};
     if (preview) settings = JSON.parse(localStorage.getItem(settingsKey)) || settings;
     else {
       if (!client) throw Error("CF_LOYALTY_OFFLINE");
       const {data, error} = await client.from("cf_site_settings").select(columns).eq("id", true).single();
       if (error) throw error;
-      settings = {enabled: data.loyalty_enabled, rate: data.loyalty_halalas_per_100};
+      settings = {enabled: data.loyalty_enabled, rate: data.loyalty_halalas_per_100, selfService: data.loyalty_self_service_enabled};
     }
     return version === revision ? updateSettings(settings) : current;
   }
   async function save(enabled, rate) {
     if (!Number.isInteger(rate) || rate < 1 || rate > 100000) throw Error("CF_LOYALTY_RATE");
     ++revision;
-    if (preview) localStorage.setItem(settingsKey, JSON.stringify({enabled, rate}));
+    let selfService = current.selfService;
+    if (preview) localStorage.setItem(settingsKey, JSON.stringify({enabled, rate, selfService}));
     else {
       const {data, error} = await client.from("cf_site_settings").update({
         loyalty_enabled: enabled, loyalty_halalas_per_100: rate
       }).eq("id", true).select(columns).single();
       if (error) throw error;
-      ({loyalty_enabled: enabled, loyalty_halalas_per_100: rate} = data);
+      ({loyalty_enabled: enabled, loyalty_halalas_per_100: rate, loyalty_self_service_enabled: selfService} = data);
     }
     ++revision;
-    return updateSettings({enabled, rate});
+    return updateSettings({enabled, rate, selfService});
   }
+  function shopperEnabled() { return current.enabled && current.selfService; }
   async function refreshWallet() {
     const version = ++walletRevision;
     let next = null;
-    if (current.enabled && preview) {
+    if (shopperEnabled() && preview) {
       const phone = localStorage.getItem(phoneKey);
       if (phone) next = {phone, balance: CFOrders.previewLoyaltyBalance(phone)};
-    } else if (current.enabled && shopperClient()) {
+    } else if (shopperEnabled() && shopperClient()) {
       const {data: {session}} = await shopper.auth.getSession();
       if (session) {
         const {data, error} = await shopper.rpc("cf_loyalty_wallet");
@@ -72,7 +74,7 @@
       }
     }
     if (version !== walletRevision) return wallet;
-    if (!current.enabled) next = null;
+    if (!shopperEnabled()) next = null;
     if (next?.phone !== wallet?.phone || next?.balance !== wallet?.balance) {
       wallet = next;
       notify();
@@ -80,6 +82,7 @@
     return wallet;
   }
   async function redeem(args) {
+    if (!shopperEnabled()) throw Error("CF_LOYALTY_DISABLED");
     const connection = shopperClient();
     if (!connection) throw Error("CF_LOYALTY_SIGN_IN");
     const {data, error} = await connection.rpc("cf_redeem_loyalty", args);
@@ -88,7 +91,22 @@
   }
   function bindShopper() {
     const byId = id => document.getElementById(id);
-    const dialog = byId("loyalty-dialog"), entry = byId("loyalty-entry");
+    const entry = byId("loyalty-entry");
+    let openDialog;
+    const activate = () => {
+      if (!shopperEnabled() || openDialog) return;
+      const template = byId("loyalty-dialog-template");
+      template.after(template.content.cloneNode(true));
+      openDialog = mountShopperDialog(entry, byId);
+    };
+    listeners.add(activate);
+    activate();
+    if (preview) CFOrders.watch(() => refreshWallet().catch(() => {}));
+    watch(true);
+    return prefill => openDialog?.(prefill);
+  }
+  function mountShopperDialog(entry, byId) {
+    const dialog = byId("loyalty-dialog");
     const phoneInput = byId("loyalty-phone"), code = byId("loyalty-code");
     const submit = byId("loyalty-submit"), signOut = byId("loyalty-signout");
     const guestForm = byId("loyalty-auth-form"), status = byId("loyalty-status");
@@ -99,8 +117,8 @@
       status.hidden = !message;
     }
     function render() {
-      entry.hidden = !current.enabled;
-      if (!current.enabled && dialog.open) dialog.close();
+      entry.hidden = !shopperEnabled();
+      if (!shopperEnabled() && dialog.open) dialog.close();
       const label = wallet ? "رصيدك " + formatNumber.format(wallet.balance) + " نقطة" : "نقاطي";
       byId("loyalty-open").textContent = label;
       byId("loyalty-wallet-label").textContent = wallet ? label : "سجّل بجوالك لعرض رصيدك واستبدال نقاطك.";
@@ -109,7 +127,7 @@
       guestForm.hidden = !!wallet;
     }
     function open(prefill) {
-      if (!current.enabled) return;
+      if (!shopperEnabled()) return;
       report();
       if (!pendingPhone && typeof prefill === "string") phoneInput.value = prefill;
       if (!dialog.open) dialog.showModal();
@@ -129,7 +147,7 @@
     byId("loyalty-edit-phone").addEventListener("click", () => { resetCode(); report(); phoneInput.focus(); });
     guestForm.addEventListener("submit", async event => {
       event.preventDefault();
-      if (submit.disabled) return;
+      if (submit.disabled || !shopperEnabled()) return;
       const phone = normalizePhone(phoneInput.value);
       if (!/^05[0-9]{8}$/.test(phone)) return report("أدخل رقم جوال سعودي صحيحًا.");
       submit.disabled = true;
@@ -177,8 +195,6 @@
     resetCode();
     listeners.add(render);
     render();
-    if (preview) CFOrders.watch(() => refreshWallet().catch(() => {}));
-    watch(true);
     return open;
   }
   function watch(includeWallet = false) {
@@ -194,7 +210,7 @@
     setInterval(refresh, 10000);
     refresh();
   }
-  window.CFLoyalty = {load, save, watch, bindShopper, refreshWallet, redeem,
+  window.CFLoyalty = {load, save, watch, bindShopper, refreshWallet, redeem, shopperEnabled,
     settings: () => current, wallet: () => wallet,
     cost: (halalas, rate = current.rate) => Math.ceil(halalas * 100 / rate),
     earned: halalas => Math.floor(halalas / 10),

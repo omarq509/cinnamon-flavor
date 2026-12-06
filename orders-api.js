@@ -74,7 +74,8 @@
         || (a.registered_at || "").localeCompare(b.registered_at || "")
         || a.phone.localeCompare(b.phone));
       return {count: matching.length, rows: matching.slice((page - 1) * 25, page * 25).map(row => ({
-        ...row, car_eligible: row.car_enabled_manually || row.completed_local >= minimum
+        ...row, loyalty_balance: previewLoyaltyBalance(row.phone),
+        car_eligible: row.car_enabled_manually || row.completed_local >= minimum
       }))};
     }
     const {data, error} = await client.rpc("cf_search_customers", {p_query: query, p_page: page});
@@ -157,6 +158,15 @@
     });
   }
 
+  function previewNamedLoyaltyBalance(phone, name) {
+    const completed = localOrders().filter(order => order.phone === phone && order.status === "delivered" && order.customer_name)
+      .sort((a, b) => a.number - b.number);
+    const normalize = value => value.replace(/[ـً-ْٰ]/g, "").trim().replace(/\s+/g, " ").toLowerCase();
+    const balance = previewLoyaltyBalance(phone);
+    if (!completed.length) return balance === 0 ? 0 : null;
+    return normalize(completed[0].customer_name) === normalize(name) ? balance : null;
+  }
+
   function previewLoyaltyBalance(phone) {
     return localOrders().filter(order => order.phone === phone)
       .reduce((balance, order) => balance + (order.loyalty_earned || 0) - (order.loyalty_spent || 0), 0);
@@ -212,7 +222,7 @@
       let spent = 0, discount = 0;
       if (redemption) {
         const settings = await CFLoyalty.load();
-        if (!settings.enabled) throw Error("CF_LOYALTY_DISABLED");
+        if (!settings.enabled || !settings.selfService) throw Error("CF_LOYALTY_DISABLED");
         if (settings.rate !== redemption.rate) throw Error("CF_LOYALTY_RATE_CHANGED");
         if (CFLoyalty.wallet()?.phone !== details.phone) throw Error("CF_LOYALTY_SIGN_IN");
         for (const position of redemption.positions) {
@@ -399,6 +409,6 @@
     };
   }
 
-  window.CFOrders = {awardLoyalty, previewLoyaltyBalance, cashierShifts, openCashierShift, closeCashierShift, placeCashier, canOrderFromCar, searchCustomers, saveCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl, rememberTracking,
+  window.CFOrders = {awardLoyalty, previewLoyaltyBalance, previewNamedLoyaltyBalance, cashierShifts, openCashierShift, closeCashierShift, placeCashier, canOrderFromCar, searchCustomers, saveCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl, rememberTracking,
     latestTracking, validTrackingToken, statusLabels, transitions};
 })();

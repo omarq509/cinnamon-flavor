@@ -559,3 +559,5 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 .cart-loyalty { margin-block-start: 1rem }
 .cart-loyalty-choice { display: flex; align-items: center; gap: .5rem; margin-block-start: .5rem; font-size: .9rem }
 .cart-loyalty-choice input { accent-color: var(--green) }
+
+#quick-loyalty { align-items: center; gap: .75rem; flex-wrap: wrap }
