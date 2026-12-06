@@ -9,7 +9,7 @@
 <meta property="og:description" content="تصفح قائمة المشروبات والحلى وأسعارها.">
 <title>سينامون فليفر | قائمة الطعام</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?build=dashboard-expansion-1">
+<link rel="stylesheet" href="style.css?build=cart-balance-1">
 <script defer src="config.js"></script>
 <script defer src="vendor/supabase.js"></script>
 <script defer src="menu-data.js"></script>
@@ -22,7 +22,7 @@
 <script defer src="loyalty-balance.js?build=dashboard-expansion-1"></script>
 <script defer src="menu-growth.js?build=source-lifecycle-1"></script>
 <script defer src="menu-management.js?build=statistics-reset-1"></script>
-<script defer src="checkout.js?build=confirmed-loyalty-1"></script>
+<script defer src="checkout.js?build=cart-balance-1"></script>
 <script defer src="menu.js?build=dashboard-expansion-1"></script>
 </head>
 <body class="guest">
@@ -111,13 +111,15 @@
     <h2 id="order-cart-title">مراجعة الطلب</h2>
     <button type="button" data-order-close="order-cart" aria-label="إغلاق">×</button>
   </div>
-  <div class="order-pickup-panel">
-    <p id="cart-pickup"></p>
+  <div class="order-pickup-panel" id="cart-pickup-panel">
+    <div class="cart-pickup-details">
+      <p id="cart-loyalty-summary" role="status" hidden></p>
+      <p id="cart-pickup" hidden></p>
+    </div>
     <button type="button" id="edit-order-details" class="btn btn-secondary">تعديل</button>
   </div>
   <div id="cart-items" class="cart-items"></div>
   <div id="cart-loyalty" class="cart-loyalty" hidden>
-    <p id="cart-loyalty-summary" class="field-hint" role="status"></p>
     <label id="cart-loyalty-toggle-label" class="cart-loyalty-choice" hidden><input type="checkbox" id="cart-loyalty-toggle"> أطلب خصمًا بالنقاط</label>
     <label id="cart-loyalty-amount-label" class="field" hidden>قيمة الخصم بالريال<input type="number" id="cart-loyalty-amount" min="0.01" step="0.01" inputmode="decimal"></label>
     <p id="cart-loyalty-quote" class="field-hint" role="status" hidden></p>

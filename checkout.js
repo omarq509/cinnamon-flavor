@@ -224,7 +224,7 @@
       reviewLines = lines;
       reviewedRate = CFLoyalty.settings().rate;
       updateRedemptionSelection(lines);
-      byId("cart-pickup").textContent = pickupText(details);
+      report("cart-pickup", details.mode === "car" ? pickupText(details) : "");
       const rows = lines.map(item => {
         const row = make("div", "cart-line");
         const description = make("div", "cart-line-name");
@@ -279,13 +279,20 @@
       const valid = selected && pointsAmount.validity.valid && desired > 0 && desired <= max;
       redemptionInvalid = enabled && usePoints.checked && !valid;
       redemption = valid ? {discount: desired, rate: reviewedRate} : null;
-      byId("cart-loyalty").hidden = !enabled || !total;
+      byId("cart-loyalty").hidden = !eligible && !usePoints.checked;
       byId("cart-loyalty-toggle-label").hidden = !eligible && !usePoints.checked;
       byId("cart-loyalty-amount-label").hidden = !selected;
-      byId("cart-loyalty-summary").textContent = !details?.customer_name
-        ? "أضف اسمك المستخدم في طلب سابق لعرض خصم النقاط."
-        : eligible ? "رصيدك " + formatNumber.format(pointsBalance) + " نقطة · خصم متاح حتى " + CF.formatPrice.format(max / 100) + " ريال."
-        : pointsBalance === null ? "لم يظهر رصيد لهذا الاسم والجوال." : "لا توجد نقاط كافية للخصم.";
+      const hasBalance = enabled && Number.isFinite(pointsBalance);
+      const balanceText = hasBalance ? "رصيدك " + formatNumber.format(pointsBalance) + " نقطة" : "";
+      const summary = !enabled ? ""
+        : eligible ? balanceText + " · خصم متاح حتى " + CF.formatPrice.format(max / 100) + " ريال."
+        : hasBalance ? balanceText + "."
+        : !details.customer_name ? "أضف اسمك المستخدم في طلب سابق لعرض خصم النقاط."
+        : "لم يظهر رصيد لهذا الاسم والجوال.";
+      const summaryNode = byId("cart-loyalty-summary");
+      if (summaryNode.textContent !== summary) summaryNode.textContent = summary;
+      summaryNode.hidden = !summary;
+      byId("cart-pickup-panel").classList.toggle("has-loyalty-balance", hasBalance);
       report("cart-loyalty-quote", redemptionInvalid ? "عدّل قيمة الخصم أو ألغِ طلب الخصم." : valid
         ? "الخصم " + CF.formatPrice.format(desired / 100) + " ريال مقابل " + formatNumber.format(CFLoyalty.cost(desired, reviewedRate)) + " نقطة، بعد موافقة الموظف عند التسليم." : "");
       byId("cart-total-label").textContent = valid ? "المبلغ بعد الموافقة على الخصم" : "المبلغ المطلوب";
