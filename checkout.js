@@ -8,7 +8,7 @@
   }
 
   function totalFor(lines) {
-    return lines.reduce((sum, item) => sum + item.quantity * item.unit_halalas, 0);
+    return lines.reduce((sum, item) => sum + CFOptions.lineTotal(item), 0);
   }
 
   function bind({products, groups, onStart, refreshMenu}) {
@@ -88,11 +88,14 @@
       const available = new Map(products().map(product => [product.id, product]));
       const lines = [];
       const missing = [];
+      const allocated = new Map();
       for (const [key, {productId, selectionIds, quantity}] of cart) {
         const product = available.get(productId);
         try {
           if (!product || CF.isSoldOut(product)) throw Error("Unavailable product");
-          const priced = CFOptions.priceLine(product, selectionIds, groups());
+          const used=allocated.get(productId)||0;
+          const priced = CFOptions.quoteLine(product, selectionIds, groups(),quantity,used);
+          allocated.set(productId,used+priced.offer_units);
           lines.push({key, product_id: productId, quantity, ...priced});
         } catch { missing.push(key); }
       }
@@ -218,7 +221,9 @@
         const description = make("div", "cart-line-name");
         description.append(make("strong", "", item.name));
         if (CFOptions.selectionText(item)) description.append(make("small", "order-crop-name", CFOptions.selectionText(item)));
-        description.append(priceNode(item.unit_halalas * item.quantity / 100));
+        description.append(priceNode(CFOptions.lineTotal(item) / 100));
+        if (item.offer_units>0 && item.offer_units<item.quantity) description.append(make("small","field-hint",
+          formatNumber.format(item.offer_units)+" بسعر العرض، و"+formatNumber.format(item.quantity-item.offer_units)+" بالسعر العادي"));
         const controls = make("div", "quantity-controls");
         for (const [label, delta, text] of [["ناقص", -1, "−"], ["زائد", 1, "+"]]) {
           const button = make("button", "qty-button", text);
@@ -249,7 +254,7 @@
             else selectedForPoints.delete(item.key);
             updateRedemptionSelection(lines);
           });
-          label.append(input, make("span", "", "استبدال بـ" + formatNumber.format(CFLoyalty.cost(item.unit_halalas * item.quantity, reviewedRate)) + " نقطة"));
+          label.append(input, make("span", "", "استبدال بـ" + formatNumber.format(CFLoyalty.cost(CFOptions.lineTotal(item), reviewedRate)) + " نقطة"));
           description.append(label);
         }
         row.append(description, controls);
@@ -399,6 +404,7 @@
         byId("order-receipt-pickup").textContent = pickupText(details);
         byId("order-track").href = CFOrders.trackingUrl(order.token);
         CFQuickLoyalty.recordOrder(order.number, details.phone, lines);
+        if (lines.some(item => item.offer_units>0)) await refreshMenu().catch(() => {});
         cart.clear();
         selectedForPoints.clear();
         CFLoyalty.refreshWallet().catch(() => {});

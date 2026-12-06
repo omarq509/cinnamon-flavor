@@ -20,6 +20,7 @@
     CFOrdersAdmin.stop();
     CFCustomersAdmin.setOwner(false);
     CFManagementAdmin.setRole(null);
+    CFAdminGrowth.setOwner(false);
     $("car-eligibility-fields").disabled = true;
     $("loyalty-settings-fields").disabled = true;
     error("loyalty-settings-error", "");
@@ -39,6 +40,7 @@
     for (const tab of document.querySelectorAll("[data-owner-tab]")) tab.hidden = identity.role !== "owner";
     for (const tab of document.querySelectorAll("[data-staff-tab]")) tab.hidden = identity.role !== "staff";
     CFManagementAdmin.setRole(identity.role);
+    CFAdminGrowth.setOwner(identity.role === "owner");
     CFCustomersAdmin.setOwner(identity.role === "owner");
     $("preview-role-label").hidden = !preview;
     $("preview-sample-orders").hidden = identity.role !== "owner";
@@ -238,7 +240,7 @@
   }
   document.querySelectorAll('[data-manager-view="website-settings-panel"]').forEach(tab => tab.addEventListener("click", loadWebsiteSettings));
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});
-  document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>{for(const t of document.querySelectorAll("[data-panel]")){const yes=t===b;t.classList.toggle("current",yes);t.setAttribute("aria-pressed",String(yes));$(t.dataset.panel).hidden=!yes;}CFManagementAdmin.select(b.dataset.panel);});
+  document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>{for(const t of document.querySelectorAll("[data-panel]")){const yes=t===b;t.classList.toggle("current",yes);t.setAttribute("aria-pressed",String(yes));$(t.dataset.panel).hidden=!yes;}CFManagementAdmin.select(b.dataset.panel);CFAdminGrowth.select(b.dataset.panel);});
   document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).close());
   function button(label,kind,action){const b=make("button","btn btn-"+kind,label);b.type="button";b.addEventListener("click",async()=>{b.disabled=true;try{await action();}catch(e){notice(textError(e),true);}finally{b.disabled=false;}});return b;}
   function option(value,label){const o=make("option","",label);o.value=value;return o;}
@@ -282,6 +284,7 @@
           p.offer_start ? p.offer_start.slice(0,5) + " إلى " + p.offer_end.slice(0,5) : "طوال اليوم"];
         main.append(make("small", "", "عرض مجدول · " + description.filter(Boolean).join(" · ")));
       }
+      if (p.offer_limit) main.append(make("small", "", "حد العرض " + formatNumber.format(p.offer_limit) + " · المتبقي " + formatNumber.format(p.offer_remaining ?? p.offer_limit)));
       if (isSoldOut(p)) main.append(make("span", "badge off", "نفد مؤقتًا"));
       const actions=make("div","row-buttons");
       actions.append(button("تعديل","secondary",()=>openProduct(p)),
@@ -354,6 +357,7 @@
   const basePrice = $("product-price");
   const discountedPrice = $("product-offer-price");
   const offerRate = $("product-offer-rate");
+  const offerLimit = $("product-offer-limit");
   const scheduleEnabled = $("offer-schedule-enabled");
   const offerStart = $("offer-start"), offerEnd = $("offer-end");
   const offerFrom = $("offer-from"), offerThrough = $("offer-through");
@@ -374,6 +378,7 @@
       input.disabled = !enabled;
     }
     discountedPrice.required = enabled;
+    offerLimit.closest("label").hidden = offerLimit.disabled = !enabled;
     $("product-offer-hint").hidden = !enabled;
     $("product-offer-schedule").hidden = $("product-offer-schedule").disabled = !enabled;
     const timed = enabled && scheduleEnabled.checked;
@@ -426,6 +431,7 @@
     offerStart.value = p?.offer_start?.slice(0,5) || "";
     offerEnd.value = p?.offer_end?.slice(0,5) || "";
     offerEnabled.checked = editOffer || discount !== null;
+    offerLimit.value = p?.offer_limit ?? "";
     discountedPrice.value = discount === null ? "" : discount.toFixed(2);
     offerRate.value = discount === null ? "" : Number(discountRate(p.price, discount).toFixed(6));
     offerInput = offerRate;
@@ -453,6 +459,8 @@
       return result;
     }finally{bitmap.close();}
   }
+  CFAdminGrowth.setImageTools({optimize,previewImage});
+  window.addEventListener("cf-menu-published",()=>reload("تم تحديث المنيو المنشور.").catch(err=>notice(textError(err),true)));
   $("product-form").onsubmit=async e=>{
     e.preventDefault();setBusy(e.target,true);error("product-error","");
     let uploaded=null,committed=false;
@@ -487,7 +495,9 @@
       if (Boolean(start) !== Boolean(end) || start && start === end) throw Error("أدخل وقتين مختلفين، أو اترك الوقت فارغًا لعرض اليوم الكامل.");
       if (from && through && from > through) throw Error("تاريخ النهاية لازم يكون بعد البداية أو في نفس اليوم.");
       if (scheduled && !days.length && !start && !from && !through) throw Error("اختر يومًا أو تاريخًا أو وقتًا للعرض.");
-      const values={name,price,offer_price,offer_start:start,offer_end:end,offer_days:days.length?days:null,offer_from:from,offer_through:through,position,note:note||null,category_id:$("product-category").value,visible:$("product-visible").checked,image,option_group_ids};
+      const offer_limit = offer_price !== null && offerLimit.value ? offerLimit.valueAsNumber : null;
+      if (offer_limit !== null && (!Number.isInteger(offer_limit) || offer_limit<1 || offer_limit>100000)) throw Error("اكتب حد كمية العرض من ١ إلى ١٠٠٬٠٠٠.");
+      const values={name,price,offer_price,offer_limit,offer_start:start,offer_end:end,offer_days:days.length?days:null,offer_from:from,offer_through:through,position,note:note||null,category_id:$("product-category").value,visible:$("product-visible").checked,image,option_group_ids};
       await saveEntry("products",editingProduct?.id,values);committed=true;
       $("product-dialog").close();await reload("تم حفظ المنتج.");
     }catch(err){if(uploaded&&!committed)await client.storage.from("cf-menu-images").remove([uploaded]);error("product-error",textError(err));if(committed)notice("تم الحفظ، لكن تعذّر تحديث العرض. أعد تحميل الصفحة.",true);}

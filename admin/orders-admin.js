@@ -275,7 +275,10 @@
           choice.group_name + " · " + choice.name + " (+" + money(choice.extra_halalas) + " ريال)"));
       } else if (item.crop_name) name.append(make("small", "invoice-option", item.crop_name));
       const unit = make("td"), total = make("td");
-      unit.append(priceNode(item.unit_halalas / 100)); total.append(priceNode(item.quantity * item.unit_halalas / 100));
+      unit.append(priceNode(item.unit_halalas / 100));
+      if (item.offer_units>0 && item.offer_units<item.quantity) unit.append(make("small","invoice-option",
+        formatNumber.format(item.offer_units)+" بسعر العرض، و"+formatNumber.format(item.quantity-item.offer_units)+" بالسعر العادي"),priceNode(item.regular_unit_halalas/100));
+      total.append(priceNode(CFOptions.lineTotal(item) / 100));
       row.append(name, make("td", "", formatNumber.format(item.quantity)), unit, total); return row;
     }));
     byId("invoice-total").replaceChildren(priceNode(order.total_halalas / 100));

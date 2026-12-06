@@ -85,7 +85,7 @@
     if (!shopperEnabled()) throw Error("CF_LOYALTY_DISABLED");
     const connection = shopperClient();
     if (!connection) throw Error("CF_LOYALTY_SIGN_IN");
-    const {data, error} = await connection.rpc("cf_redeem_loyalty", args);
+    const {data, error} = await connection.rpc("cf_redeem_menu_order", args);
     if (error) throw error;
     return data;
   }
