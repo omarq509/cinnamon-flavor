@@ -91,7 +91,7 @@
       for (const [key, {productId, selectionIds, quantity}] of cart) {
         const product = available.get(productId);
         try {
-          if (!product) throw Error("Unavailable product");
+          if (!product || CF.isSoldOut(product)) throw Error("Unavailable product");
           const priced = CFOptions.priceLine(product, selectionIds, groups());
           lines.push({key, product_id: productId, quantity, ...priced});
         } catch { missing.push(key); }
@@ -112,14 +112,6 @@
         "+" + formatNumber.format(lines.length - 2) + " أصناف أخرى"));
       byId("order-dock-items").replaceChildren(...compact);
       start.textContent = details ? "عرض الطلب" + (units ? " (" + formatNumber.format(units) + ")" : "") : "اطلب الآن";
-      updateLatestTracking();
-    }
-
-    function updateLatestTracking() {
-      const latest = CFOrders.latestTracking();
-      const wrapper = byId("latest-tracking");
-      wrapper.hidden = !latest;
-      if (latest) wrapper.querySelector("a").href = CFOrders.trackingUrl(latest);
     }
 
     function changeQuantity(productId, selectionIds, delta) {
@@ -130,6 +122,7 @@
       if (quantity > 20 || (delta > 0 && units >= 50) || (!previous && cart.size >= 30)) return false;
       if (quantity > 0) cart.set(key, {productId, selectionIds: [...selectionIds].sort(), quantity});
       else cart.delete(key);
+      if (delta > 0) CFMenuManagement.activity(productId, "cart");
       updateDock();
       return true;
     }
@@ -147,6 +140,7 @@
 
     function openOptions(product, availableGroups) {
       if (!enabled) return;
+      CFMenuManagement.activity(product.id, "view");
       optionsProductId = product.id;
       byId("options-product").textContent = product.name;
       report("options-error");
@@ -197,7 +191,7 @@
       if (!enabled) return;
       const product = products().find(item => item.id === optionsProductId);
       try {
-        if (!product) throw Error("هذا المنتج لم يعد متاحًا.");
+        if (!product || CF.isSoldOut(product)) throw Error("هذا المنتج لم يعد متاحًا.");
         const ids = selectedOptions();
         CFOptions.priceLine(product, ids, groups());
         if (!changeQuantity(product.id, ids, 1)) throw Error("بلغت الحد الأعلى للكمية.");
@@ -404,7 +398,6 @@
         byId("order-receipt-number").textContent = "رقم الطلب " + formatNumber.format(order.number);
         byId("order-receipt-pickup").textContent = pickupText(details);
         byId("order-track").href = CFOrders.trackingUrl(order.token);
-        CFOrders.rememberTracking(order.token);
         CFQuickLoyalty.recordOrder(order.number, details.phone, lines);
         cart.clear();
         selectedForPoints.clear();
@@ -424,7 +417,7 @@
           const notice = byId("menu-message");
           notice.hidden = false; notice.textContent = "استقبال الطلبات متوقف حاليًا. يمكنك تصفح المنيو ومتابعة طلبك السابق.";
           CFSettings.load().catch(() => {});
-        } else if (/CF_ORDER_(PRICE_CHANGED|UNAVAILABLE)/.test(message)) {
+        } else if (/CF_ORDER_(PRICE_CHANGED|UNAVAILABLE|SOLD_OUT)/.test(message)) {
           try { await refreshMenu(); } catch {}
           openCart("تغيّرت الأسعار أو الخيارات المتاحة. راجع الطلب قبل إعادة الإرسال.");
         } else if (message.includes("CF_LOYALTY_RATE_CHANGED") || message.includes("CF_LOYALTY_DISABLED")) {
@@ -466,7 +459,7 @@
     return {
       updateDock, setEnabled,
       productAction(product, availableGroups) {
-        if (!enabled || !details) return null;
+        if (!enabled || !details || CF.isSoldOut(product)) return null;
         const hasOptions = availableGroups.length > 0;
         const action = make("button", "btn btn-secondary add-to-order", hasOptions ? "اختر الخيارات" : "+ إضافة");
         action.type = "button";

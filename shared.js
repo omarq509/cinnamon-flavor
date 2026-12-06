@@ -32,10 +32,21 @@
     node.append(make("span", "", formatPrice.format(price)), image);
     return node;
   }
-  function offerPrice(product) {
+  function configuredOfferPrice(product) {
     if (product.offer_price == null) return null;
     const price = Number(product.offer_price);
     return price >= 0 && price < Number(product.price) ? price : null;
+  }
+  function isSoldOut(product, now = Date.now()) {
+    return !!product.sold_out_until && Date.parse(product.sold_out_until) > now;
+  }
+  function offerPrice(product, now = Date.now()) {
+    const price = configuredOfferPrice(product);
+    if (price === null || !product.offer_start || !product.offer_end) return price;
+    const time = new Date(now + 10800000).toISOString().slice(11,19);
+    const start = (product.offer_start.length === 5 ? product.offer_start + ":00" : product.offer_start),
+      end = (product.offer_end.length === 5 ? product.offer_end + ":00" : product.offer_end);
+    return (start < end ? time >= start && time < end : time >= start || time < end) ? price : null;
   }
   function effectivePrice(product) {
     return offerPrice(product) ?? Number(product.price);
@@ -143,11 +154,14 @@
     const rows = data[collection];
     const index = rows.findIndex(row => row.id === id);
     if (id && index < 0) throw Error("لم يعد العنصر موجودًا.");
-    if (!values) rows.splice(index, 1);
-    else if (id) rows[index] = {...rows[index], ...values};
-    else rows.push({...values, id: crypto.randomUUID()});
+    const old = id ? rows[index] : null;
+    const next = values ? {...old, ...values, id: id || crypto.randomUUID()} : null;
+    if (!next) rows.splice(index, 1);
+    else if (id) rows[index] = next;
+    else rows.push(next);
     localStorage.setItem(previewMenuKey, JSON.stringify(data));
+    window.CFMenuManagement?.recordPreviewChange(collection, old, next);
   }
 
-  window.CF = {normalizePhone,client,connected,preview,previewMenuKey,changePreviewMenu,make,imageUrl,priceNode,productPriceNode,offerPrice,effectivePrice,discountRate,loadMenu,initialMenu,formatNumber,getError};
+  window.CF = {normalizePhone,client,connected,preview,previewMenuKey,changePreviewMenu,make,imageUrl,priceNode,productPriceNode,offerPrice,configuredOfferPrice,isSoldOut,effectivePrice,discountRate,loadMenu,initialMenu,formatNumber,getError};
 })();
