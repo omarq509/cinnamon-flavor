@@ -16,12 +16,18 @@
     return data;
   }
   let attributed = null;
+  function previewSourceActive(code) {
+    return stored("cf-menu-sources-preview",defaultSources).some(row=>row.code===code && row.active!==false);
+  }
   function source() {
     const requested=new URLSearchParams(location.search).get("src");
-    if (requested && /^[a-z0-9][a-z0-9-]{0,39}$/.test(requested)) {
-      if (!preview || stored("cf-menu-sources-preview",defaultSources).some(row=>row.code===requested)) return requested;
+    let code = requested;
+    if (!code) {
+      try { code = attributed || sessionStorage.getItem(sourceKey); }
+      catch { code = attributed; }
     }
-    try { return attributed || sessionStorage.getItem(sourceKey); } catch { return attributed; }
+    if (!code || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(code)) return null;
+    return !preview || previewSourceActive(code) ? code : null;
   }
   async function trackSource() {
     if (!preview && !client) return;
@@ -37,7 +43,7 @@
     }
     let valid;
     if (preview) {
-      valid = stored("cf-menu-sources-preview",defaultSources).some(row=>row.code===code);
+      valid = previewSourceActive(code);
       if (valid) {
         const rows=stored("cf-menu-visits-preview",[]);
         const matches = row => row.code === code && row.day === day && row.visitor === visitor;
@@ -49,6 +55,9 @@
     if (valid) {
       attributed = code;
       try { sessionStorage.setItem(sourceKey,code); } catch {}
+    } else {
+      attributed = null;
+      try { sessionStorage.removeItem(sourceKey); } catch {}
     }
   }
   function offerStamp(product, now = Date.now()) {
@@ -70,10 +79,14 @@
     if (!preview) return rpc("cf_menu_sources_report",{p_days:days});
     const since=siteDay(Date.now()-(days-1)*86400000);
     const resetAt = CFSettings.statistics.previewReset();
-    const visits=stored("cf-menu-visits-preview",[]).filter(r=>r.day>=since && CFSettings.statistics.includes(r.recorded_at, resetAt));
-    const orders=CFOrders.previewOrders().filter(o=>o.source!=="cashier" && siteDay(Date.parse(o.created_at))>=since &&
+    const visitHistory=stored("cf-menu-visits-preview",[]);
+    const orderHistory=CFOrders.previewOrders();
+    const visits=visitHistory.filter(r=>r.day>=since && CFSettings.statistics.includes(r.recorded_at, resetAt));
+    const orders=orderHistory.filter(o=>o.source!=="cashier" && siteDay(Date.parse(o.created_at))>=since &&
       CFSettings.statistics.includes(o.created_at, resetAt));
-    return [...stored("cf-menu-sources-preview",defaultSources).map(s=>({...s,visits:visits.filter(v=>v.code===s.code).length,orders:orders.filter(o=>o.menu_source===s.code).length})),
+    return [...stored("cf-menu-sources-preview",defaultSources).map(s=>({...s,
+      has_history:visitHistory.some(v=>v.code===s.code)||orderHistory.some(o=>o.menu_source===s.code),
+      visits:visits.filter(v=>v.code===s.code).length,orders:orders.filter(o=>o.menu_source===s.code).length})),
       {code:null,name:"مباشر أو دون مصدر",visits:null,orders:orders.filter(o=>!o.menu_source).length}];
   }
   async function createSource(kind,name) {
@@ -81,6 +94,19 @@
     const code = kind + "-" + crypto.randomUUID().replaceAll("-", "");
     persist("cf-menu-sources-preview",[...stored("cf-menu-sources-preview",defaultSources),{code,name,kind}]);
     return code;
+  }
+  async function changeSource(code,restore) {
+    if (!preview) return rpc("cf_change_menu_source",{p_code:code,p_restore:restore});
+    const key="cf-menu-sources-preview", rows=stored(key,defaultSources);
+    if (!rows.some(row=>row.code===code)) throw Error("CF_MENU_SOURCE");
+    const hasHistory=stored("cf-menu-visits-preview",[]).some(v=>v.code===code)
+      || CFOrders.previewOrders().some(order=>order.menu_source===code);
+    if (!restore && !hasHistory) {
+      persist(key,rows.filter(row=>row.code!==code));
+      return "deleted";
+    }
+    persist(key,rows.map(row=>row.code===code?{...row,active:restore}:row));
+    return restore?"restored":"archived";
   }
   async function campaigns() {
     return preview ? stored(campaignsKey,[]) : rpc("cf_menu_campaigns_admin");
@@ -144,5 +170,5 @@
     return {start:days[0].day,end:days[6].day,days,orders:days.reduce((n,d)=>n+d.orders,0),prior_orders:days.reduce((n,d)=>n+d.prior_orders,0),
       products:[...products.values()].sort((a,b)=>b.units-a.units).slice(0,10),offers:[...offers.values()].sort((a,b)=>b.orders-a.orders)};
   }
-  window.CFMenuGrowth={rpc,source,trackSource,offerStamp,previewRemaining,sources,createSource,weekly,campaigns,createCampaign,setCampaign,campaignMatches,previewCampaigns,campaignsKey,siteDay};
+  window.CFMenuGrowth={rpc,source,trackSource,offerStamp,previewRemaining,sources,createSource,changeSource,weekly,campaigns,createCampaign,setCampaign,campaignMatches,previewCampaigns,campaignsKey,siteDay};
 })();

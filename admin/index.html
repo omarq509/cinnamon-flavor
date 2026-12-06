@@ -18,9 +18,9 @@
 <script defer src="../orders-core.js?build=shift-toggle-1"></script>
 <script defer src="../orders-api.js?build=dashboard-expansion-1"></script>
 <script defer src="../loyalty.js?build=dashboard-expansion-1"></script>
-<script defer src="../menu-growth.js?build=dashboard-expansion-1"></script>
+<script defer src="../menu-growth.js?build=source-lifecycle-1"></script>
 <script defer src="../vendor/qrcode-generator.js"></script>
-<script defer src="growth-admin.js?build=dashboard-expansion-1"></script>
+<script defer src="growth-admin.js?build=source-lifecycle-1"></script>
 <script defer src="campaigns-admin.js?build=dashboard-expansion-1"></script>
 <script defer src="../menu-management.js?build=statistics-reset-1"></script>
 <script defer src="management-admin.js?build=offer-remaining-1"></script>
@@ -316,6 +316,7 @@
     <button type="submit" class="btn btn-primary">إنشاء رمز QR</button>
   </form>
   <label class="field source-kind-filter">عرض الرموز<select id="source-kind-filter"><option value="">كل الرموز</option><option value="table">الطاولات</option><option value="counter">الكاونترات</option><option value="other">المصادر الأخرى</option></select></label>
+  <label class="field source-kind-filter">حالة الرمز<select id="source-state"><option value="active">الرموز النشطة</option><option value="archived">الرموز المؤرشفة</option></select></label>
   <p class="field-hint">تُحسب الزيارة مرة لكل متصفح ومصدر في اليوم. يُربط الطلب بالمصدر المستخدم في جلسة التصفح.</p>
   <p id="sources-status" role="status"></p><div id="sources-list" class="admin-list"></div>
 </section>
@@ -392,6 +393,17 @@
     <div id="campaign-preview" class="campaign-preview" aria-label="معاينة الأسعار"></div>
     <p id="campaign-error" class="error" role="alert" hidden></p>
     <button type="submit" id="campaign-publish" class="btn btn-primary">حفظ وجدولة العرض</button>
+  </form>
+</dialog>
+<dialog id="source-remove-dialog" class="dialog" aria-labelledby="source-remove-title" aria-describedby="source-remove-details">
+  <form id="source-remove-form">
+    <div class="dialog-head"><h2 id="source-remove-title"></h2></div>
+    <p id="source-remove-details"></p>
+    <p id="source-remove-error" class="error" role="alert" hidden></p>
+    <div class="record-toolbar">
+      <button type="button" id="source-remove-cancel" class="btn btn-secondary" autofocus>إلغاء</button>
+      <button type="submit" id="source-remove-confirm" class="btn btn-danger"></button>
+    </div>
   </form>
 </dialog>
 <dialog id="source-qr-dialog" class="dialog" aria-labelledby="source-qr-title"><div class="dialog-head"><h2 id="source-qr-title"></h2><button type="button" data-close="source-qr-dialog" aria-label="إغلاق">×</button></div><canvas id="source-qr-canvas" class="source-qr-canvas" aria-label="رمز QR للمصدر"></canvas><a id="source-qr-download" class="btn btn-primary" download>تنزيل QR</a></dialog>
