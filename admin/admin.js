@@ -358,6 +358,7 @@
   const discountedPrice = $("product-offer-price");
   const offerRate = $("product-offer-rate");
   const offerLimit = $("product-offer-limit");
+  const showOfferRemaining = $("show-offer-remaining");
   const scheduleEnabled = $("offer-schedule-enabled");
   const offerStart = $("offer-start"), offerEnd = $("offer-end");
   const offerFrom = $("offer-from"), offerThrough = $("offer-through");
@@ -379,6 +380,8 @@
     }
     discountedPrice.required = enabled;
     offerLimit.closest("label").hidden = offerLimit.disabled = !enabled;
+    const validLimit = Number.isInteger(offerLimit.valueAsNumber) && offerLimit.valueAsNumber > 0 && offerLimit.validity.valid;
+    showOfferRemaining.closest("label").hidden = showOfferRemaining.disabled = !enabled || !validLimit;
     $("product-offer-hint").hidden = !enabled;
     $("product-offer-schedule").hidden = $("product-offer-schedule").disabled = !enabled;
     const timed = enabled && scheduleEnabled.checked;
@@ -400,6 +403,7 @@
     }
   }
   offerEnabled.addEventListener("change", showOfferFields);
+  offerLimit.addEventListener("input", showOfferFields);
   scheduleEnabled.addEventListener("change", showOfferFields);
   basePrice.addEventListener("input", updateOfferFields);
   for (const input of [discountedPrice, offerRate]) {
@@ -432,6 +436,7 @@
     offerEnd.value = p?.offer_end?.slice(0,5) || "";
     offerEnabled.checked = editOffer || discount !== null;
     offerLimit.value = p?.offer_limit ?? "";
+    showOfferRemaining.checked = p?.show_offer_remaining ?? true;
     discountedPrice.value = discount === null ? "" : discount.toFixed(2);
     offerRate.value = discount === null ? "" : Number(discountRate(p.price, discount).toFixed(6));
     offerInput = offerRate;
@@ -495,7 +500,7 @@
       if (scheduled && !days.length && !start && !from && !through) throw Error("اختر يومًا أو تاريخًا أو وقتًا للعرض.");
       const offer_limit = offer_price !== null && offerLimit.value ? offerLimit.valueAsNumber : null;
       if (offer_limit !== null && (!Number.isInteger(offer_limit) || offer_limit<1 || offer_limit>100000)) throw Error("اكتب حد كمية العرض من ١ إلى ١٠٠٬٠٠٠.");
-      const values={name,price,offer_price,offer_limit,offer_start:start,offer_end:end,offer_days:days.length?days:null,offer_from:from,offer_through:through,position,note:note||null,category_id:$("product-category").value,visible:$("product-visible").checked,image,option_group_ids};
+      const values={name,price,offer_price,offer_limit,show_offer_remaining:showOfferRemaining.checked,offer_start:start,offer_end:end,offer_days:days.length?days:null,offer_from:from,offer_through:through,position,note:note||null,category_id:$("product-category").value,visible:$("product-visible").checked,image,option_group_ids};
       await saveEntry("products",editingProduct?.id,values);committed=true;
       $("product-dialog").close();await reload("تم حفظ المنتج.");
     }catch(err){if(uploaded&&!committed)await client.storage.from("cf-menu-images").remove([uploaded]);error("product-error",textError(err));if(committed)notice("تم الحفظ، لكن تعذّر تحديث العرض. أعد تحميل الصفحة.",true);}
