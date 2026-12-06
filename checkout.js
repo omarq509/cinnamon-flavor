@@ -44,6 +44,7 @@
     let redemption = null;
     let enabled = window.CFSettings ? CFSettings.enabled() : true;
     let details = null;
+    let resumeReview = false;
     let optionsProductId = null;
     let reviewLines = [];
     let eligiblePhone = null;
@@ -90,6 +91,7 @@
       methodDialog.close();
       updateDock();
       onStart();
+      if (resumeReview) { resumeReview = false; openCart(); return; }
       byId("menu-area").scrollIntoView({block: "start"});
     }
 
@@ -517,7 +519,13 @@
         } else if (message.includes("CF_LOYALTY_SIGN_IN")) {
           report("cart-error", "أعد تسجيل الدخول برقم جوال الطلب قبل الاستبدال.");
         } else if (message.includes("CF_CAR_NOT_ELIGIBLE")) {
-          report("cart-error", "الطلب من السيارة غير متاح لهذا الرقم حاليًا. عدّل طريقة الاستلام للمتابعة.");
+          details = null;
+          resumeReview = true;
+          clearPoints();
+          cartDialog.close();
+          updateDock();
+          openMethod();
+          report("order-method-error", "الطلب من السيارة غير متاح حاليًا. تابع لاختيار الاستلام داخل المقهى.");
         } else if (message.includes("CF_ORDER_RATE")) {
           report("cart-error", "أرسلت عدة طلبات خلال وقت قصير. حاول بعد دقيقة.");
         } else if (/CF_ORDER_(DETAILS|ITEMS)/.test(message)) {

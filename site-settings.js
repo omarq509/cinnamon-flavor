@@ -221,6 +221,7 @@
     contacts,
     statistics,
     carMinimum,
+    carOrders: setting("car_orders_enabled", "cf-car-orders-enabled-preview", true),
     ...setting("ordering_enabled", "cf-ordering-preview", true),
     offers: setting("offers_first", "cf-offers-first-preview", false),
     shifts: setting("cashier_shifts_enabled", "cf-cashier-shifts-enabled-preview", true)
