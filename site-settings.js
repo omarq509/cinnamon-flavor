@@ -84,11 +84,32 @@
     telegram_url: ["تيليجرام", "https://t.me/", "t.me", "telegram.me"]
   };
   const fields = ["whatsapp_phone", "contact_phone", "contact_email", "website_url", ...Object.keys(socials)];
-  const contactColumns = fields.join(",");
+  const contactColumns = [...fields, "google_review_url"].join(",");
+
+  function normalizeGoogleReview(value) {
+    const text = String(value ?? "").trim();
+    if (!text) return null;
+    const url = new URL(text);
+    if (url.protocol !== "https:" || url.port || url.username || url.password || url.href.length > 2048)
+      throw Error("Invalid Google Maps link");
+
+    const host = url.hostname, path = url.pathname;
+    const shortMap = host === "maps.app.goo.gl" && /^\/[a-z0-9_-]+\/?$/i.test(path);
+    const legacyMap = host === "goo.gl" && /^\/maps\/[a-z0-9_-]+\/?$/i.test(path);
+    const directReview = host === "g.page" && /^\/(?:r\/)?[a-z0-9_-]+\/review\/?$/i.test(path);
+    const placeReview = host === "search.google.com" && path === "/local/writereview" &&
+      Boolean(url.searchParams.get("placeid"));
+    const googleMap = /^(?:(?:www|maps)\.)?google\.(?:com|com\.sa)$/.test(host) &&
+      (/^\/maps\/(?:place|search)\/.+/.test(path) ||
+        (["/", "/maps", "/maps/"].includes(path) && ["cid", "query", "q"].some(key => url.searchParams.has(key))));
+    if (!shortMap && !legacyMap && !directReview && !placeReview && !googleMap) throw Error("Invalid Google Maps link");
+    return url.href;
+  }
 
   function normalizeContact(field, value) {
     const text = String(value ?? "").trim();
     if (!text) return null;
+    if (field === "google_review_url") return normalizeGoogleReview(text);
     if (field === "whatsapp_phone" || field === "contact_phone") {
       const phone = CF.normalizePhone(text);
       const number = /^0[1-9][0-9]{8}$/.test(phone) ? "966" + phone.slice(1)
@@ -129,6 +150,17 @@
       const {data, error} = await CF.client.from("cf_site_settings").select(contactColumns).eq("id", true).single();
       if (error) throw error;
       return data;
+    },
+    async loadReview() {
+      let value;
+      if (CF.preview) value = (await contacts.load()).google_review_url;
+      else {
+        const {data, error} = await CF.client.from("cf_site_settings").select("google_review_url").eq("id", true).single();
+        if (error) throw error;
+        value = data.google_review_url;
+      }
+      try { return normalizeGoogleReview(value); }
+      catch { return null; }
     },
     async save(values) {
       if (CF.preview) {

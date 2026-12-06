@@ -8,35 +8,61 @@
 <meta name="theme-color" content="#253722">
 <title>تتبّع طلبك | سينامون فليفر</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?build=release-v3-1">
+<link rel="stylesheet" href="style.css?build=dashboard-expansion-1">
+<link rel="stylesheet" href="tracking.css?build=tracking-redesign-1">
 <script defer src="config.js"></script>
 <script defer src="vendor/supabase.js"></script>
-<script defer src="shared.js?build=menu-number-style-1"></script>
-<script defer src="site-settings.js?build=menu-number-style-1"></script>
-<script defer src="options.js?build=release-v3-1"></script>
-<script defer src="orders-core.js?build=release-v3-1"></script>
-<script defer src="orders-api.js?build=release-v3-1"></script>
-<script defer src="tracking.js?build=menu-number-style-1"></script>
+<script defer src="shared.js?build=dashboard-expansion-1"></script>
+<script defer src="site-settings.js?build=tracking-review-1"></script>
+<script defer src="orders-core.js?build=customer-pickup-1"></script>
+<script defer src="orders-api.js?build=dashboard-expansion-1"></script>
+<script defer src="tracking.js?build=tracking-redesign-1"></script>
 </head>
-<body>
-<header class="top"><div class="wrap top-content"><a class="wordmark" href="./"><span class="mini-mark" aria-hidden="true"></span><span>CINNAMON<br>FLAVOR</span></a><a href="./" class="top-label">المنيو</a></div></header>
-<main class="wrap tracking-main">
-  <section class="tracking-card" aria-labelledby="tracking-title">
-    <h1 id="tracking-title">تتبّع طلبي</h1>
-    <p id="tracking-number" class="receipt-number" hidden></p>
-    <p id="tracking-status" role="status">جارٍ تحميل حالة الطلب…</p>
-    <ol class="tracking-steps" id="tracking-steps" hidden>
-      <li data-step="new">تم استلام الطلب</li>
-      <li data-step="preparing">قيد التجهيز</li>
-      <li data-step="delivered">تم التسليم</li>
-    </ol>
-    <p id="tracking-error" class="error" role="alert" hidden></p>
-    <div class="tracking-actions">
-      <button type="button" id="tracking-copy" class="btn btn-secondary" hidden>نسخ رابط التتبّع</button>
-      <a href="./" class="btn btn-primary">العودة للمنيو</a>
-    </div>
-    <p id="tracking-copy-message" class="subtle" role="status" hidden></p>
-  </section>
+<body class="tracking-page">
+<header class="tracking-header">
+  <div class="wrap">
+    <a class="tracking-brand" href="./">
+      <span class="mini-mark" aria-hidden="true"></span>
+      <span>سينامون فليفر</span>
+    </a>
+  </div>
+</header>
+<main class="wrap tracking-shell">
+  <div class="tracking-board">
+    <section class="tracking-content" aria-labelledby="tracking-title" data-state="loading">
+      <div class="tracking-heading">
+        <h1 id="tracking-title">تتبّع طلبك</h1>
+        <p id="tracking-number" class="tracking-number" hidden></p>
+      </div>
+      <div class="tracking-state" role="status" aria-atomic="true">
+        <span class="tracking-state-icon" aria-hidden="true"></span>
+        <div>
+          <p id="tracking-status">جارٍ تحميل حالة الطلب…</p>
+          <p id="tracking-description"></p>
+        </div>
+      </div>
+      <ol class="tracking-timeline" id="tracking-steps" aria-label="مراحل الطلب" hidden>
+        <li data-step="new"><span class="tracking-step-dot" aria-hidden="true"></span><span>الاستلام</span></li>
+        <li data-step="preparing"><span class="tracking-step-dot" aria-hidden="true"></span><span>التجهيز</span></li>
+        <li data-step="delivered"><span class="tracking-step-dot" aria-hidden="true"></span><span>التسليم</span></li>
+      </ol>
+      <p id="tracking-error" class="error" role="alert" hidden></p>
+      <section class="tracking-review-panel" id="tracking-review-panel" aria-labelledby="tracking-review-title" hidden>
+        <div>
+          <h2 id="tracking-review-title">كيف كانت تجربتك؟</h2>
+          <p>شارك تقييمك لسينامون فليفر.</p>
+        </div>
+        <a id="tracking-review-link" class="btn btn-primary" target="_blank" rel="noopener noreferrer">قيّمنا على خرائط Google</a>
+      </section>
+      <div class="tracking-controls">
+        <a href="./" class="btn btn-secondary">العودة للمنيو</a>
+        <button type="button" id="tracking-refresh" class="btn btn-secondary" hidden>تحديث الحالة</button>
+        <button type="button" id="tracking-copy" class="btn btn-secondary" hidden>نسخ رابط التتبّع</button>
+      </div>
+      <p id="tracking-copy-message" class="tracking-feedback" role="status" hidden></p>
+    </section>
+    <div class="tracking-photo" aria-hidden="true"><img src="assets/images/hero.webp" alt="" width="1200" height="900"></div>
+  </div>
 </main>
 </body>
 </html>
