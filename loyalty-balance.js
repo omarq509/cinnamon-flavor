@@ -55,7 +55,7 @@
         else counts.set(id, {name, count: 1});
       }
     }
-    return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 2);
+    return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 3);
   }
 
   function render() {

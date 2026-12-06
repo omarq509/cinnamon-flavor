@@ -11,6 +11,7 @@
   let revision = 0;
   let walletRevision = 0;
   let watching = false;
+  let pendingSave = Promise.resolve();
 
   function shopperClient() {
     if (!shopper && client) {
@@ -31,32 +32,50 @@
     if (changed) notify();
     return settings;
   }
+  const defaults = {enabled: false, rate: 300, selfService: false, favorites: true};
+  function previewSettings() {
+    return {...defaults, ...JSON.parse(localStorage.getItem(settingsKey))};
+  }
+  function settingsFromRow(data) {
+    return {enabled: data.loyalty_enabled, rate: data.loyalty_halalas_per_100,
+      selfService: data.loyalty_self_service_enabled, favorites: data.loyalty_favorites_enabled};
+  }
   async function load() {
     const version = ++revision;
-    let settings = {enabled: false, rate: 300, selfService: false, favorites: true};
-    if (preview) settings = {...settings, ...JSON.parse(localStorage.getItem(settingsKey))};
+    let settings;
+    if (preview) settings = previewSettings();
     else {
       if (!client) throw Error("CF_LOYALTY_OFFLINE");
       const {data, error} = await client.from("cf_site_settings").select(columns).eq("id", true).single();
       if (error) throw error;
-      settings = {enabled: data.loyalty_enabled, rate: data.loyalty_halalas_per_100, selfService: data.loyalty_self_service_enabled, favorites: data.loyalty_favorites_enabled};
+      settings = settingsFromRow(data);
     }
     return version === revision ? updateSettings(settings) : current;
   }
-  async function save(enabled, rate, favorites = current.favorites) {
+  function saveSettings(changes, previewChanges) {
+    const request = pendingSave.then(async () => {
+      ++revision;
+      let settings;
+      if (preview) {
+        settings = {...previewSettings(), ...previewChanges};
+        localStorage.setItem(settingsKey, JSON.stringify(settings));
+      } else {
+        const {data, error} = await client.from("cf_site_settings").update(changes).eq("id", true).select(columns).single();
+        if (error) throw error;
+        settings = settingsFromRow(data);
+      }
+      ++revision;
+      return updateSettings(settings);
+    });
+    pendingSave = request.catch(() => {});
+    return request;
+  }
+  async function save(enabled, rate) {
     if (!Number.isInteger(rate) || rate < 1 || rate > 100000) throw Error("CF_LOYALTY_RATE");
-    ++revision;
-    let selfService = current.selfService;
-    if (preview) localStorage.setItem(settingsKey, JSON.stringify({enabled, rate, selfService, favorites}));
-    else {
-      const {data, error} = await client.from("cf_site_settings").update({
-        loyalty_enabled: enabled, loyalty_halalas_per_100: rate, loyalty_favorites_enabled: favorites
-      }).eq("id", true).select(columns).single();
-      if (error) throw error;
-      ({loyalty_enabled: enabled, loyalty_halalas_per_100: rate, loyalty_self_service_enabled: selfService, loyalty_favorites_enabled: favorites} = data);
-    }
-    ++revision;
-    return updateSettings({enabled, rate, selfService, favorites});
+    return saveSettings({loyalty_enabled: enabled, loyalty_halalas_per_100: rate}, {enabled, rate});
+  }
+  function saveFavorites(favorites) {
+    return saveSettings({loyalty_favorites_enabled: favorites}, {favorites});
   }
   function shopperEnabled() { return current.enabled && current.selfService; }
   async function refreshWallet() {
@@ -203,7 +222,7 @@
     setInterval(refresh, 10000);
     refresh();
   }
-  window.CFLoyalty = {load, save, watch, bindShopper, refreshWallet, shopperEnabled,
+  window.CFLoyalty = {load, save, saveFavorites, watch, bindShopper, refreshWallet, shopperEnabled,
     settings: () => current, wallet: () => wallet,
     cost: (halalas, rate = current.rate) => Math.ceil(halalas * 100 / rate),
     earned: halalas => Math.floor(halalas / 10),
