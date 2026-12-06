@@ -23,6 +23,7 @@
     branding.setOwner(false);
     CFAdminPremium.setOwner(false);
     CFOrdersAdmin.stop();
+    CFPresenceAdmin.stop();
     CFCustomersAdmin.setOwner(false);
     CFManagementAdmin.setRole(null);
     CFAdminGrowth.setOwner(false);
@@ -88,6 +89,7 @@
     $("logout").hidden = preview;
     $("statistics-reset-open").disabled = identity.role !== "owner";
     CFOrdersAdmin.start(currentUser);
+    CFPresenceAdmin.start(currentUser);
     try {
       if (["products","categories","options","offers"].some(has)) {
         data = await loadMenu(true);
