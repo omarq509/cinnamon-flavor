@@ -26,10 +26,10 @@
     error("loyalty-settings-error", "");
     error("loyalty-settings-notice", "");
     error("quick-settings-error", "");
-    $("whatsapp-settings-fields").disabled = true;
-    $("whatsapp-phone").value = "";
-    error("whatsapp-settings-error", "");
-    error("whatsapp-settings-notice", "");
+    contactForm.reset();
+    contactFields.disabled = true;
+    error("cafe-contacts-error", "");
+    error("cafe-contacts-notice", "");
     $("login").hidden=false;
     $("dashboard").hidden=true;
     $("logout").hidden=true;
@@ -158,52 +158,63 @@
       if (currentUser === user) eligibilityFields.disabled = false;
     }
   });
-  const whatsappFields = $("whatsapp-settings-fields");
-  const whatsappPhone = $("whatsapp-phone");
-  let whatsappReader;
-  async function loadWhatsApp() {
-    const user = currentUser;
-    if (!whatsappFields.disabled || whatsappReader === user) return;
-    whatsappReader = user;
-    error("whatsapp-settings-error", "");
-    try {
-      const phone = await CFSettings.whatsapp.load();
-      if (currentUser !== user) return;
-      whatsappPhone.value = phone ? "+" + phone : "";
-      whatsappFields.disabled = false;
-    } catch {
-      if (currentUser === user) error("whatsapp-settings-error", "تعذّر تحميل رقم واتساب. افتح إعدادات الموقع مجددًا.");
-    } finally {
-      if (whatsappReader === user) whatsappReader = null;
+  const contactForm = $("cafe-contacts-form");
+  const contactFields = $("cafe-contacts-fields");
+  const contactInputs = [...contactFields.querySelectorAll("input")];
+  let contactRequest = null;
+
+  function showContacts(values) {
+    for (const input of contactInputs) {
+      const value = values[input.name];
+      input.value = value && input.type === "tel" ? "+" + value : value || "";
     }
   }
-  $("whatsapp-settings-form").addEventListener("submit", async event => {
-    event.preventDefault();
-    if (whatsappFields.disabled || currentUser?.role !== "owner") return;
+  async function loadContacts() {
     const user = currentUser;
-    error("whatsapp-settings-error", "");
-    error("whatsapp-settings-notice", "");
-    let phone;
+    if (user?.role !== "owner" || !contactFields.disabled || contactRequest === user) return;
+    contactRequest = user;
+    error("cafe-contacts-error", "");
     try {
-      phone = CFSettings.whatsapp.normalize(whatsappPhone.value);
-    } catch {
-      error("whatsapp-settings-error", "أدخل رقم واتساب صحيحًا.");
-      return;
-    }
-    whatsappFields.disabled = true;
-    whatsappReader = user;
-    try {
-      const saved = await CFSettings.whatsapp.save(phone);
+      const values = await CFSettings.contacts.load();
       if (currentUser !== user) return;
-      whatsappPhone.value = saved ? "+" + saved : "";
-      error("whatsapp-settings-notice", saved ? "تم حفظ رقم واتساب." : "تم إخفاء رابط واتساب من المنيو.");
+      showContacts(values);
+      contactFields.disabled = false;
     } catch {
-      if (currentUser === user) error("whatsapp-settings-error", "تعذّر حفظ رقم واتساب. حاول مجددًا.");
+      if (currentUser === user) error("cafe-contacts-error", "تعذّر تحميل معلومات المقهى. افتح القسم مجددًا للمحاولة.");
     } finally {
-      if (whatsappReader === user) whatsappReader = null;
-      if (currentUser === user) whatsappFields.disabled = false;
+      if (contactRequest === user) contactRequest = null;
+    }
+  }
+  contactForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const user = currentUser;
+    if (contactFields.disabled || user?.role !== "owner") return;
+    error("cafe-contacts-error", "");
+    error("cafe-contacts-notice", "");
+    const values = {};
+    for (const input of contactInputs) {
+      try { values[input.name] = CFSettings.contacts.normalize(input.name, input.value); }
+      catch {
+        error("cafe-contacts-error", "راجع خانة «" + input.labels[0].textContent.trim() + "» وأدخل قيمة صحيحة.");
+        input.focus();
+        return;
+      }
+    }
+    contactFields.disabled = true;
+    contactRequest = user;
+    try {
+      const saved = await CFSettings.contacts.save(values);
+      if (currentUser !== user) return;
+      showContacts(saved);
+      error("cafe-contacts-notice", "تم حفظ معلومات المقهى.");
+    } catch {
+      if (currentUser === user) error("cafe-contacts-error", "تعذّر حفظ معلومات المقهى. حاول مجددًا.");
+    } finally {
+      if (contactRequest === user) contactRequest = null;
+      if (currentUser === user) contactFields.disabled = false;
     }
   });
+  document.querySelectorAll('[data-manager-view="cafe-contacts-panel"]').forEach(tab => tab.addEventListener("click", loadContacts));
   const loyaltyFields = $("loyalty-settings-fields");
   const loyaltyToggle = $("loyalty-enabled");
   const loyaltyRate = $("loyalty-rate");
@@ -250,7 +261,7 @@
   });
   document.querySelectorAll('[data-manager-view="loyalty-panel"]').forEach(tab => tab.addEventListener("click", loadLoyaltySettings));
   function loadWebsiteSettings() {
-    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadMenuNumbers(), loadCarMinimum(), loadWhatsApp()]);
+    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadMenuNumbers(), loadCarMinimum()]);
   }
   document.querySelectorAll('[data-manager-view="website-settings-panel"]').forEach(tab => tab.addEventListener("click", loadWebsiteSettings));
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});

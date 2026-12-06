@@ -8,10 +8,20 @@
   let data,selected,checkout,productState,detailProductId;
   const productDetails = document.querySelector("#product-details-dialog");
   const whatsappLink = document.querySelector("#footer-whatsapp");
-  async function refreshWhatsApp() {
+  const footerLinks = document.querySelector("#footer-cafe-links");
+  let contactRevision = 0;
+  let renderedContacts;
+  async function refreshContacts() {
     if (document.hidden) return;
+    const revision = ++contactRevision;
     try {
-      const phone = await CFSettings.whatsapp.load();
+      const contacts = await CFSettings.contacts.load();
+      if (revision !== contactRevision) return;
+      const snapshot = JSON.stringify(contacts);
+      if (snapshot === renderedContacts) return;
+      let phone;
+      try { phone = CFSettings.contacts.normalize("whatsapp_phone", contacts.whatsapp_phone); }
+      catch { phone = null; }
       whatsappLink.hidden = !phone;
       if (phone) {
         const displayPhone = "+" + phone;
@@ -21,13 +31,33 @@
       } else {
         whatsappLink.removeAttribute("href");
       }
+
+      const links = CFSettings.contacts.links(contacts);
+      footerLinks.replaceChildren(...links.map(({label, value, href, external}) => {
+        const link = make("a", "footer-cafe-link", label);
+        link.href = href;
+        if (value) link.append(make("bdi", "", value));
+        if (external) {
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+        }
+        return link;
+      }));
+      footerLinks.hidden = links.length === 0;
+      renderedContacts = snapshot;
     } catch {}
   }
-  refreshWhatsApp();
+  refreshContacts();
   CFMenuGrowth.trackSource().catch(() => {});
-  window.addEventListener("focus", () => CFMenuGrowth.trackSource().catch(() => {}));
-  document.addEventListener("visibilitychange", refreshWhatsApp);
-  window.addEventListener("online", refreshWhatsApp);
+  window.addEventListener("focus", () => {
+    CFMenuGrowth.trackSource().catch(() => {});
+    refreshContacts();
+  });
+  document.addEventListener("visibilitychange", refreshContacts);
+  window.addEventListener("online", refreshContacts);
+  if (CF.preview) window.addEventListener("storage", event => {
+    if (event.key === CFSettings.contacts.previewKey) refreshContacts();
+  });
   const previewBanner = document.querySelector("#preview-banner");
   previewBanner.hidden = !CF.preview;
   const viewer=document.querySelector("#image-viewer"), largeImage=document.querySelector("#image-viewer-photo");

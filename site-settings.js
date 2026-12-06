@@ -74,40 +74,92 @@
       return data.car_min_local_orders;
     }
   };
+  const contactsKey = "cf-cafe-contacts-preview";
   const whatsappKey = "cf-whatsapp-phone-preview";
-  const internationalPhone = /^[1-9][0-9]{6,14}$/;
-  const whatsapp = {
-    normalize(value) {
-      if (!value.trim()) return null;
-      const phone = CF.normalizePhone(value);
+  const socials = {
+    tiktok_url: ["تيك توك", "https://www.tiktok.com/@", "tiktok.com"],
+    snapchat_url: ["سناب شات", "https://www.snapchat.com/add/", "snapchat.com"],
+    instagram_url: ["إنستغرام", "https://www.instagram.com/", "instagram.com"],
+    twitter_url: ["تويتر (X)", "https://x.com/", "x.com", "twitter.com"],
+    telegram_url: ["تيليجرام", "https://t.me/", "t.me", "telegram.me"]
+  };
+  const fields = ["whatsapp_phone", "contact_phone", "contact_email", "website_url", ...Object.keys(socials)];
+  const contactColumns = fields.join(",");
+
+  function normalizeContact(field, value) {
+    const text = String(value ?? "").trim();
+    if (!text) return null;
+    if (field === "whatsapp_phone" || field === "contact_phone") {
+      const phone = CF.normalizePhone(text);
       const number = /^0[1-9][0-9]{8}$/.test(phone) ? "966" + phone.slice(1)
         : phone.replace(/^(?:\+|00)/, "");
-      if (!internationalPhone.test(number)) throw Error("CF_WHATSAPP_PHONE_INVALID");
+      if (!/^[1-9][0-9]{6,14}$/.test(number)) throw Error("Invalid phone");
       return number;
-    },
+    }
+    if (field === "contact_email") {
+      if (text.length > 254 || !/^[^\s@<>]+@[^\s@<>.]+(?:\.[^\s@<>.]+)+$/.test(text)) throw Error("Invalid email");
+      return text;
+    }
+
+    const network = socials[field];
+    const handle = text.replace(/^@/, "");
+    if (network && /^[a-z0-9_][a-z0-9_.-]{0,99}$/i.test(handle)) {
+      const [, profilePrefix, ...domains] = network;
+      const host = handle.toLowerCase();
+      if (!domains.some(domain => host === domain || host.endsWith("." + domain))) return profilePrefix + handle;
+    }
+    const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : "https://" + text);
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
+        !url.hostname.includes(".") || url.href.length > 2048) throw Error("Invalid URL");
+    if (network && (url.pathname === "/" ||
+        !network.slice(2).some(domain => url.hostname === domain || url.hostname.endsWith("." + domain)))) {
+      throw Error("Invalid social link");
+    }
+    return url.href;
+  }
+
+  const contacts = {
+    previewKey: contactsKey,
+    normalize: normalizeContact,
     async load() {
-      if (CF.preview) return localStorage.getItem(whatsappKey);
-      const {data, error} = await CF.client.from("cf_site_settings").select("whatsapp_phone").eq("id", true).single();
-      if (error) throw error;
-      return data.whatsapp_phone;
-    },
-    async save(phone) {
       if (CF.preview) {
-        if (phone === null) localStorage.removeItem(whatsappKey);
-        else localStorage.setItem(whatsappKey, phone);
-        return phone;
+        const stored = localStorage.getItem(contactsKey);
+        return stored ? JSON.parse(stored) : {whatsapp_phone: localStorage.getItem(whatsappKey)};
       }
-      const {data, error} = await CF.client.from("cf_site_settings")
-        .update({whatsapp_phone: phone}).eq("id", true).select("whatsapp_phone").single();
+      const {data, error} = await CF.client.from("cf_site_settings").select(contactColumns).eq("id", true).single();
       if (error) throw error;
-      return data.whatsapp_phone;
+      return data;
+    },
+    async save(values) {
+      if (CF.preview) {
+        localStorage.setItem(contactsKey, JSON.stringify(values));
+        return values;
+      }
+      const {data, error} = await CF.client.from("cf_site_settings").update(values).eq("id", true).select(contactColumns).single();
+      if (error) throw error;
+      return data;
+    },
+    links(values) {
+      const links = [];
+      for (const field of fields.slice(1)) {
+        let value;
+        try { value = normalizeContact(field, values[field]); }
+        catch { continue; }
+        if (!value) continue;
+        if (field === "contact_phone") links.push({label: "اتصال", value: "+" + value, href: "tel:+" + value});
+        else if (field === "contact_email") links.push({
+          label: "البريد الإلكتروني", value, href: "mailto:" + encodeURIComponent(value).replace("%40", "@")
+        });
+        else links.push({label: socials[field]?.[0] ?? "الموقع الإلكتروني", href: value, external: true});
+      }
+      return links;
     }
   };
   const englishNumbers = setting("menu_english_numbers", "cf-menu-english-numbers-preview", false);
   englishNumbers.subscribe(CF.setEnglishNumbers);
   window.CFSettings = {
     englishNumbers,
-    whatsapp,
+    contacts,
     carMinimum,
     ...setting("ordering_enabled", "cf-ordering-preview", true),
     offers: setting("offers_first", "cf-offers-first-preview", false),

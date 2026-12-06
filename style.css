@@ -609,3 +609,37 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 .source-toolbar .field { flex:1 1 11rem }
 .source-qr-canvas { display:block; max-width:100%; height:auto; margin:0 auto .75rem }
 .weekly-section { margin-block:1rem }
+
+.cafe-contacts-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  column-gap: 16px;
+}
+.website-settings-form .cafe-contacts-fields .field { max-width: none }
+.footer-contact { min-width: 0 }
+.footer-cafe-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .4rem;
+}
+.footer-cafe-link {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem;
+  min-height: 44px;
+  padding: .35rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  color: var(--green);
+  font-size: .875rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.footer-cafe-link:hover { background: #e2eee4 }
+@media (max-width: 480px) {
+  .foot:has(.footer-cafe-links:not([hidden])) { flex-direction: column }
+  .foot:has(.footer-cafe-links:not([hidden])) .footer-contact { justify-items: center }
+  .footer-cafe-links { justify-content: center }
+}
