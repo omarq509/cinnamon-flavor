@@ -6,6 +6,7 @@
   const menu = byId("manager-menu");
   const menuToggle = byId("manager-menu-toggle");
   const viewControls = [...document.querySelectorAll("[data-manager-view]")];
+  const views = new Set(viewControls.map(control => control.dataset.managerView));
   const numberFormat = new Intl.NumberFormat("ar-SA", {maximumFractionDigits: 2});
   const dates = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Riyadh"});
   const labels = {number: "رقم الطلب", date: "التاريخ والوقت", mode: "الاستلام", phone: "الجوال", car: "السيارة واللوحة", status: "الحالة", units: "عدد الوحدات", total: "الإجمالي"};
@@ -425,8 +426,9 @@
       const active = control.dataset.managerView === view;
       control.classList.toggle("current", active);
       if (active) control.setAttribute("aria-current", "page"); else control.removeAttribute("aria-current");
-      byId(control.dataset.managerView).hidden = !active;
     }
+    for (const id of views) byId(id).hidden = id !== view;
+    byId("dashboard-back").hidden = view === "home-panel";
     if (view === "customers-panel") CFCustomersAdmin.refresh();
     else if (view === "availability-panel") CFManagementAdmin.select(view);
     else if (view === "orders-panel" || view === "invoices-panel") refresh(prefix);
@@ -444,15 +446,17 @@
   });
   for (const control of viewControls) {
     control.addEventListener("click", () => {
-      if (control.hidden) return;
-      const view = control.dataset.managerView;
+      if (control.closest("[hidden]")) return;
+      const {managerView: view, managerPanel: panel} = control.dataset;
       if (menu.open) menu.close();
       select(view);
-      const heading = byId(view).querySelector("h1");
+      if (panel) byId(view).querySelector(`[data-panel="${panel}"]`).click();
+      const heading = byId(panel || view).querySelector("h1, h2");
       if (heading) {
         heading.tabIndex = -1;
-        heading.focus({preventScroll:true});
+        heading.focus({preventScroll: true});
       }
+      window.scrollTo(0, 0);
     });
   }
   window.CFOrdersAdmin = {
@@ -470,7 +474,8 @@
         }
       });
       menuToggle.hidden = false;
-      select("orders-panel");
+      select("home-panel");
+      refresh("orders");
     },
     stop() {
       stopWatch?.(); stopWatch = null; session++; chartVersion++; selectedInvoice = null;
