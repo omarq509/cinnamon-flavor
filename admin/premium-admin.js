@@ -6,6 +6,8 @@
   const date = new Intl.DateTimeFormat("ar-SA-u-ca-gregory",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Riyadh"});
   const couponDialog = byId("coupon-dialog"), couponForm = byId("coupon-form");
   const bonusForm = byId("loyalty-bonus-form"), bonusFields = bonusForm.querySelector("fieldset");
+  const pointsForm = byId("loyalty-product-form"), pointsFields = pointsForm.querySelector("fieldset");
+  let pointsProducts = [], defaultPoints = 10;
   const alertDialog = byId("owner-alert-dialog");
   let owner = false, generation = 0, feedbackRequest = 0, couponRequest = 0, page = 0;
   let timer;
@@ -179,6 +181,7 @@
 
   function bonusDates() {
     const schedule = bonusForm.elements.multiplier.value !== "1";
+    bonusForm.elements.every.disabled = !schedule;
     for (const field of [bonusForm.elements.start,bonusForm.elements.end]) { field.required = schedule; field.disabled = !schedule; }
   }
 
@@ -191,6 +194,7 @@
       const info = await CFPremium.bonus();
       if (current!==generation) return;
       bonusForm.elements.multiplier.value = info.loyalty_bonus_multiplier;
+      bonusForm.elements.every.value = info.loyalty_bonus_every;
       bonusForm.elements.start.value = info.loyalty_bonus_start || "";
       bonusForm.elements.end.value = info.loyalty_bonus_end || "";
       bonusDates();
@@ -207,10 +211,64 @@
     if (start && end<start) { status("loyalty-bonus-status","اختر نهاية في يوم البداية أو بعده.",true); return; }
     bonusFields.disabled = true;
     try {
-      await CFPremium.saveBonus({loyalty_bonus_multiplier:multiplier,loyalty_bonus_start:start,loyalty_bonus_end:end});
+      await CFPremium.saveBonus({loyalty_bonus_multiplier:multiplier,loyalty_bonus_start:start,loyalty_bonus_end:end,loyalty_bonus_every:multiplier>1 ? Number(fields.every.value) : 1});
       if (current===generation) status("loyalty-bonus-status",multiplier>1 ? "تم حفظ عرض مضاعفة النقاط." : "تم إيقاف عرض مضاعفة النقاط.");
     } catch { if (current===generation) status("loyalty-bonus-status","تعذّر حفظ العرض.",true); }
     finally { if (current===generation) bonusFields.disabled = false; }
+  };
+
+  function drawPoints() {
+    const product = pointsProducts.find(row=>row.id===pointsForm.elements.target.value);
+    const input = pointsForm.elements.points;
+    input.required = !product;
+    input.value = product ? product.loyalty_points_per_riyal ?? "" : defaultPoints;
+    input.placeholder = product ? String(defaultPoints) : "";
+    byId("loyalty-product-rate-hint").textContent = product
+      ? "اترك الحقل فارغًا لاستخدام المعدل العام: " + formatNumber.format(defaultPoints) + " نقطة لكل ريال."
+      : "يُطبق المعدل العام على الأصناف التي لم تحدد لها معدلًا خاصًا.";
+  }
+  async function loadPoints() {
+    if (!owner) return;
+    const current = generation;
+    pointsFields.disabled = true;
+    status("loyalty-product-status");
+    try {
+      const [menu,rate] = await Promise.all([loadMenu(true),CFPremium.pointsPerRiyal()]);
+      if (current!==generation) return;
+      const target = pointsForm.elements.target;
+      const previous = target.value;
+      pointsProducts = menu.products;
+      defaultPoints = rate;
+      const general = make("option","","المعدل العام"); general.value="";
+      target.replaceChildren(general,...pointsProducts.map(row=>{
+        const option = make("option","",row.name); option.value=row.id; return option;
+      }));
+      if (pointsProducts.some(row=>row.id===previous)) target.value=previous;
+      drawPoints();
+      pointsFields.disabled = false;
+    } catch {
+      if (current===generation) status("loyalty-product-status","تعذّر تحميل معدلات النقاط.",true);
+    }
+  }
+  pointsForm.elements.target.onchange = () => { drawPoints(); status("loyalty-product-status"); };
+  pointsForm.onsubmit = async event => {
+    event.preventDefault();
+    if (!owner || pointsFields.disabled) return;
+    const product = pointsProducts.find(row=>row.id===pointsForm.elements.target.value);
+    const input = pointsForm.elements.points;
+    const rate = input.value ? input.valueAsNumber : null;
+    if ((!product && rate===null) || (rate!==null && (!Number.isInteger(rate) || rate<1 || rate>1000))) return;
+    const current = generation;
+    pointsFields.disabled = true;
+    try {
+      await CFPremium.savePointsPerRiyal(product?.id,rate);
+      if (current!==generation) return;
+      if (product) product.loyalty_points_per_riyal = rate; else defaultPoints = rate;
+      drawPoints();
+      status("loyalty-product-status","تم حفظ معدل النقاط.");
+    } catch {
+      if (current===generation) status("loyalty-product-status","تعذّر حفظ معدل النقاط.",true);
+    } finally { if (current===generation) pointsFields.disabled=false; }
   };
 
   byId("owner-alert-open").onclick = () => { alertDialog.showModal(); refreshCounts(); };
@@ -229,7 +287,7 @@
   byId("feedback-refresh").onclick = () => { loadFeedback(); refreshCounts(); };
   byId("feedback-prev").onclick = () => { page--; loadFeedback(); };
   byId("feedback-next").onclick = () => { page++; loadFeedback(); };
-  for (const [panel,handler] of [["feedback-panel",loadFeedback],["showcase-panel",loadCoupons],["loyalty-panel",loadBonus]]) {
+  for (const [panel,handler] of [["feedback-panel",loadFeedback],["showcase-panel",loadCoupons],["loyalty-panel",()=>{ loadBonus(); loadPoints(); }]]) {
     document.querySelectorAll(`[data-manager-view="${panel}"]`).forEach(control=>control.addEventListener("click",handler));
   }
   window.addEventListener("focus",refreshCounts);
@@ -246,6 +304,7 @@
       if (owner) { refreshCounts(); timer = setInterval(refreshCounts,20000); }
       else {
         page = 0;
+        bonusFields.disabled = pointsFields.disabled = true;
         byId("feedback-list").replaceChildren();
         byId("coupon-list").replaceChildren();
         countBadge("owner-alert-count",0);

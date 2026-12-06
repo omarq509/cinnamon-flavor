@@ -463,7 +463,7 @@
       setSending(true);
       report("cart-error");
       try {
-        await CFSettings.load();
+        await CFSettings.load().catch(() => {});
         if (!CFSettings.enabled()) throw Error("CF_ORDER_DISABLED");
         const selection = redemption;
         const appliedCoupon = coupon;
@@ -481,8 +481,7 @@
           ? "خصم النقاط بانتظار موافقة الموظف. المبلغ بعد الموافقة " + CF.formatPrice.format((totalFor(lines) - (appliedCoupon?.discount || 0) - selection.discount) / 100) + " ريال."
           : "");
         byId("order-track").href = CFOrders.trackingUrl(order.token);
-        CFQuickLoyalty.recordOrder(order.number, details.phone, lines);
-        if (lines.some(item => item.offer_units>0)) await refreshMenu().catch(() => {});
+        try { CFQuickLoyalty.recordOrder(order.number, details.phone, lines); } catch {}
         cart.clear();
         clearPoints();
         CFLoyalty.refreshWallet().catch(() => {});
@@ -494,8 +493,9 @@
         form.reset();
         cartDialog.close();
         updateDock();
-        onStart();
         receipt.showModal();
+        onStart();
+        if (lines.some(item => item.offer_units>0)) refreshMenu().catch(() => {});
       } catch (error) {
         const message = error.message || "";
         if (message.includes("CF_ORDER_DISABLED")) {

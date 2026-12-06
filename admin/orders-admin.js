@@ -235,14 +235,14 @@
     } finally { control.disabled = false; }
   }
   function canAward(order) {
-    return CFLoyalty.settings().enabled && order.phone && CFLoyalty.earned(order.total_halalas) > 0 && !order.loyalty_earned;
+    return CFLoyalty.settings().enabled && order.phone && order.total_halalas > 0 && !order.loyalty_earned;
   }
   function openAward(order) {
     awardOrder = order.number;
     message("loyalty-award-info", "تم تسليم الطلب #" + formatNumber.format(order.number) + ". احتُسبت النقاط على المبلغ المدفوع " +
       money(order.total_halalas) + " ريال.");
     message("loyalty-award-error");
-    awardButton.textContent = "إعطاء " + formatNumber.format(CFLoyalty.earned(order.total_halalas)) + " نقطة";
+    awardButton.textContent = "منح النقاط";
     if (!awardDialog.open) awardDialog.showModal();
     refreshDialogBalance(order.number, awardDialog, "loyalty-award-balance");
   }
@@ -257,8 +257,9 @@
       awardDialog.close();
       await refresh("orders");
       message("orders-notice", "تم منح " + formatNumber.format(points) + " نقطة.");
-    } catch {
-      if (activeSession === session) message("loyalty-award-error", "تعذّر منح النقاط. راجع حالة الطلب وتفعيل البرنامج ثم حاول مجددًا.");
+    } catch (error) {
+      if (activeSession === session) message("loyalty-award-error", error.message?.includes("CF_LOYALTY_INELIGIBLE")
+        ? "المبلغ المدفوع لا يؤهّل هذا الطلب لمنح نقاط." : "تعذّر منح النقاط. راجع حالة الطلب وتفعيل البرنامج ثم حاول مجددًا.");
     } finally { awardButton.disabled = false; }
   });
   awardDialog.addEventListener("close", () => { if (!awardDialog.open) awardOrder = null; });

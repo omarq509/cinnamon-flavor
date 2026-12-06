@@ -124,6 +124,10 @@
     if (!preview) return rpc("cf_set_menu_campaign",{p_id:id,p_enabled:enabled});
     persist(campaignsKey,stored(campaignsKey,[]).map(row=>row.id===id?{...row,enabled}:row));
   }
+  async function deleteCampaign(id) {
+    if (!preview) return rpc("cf_delete_menu_campaign",{p_id:id});
+    persist(campaignsKey,stored(campaignsKey,[]).filter(row=>row.id!==id));
+  }
   function campaignMatches(product,campaign) {
     return campaign.scope==="all" || campaign.category_id===product.category_id || campaign.product_ids.includes(product.id);
   }
@@ -170,5 +174,5 @@
     return {start:days[0].day,end:days[6].day,days,orders:days.reduce((n,d)=>n+d.orders,0),prior_orders:days.reduce((n,d)=>n+d.prior_orders,0),
       products:[...products.values()].sort((a,b)=>b.units-a.units).slice(0,10),offers:[...offers.values()].sort((a,b)=>b.orders-a.orders)};
   }
-  window.CFMenuGrowth={rpc,source,trackSource,offerStamp,previewRemaining,sources,createSource,changeSource,weekly,campaigns,createCampaign,setCampaign,campaignMatches,previewCampaigns,campaignsKey,siteDay};
+  window.CFMenuGrowth={rpc,source,trackSource,offerStamp,previewRemaining,sources,createSource,changeSource,weekly,campaigns,createCampaign,setCampaign,deleteCampaign,campaignMatches,previewCampaigns,campaignsKey,siteDay};
 })();
