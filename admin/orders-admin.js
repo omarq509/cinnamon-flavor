@@ -1,6 +1,7 @@
 "use strict";
 (() => {
   const {make, priceNode, formatNumber} = CF;
+  const {has} = CFStaffAccess;
   const {statusLabels, modes, orderMode, paymentLabels, bucketLabel} = CFOrderCore;
   const byId = id => document.getElementById(id);
   const menu = byId("manager-menu");
@@ -149,6 +150,7 @@
     redemptionOrder = order;
     verified.checked = false;
     applyDiscount.disabled = true;
+    applyDiscount.hidden = verified.closest("label").hidden = !has("loyalty_adjust");
     message("loyalty-confirm-customer", "طلب " + formatNumber.format(order.number) + " · " +
       [order.customer_name, order.phone].filter(Boolean).join(" · "));
     const discount = order.loyalty_requested_discount_halalas;
@@ -168,11 +170,12 @@
     }));
     message("loyalty-confirm-error");
     redemptionDialog.showModal();
-    refreshDialogBalance(order.number, redemptionDialog, "loyalty-confirm-balance", order.loyalty_balance);
+    if (has("loyalty_view") || has("loyalty_adjust")) refreshDialogBalance(order.number, redemptionDialog, "loyalty-confirm-balance", order.loyalty_balance);
+    else message("loyalty-confirm-balance");
   }
 
   async function finishRedemption(accept) {
-    if (!redemptionOrder || completing || (accept && !verified.checked)) return;
+    if (!redemptionOrder || completing || (accept && (!verified.checked || !has("loyalty_adjust")))) return;
     completing = true;
     const order = redemptionOrder, activeSession = session;
     verified.disabled = applyDiscount.disabled = skipDiscount.disabled = cancelDiscount.disabled = true;
@@ -236,7 +239,7 @@
     } finally { control.disabled = false; }
   }
   function canAward(order) {
-    return CFLoyalty.settings().enabled && order.phone && order.total_halalas > 0 && !order.loyalty_earned;
+    return has("loyalty_adjust") && CFLoyalty.settings().enabled && order.phone && order.total_halalas > 0 && !order.loyalty_earned;
   }
   function openAward(order) {
     awardOrder = order.number;
@@ -337,7 +340,7 @@
       if (state.page > 1 && (state.page - 1) * 20 >= result.summary.count) {
         state.page = Math.max(1, Math.ceil(result.summary.count / 20)); return refresh(prefix);
       }
-      if (prefix === "orders") {
+      if (prefix === "orders" && (has("loyalty_view") || has("loyalty_adjust"))) {
         const withPhone = result.rows.filter(order => order.phone);
         const balances = await CFOrders.loyaltyBalances(withPhone.map(order => order.number)).catch(() => ({}));
         if (version !== state.version || currentSession !== session) return;
@@ -551,7 +554,7 @@
     };
   }
   function select(view) {
-    const prefix = view === "invoices-panel" ? "invoices" : "orders";
+    const prefix = view === "invoices-panel" || !has("orders") ? "invoices" : "orders";
     selected = prefix;
     for (const control of viewControls) {
       const active = control.dataset.managerView === view;
@@ -586,6 +589,7 @@
         if (!restricted.open) restricted.showModal();
         return;
       }
+      if (!CFStaffAccess.openPanel(view)) return;
       select(view);
       const heading = byId(view).querySelector("h1, h2");
       if (heading) {
@@ -613,14 +617,14 @@
         byId(prefix + "-filters").reset(); byId(prefix + "-layout").value = states[prefix].layout;
       }
       stopWatch = CFOrders.watch(() => {
-        states[selected].page = 1; refresh(selected);
+        if (has(selected)) { states[selected].page = 1; refresh(selected); }
         if (byId("chart-dialog").open) {
           byId("chart-group").onchange();
         }
       });
       menuToggle.hidden = false;
       select("home-panel");
-      refresh("orders");
+      if (has("orders")) refresh("orders");
     },
     stop() {
       stopWatch?.(); stopWatch = null; session++; chartVersion++; selectedInvoice = null;
