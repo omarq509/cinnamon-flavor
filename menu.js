@@ -5,7 +5,7 @@
   const offerSection = document.querySelector("#offers-section");
   const offerGrid = document.querySelector("#offer-products");
   const offerCount = document.querySelector("#offers-count");
-  let data,selected,checkout,productState;
+  let data,selected,checkout,productState,detailProductId;
   const productDetails = document.querySelector("#product-details-dialog");
   const whatsappLink = document.querySelector("#footer-whatsapp");
   async function refreshWhatsApp() {
@@ -53,9 +53,24 @@
   function temporalState() {
     return data.products.map(product => [offerPrice(product), CF.isSoldOut(product)]).join("|");
   }
+  function offerRemainingText(product) {
+    if (!product?.offer_limit || product.show_offer_remaining === false || CF.isSoldOut(product)) return "";
+    const price = offerPrice(product);
+    const remaining = product.offer_remaining ?? product.offer_limit;
+    if (price === null || remaining <= 0) return "";
+    return "متبقي " + formatNumber.format(remaining) + (price === 0 ? " من العرض المجاني" : " من العرض");
+  }
+  function updateDetailRemaining() {
+    if (!productDetails.open) return;
+    const badge = productDetails.querySelector(".offer-remaining");
+    const product = data.products.find(item => item.id === detailProductId);
+    badge.textContent = offerRemainingText(product);
+    badge.hidden = !badge.textContent;
+  }
   function display() {
     productState = temporalState();
     checkout?.updateDock();
+    updateDetailRemaining();
     const visibleCategories = new Set(data.categories.map(category => category.id));
     const offers = CFSettings.offers.enabled()
       ? data.products.filter(product => visibleCategories.has(product.category_id) && !CF.isSoldOut(product) && offerPrice(product) !== null)
@@ -114,7 +129,8 @@
     }
     const actions = make("div", "product-actions");
     actions.append(productPriceNode(p));
-    if (offerPrice(p) !== null && p.offer_limit) actions.append(make("small","field-hint","متبقي من العرض " + formatNumber.format(p.offer_remaining ?? p.offer_limit)));
+    const remaining = offerRemainingText(p);
+    if (remaining) actions.append(make("small", "field-hint offer-remaining", remaining));
     const add = checkout?.productAction(p, options);
     if (CF.isSoldOut(p)) actions.append(make("span", "badge off", "نفد مؤقتًا"));
     else if (add) actions.append(add);
@@ -126,6 +142,7 @@
     const product = data.products.find(item => item.id === id);
     if (!product || productDetails.open) return;
     CFMenuManagement.activity(id, "view");
+    detailProductId = id;
     document.querySelector("#product-details-title").textContent = product.name;
     const body = document.querySelector("#product-details-body");
     body.replaceChildren();
@@ -149,8 +166,9 @@
         footer.append(action);
       }
     }
-    body.append(footer);
+    body.append(footer, make("p", "field-hint offer-remaining"));
     productDetails.showModal();
+    updateDetailRemaining();
   }
   try {
     if(CF.preview) data = await loadMenu(false);
