@@ -35,6 +35,10 @@
     editing = customer;
     phoneInput.value = customer?.phone || "";
     phoneInput.readOnly = Boolean(customer);
+    const name = byId("customer-name");
+    byId("customer-registration-name").hidden = name.disabled = Boolean(customer);
+    name.required = !customer;
+    name.value = "";
     byId("customer-car-enabled").checked = customer?.car_enabled_manually || false;
     byId("customer-dialog-title").textContent = customer ? "تعديل أهلية الزبون" : "إضافة زبون";
     message("customer-save-error");
@@ -181,10 +185,12 @@
     }
     const current = session;
     const isNew = !editing;
+    const name = byId("customer-name").value.trim();
+    if (isNew && !name) { message("customer-save-error","أدخل اسم الزبون."); return; }
     save.disabled = true;
     message("customer-save-error");
     try {
-      await CFOrders.saveCustomer(phone, byId("customer-car-enabled").checked, isNew);
+      await CFOrders.saveCustomer(phone, byId("customer-car-enabled").checked, isNew, name);
       if (current !== session) return;
       dialog.close();
       if (isNew) {

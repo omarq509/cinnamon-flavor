@@ -70,7 +70,7 @@ window.initBrandingAdmin = ({optimize, previewImage, requireOwner}) => {
       draw();
       status("");
     });
-    form.querySelector(`[data-brand-reset="${name}"]`).addEventListener("click", () => {
+    form.querySelector(`[data-brand-reset="${name}"]`)?.addEventListener("click", () => {
       clearFile(name);
       delete settings[name];
       draw();

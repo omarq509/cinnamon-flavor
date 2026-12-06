@@ -1,10 +1,10 @@
 "use strict";
 (() => {
   const {make,formatNumber,loadMenu,isSoldOut,priceNode} = CF;
-  const {soldOut,performance,auditPage} = CFMenuManagement;
+  const {soldOut,availabilityLabel,availabilityActions,performance,auditPage} = CFMenuManagement;
   const byId = id => document.getElementById(id);
   const time = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Riyadh"});
-  const labels = {name:"الاسم",price:"السعر الأساسي",offer_price:"سعر العرض",offer_start:"بداية العرض",offer_end:"نهاية العرض",offer_days:"أيام العرض",offer_from:"تاريخ بداية العرض",offer_through:"تاريخ نهاية العرض",offer_limit:"حد وحدات العرض",show_offer_remaining:"إظهار الكمية المتبقية",sold_out_until:"النفاد المؤقت",note:"الملاحظة",image:"الصورة",category_id:"القسم",position:"ترتيب الظهور",visible:"الظهور",option_group_ids:"مجموعات الخيارات",mode:"نوع الاختيار",required:"إلزامي",min_select:"أقل عدد خيارات",max_select:"أقصى عدد خيارات",choices:"الخيارات"};
+  const labels = {name:"الاسم",price:"السعر الأساسي",offer_price:"سعر العرض",offer_start:"بداية العرض",offer_end:"نهاية العرض",offer_days:"أيام العرض",offer_from:"تاريخ بداية العرض",offer_through:"تاريخ نهاية العرض",offer_limit:"حد وحدات العرض",show_offer_remaining:"إظهار الكمية المتبقية",sold_out_until:"إيقاف توفر الصنف",note:"الملاحظة",image:"الصورة",category_id:"القسم",position:"ترتيب الظهور",visible:"الظهور",option_group_ids:"مجموعات الخيارات",mode:"نوع الاختيار",required:"إلزامي",min_select:"أقل عدد خيارات",max_select:"أقصى عدد خيارات",choices:"الخيارات"};
   const entities = {cf_menu_products:"صنف",cf_menu_categories:"قسم",cf_option_groups:"مجموعة خيارات"};
   const actions = {INSERT:"إضافة",UPDATE:"تعديل",DELETE:"حذف"};
   const versions = {availability:0,performance:0,audit:0};
@@ -29,14 +29,16 @@
         const row = make("article","admin-row"), detail = make("div","row-main");
         const unavailable = isSoldOut(product);
         detail.append(make("h3","",product.name),make("small","",menu.categories.find(c=>c.id===product.category_id)?.name || ""));
-        if (unavailable) detail.append(make("span","badge off","نفد مؤقتًا"));
-        const control = button(unavailable?"إعادة التوفر":"نفد اليوم",async()=>{
-          control.disabled = true;
-          try { await soldOut(product, !unavailable); await refreshAvailability(); }
+        if (unavailable) detail.append(make("span","badge off",availabilityLabel(product)));
+        const actions = make("div","row-buttons");
+        const controls = availabilityActions(product, (label,mode) => button(label,async()=>{
+          for (const control of controls) control.disabled = true;
+          try { await soldOut(product, mode); await refreshAvailability(); }
           catch { if (request === versions.availability) status.textContent = "تعذّر تحديث توفر الصنف. حاول مجددًا."; }
-          finally { control.disabled = false; }
-        });
-        row.append(detail,control);
+          finally { for (const control of controls) control.disabled = false; }
+        }));
+        actions.append(...controls);
+        row.append(detail,actions);
         return row;
       });
       byId("availability-products").replaceChildren(...rows);
@@ -68,7 +70,7 @@
       const days = ["", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"];
       return document.createTextNode(value.map(day => days[day]).join("، "));
     }
-    if (key === "sold_out_until") return document.createTextNode(time.format(new Date(value)));
+    if (key === "sold_out_until") return document.createTextNode(availabilityLabel({sold_out_until:value}) === "غير متوفر حتى تفعّله" ? "حتى التفعيل اليدوي" : time.format(new Date(value)));
     if (typeof value === "boolean") return document.createTextNode(value ? "نعم" : "لا");
     if (key === "choices") return document.createTextNode(value.map(choice => choice.name + " (" + formatNumber.format(choice.extra_halalas/100) + " ريال" + (choice.visible ? "" : "، مخفي") + ")").join("، ") || "—");
     if (key === "option_group_ids") return document.createTextNode(formatNumber.format(value.length) + " مجموعات");

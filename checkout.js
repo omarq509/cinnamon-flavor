@@ -32,6 +32,10 @@
     const cart = new Map();
     const usePoints = byId("cart-loyalty-toggle");
     const pointsAmount = byId("cart-loyalty-amount");
+    const couponForm = byId("cart-coupon-form");
+    const couponInput = couponForm.elements.code;
+    const couponRemove = byId("cart-coupon-remove");
+    let coupon = null, couponVersion = 0, couponPending = false;
     CFQuickLoyalty.bind();
     CFLoyalty.bindShopper();
     let pointsBalance = null;
@@ -67,7 +71,7 @@
       eligiblePhone = null;
       choices.hidden = choices.disabled = true;
       for (const option of choices.querySelectorAll("input")) option.checked = false;
-      methodTitle.textContent = "رقم جوالك";
+      methodTitle.textContent = "بيانات الطلب";
       methodSubmit.textContent = "متابعة";
       methodSubmit.disabled = false;
       methodFields();
@@ -218,6 +222,7 @@
       missing.forEach(id => cart.delete(id));
       updateDock();
       reviewLines = lines;
+      if (coupon && coupon.lines !== JSON.stringify(lines)) applyCoupon(coupon.code);
       reviewedRate = CFLoyalty.settings().rate;
       updateRedemptionSelection(lines);
       report("cart-pickup", details.mode === "car" ? pickupText(details) : "");
@@ -255,6 +260,59 @@
       if (!cartDialog.open) cartDialog.showModal();
     }
 
+    function couponMessage(message, failed = false) {
+      byId("cart-coupon-status").className = failed ? "error" : "field-hint";
+      report("cart-coupon-status", message);
+    }
+
+    function removeCoupon(message = "") {
+      couponVersion++;
+      couponPending = false;
+      coupon = null;
+      couponRemove.hidden = true;
+      couponMessage(message, Boolean(message));
+      if (details) updateRedemptionSelection(reviewLines);
+    }
+
+    async function applyCoupon(code) {
+      const lines = reviewLines;
+      const version = ++couponVersion;
+      coupon = null;
+      couponPending = true;
+      couponRemove.hidden = true;
+      couponMessage("جارٍ التحقق من الكوبون…");
+      updateRedemptionSelection(lines);
+      try {
+        if (!/^[A-Z0-9_-]{3,24}$/.test(code)) throw Error("CF_COUPON_INVALID");
+        if (!lines.length) throw Error("CF_COUPON_ITEMS");
+        const discount = await CFPremium.quoteCoupon(code, lines);
+        if (version !== couponVersion) return;
+        if (lines !== reviewLines) { applyCoupon(code); return; }
+        if (!discount) throw Error("CF_COUPON_ITEMS");
+        coupon = {code, discount, lines:JSON.stringify(lines)};
+        couponInput.value = code;
+        couponRemove.hidden = false;
+        couponMessage("خصم الكوبون " + CF.formatPrice.format(discount / 100) + " ريال.");
+      } catch (error) {
+        if (version !== couponVersion) return;
+        if (lines !== reviewLines) { applyCoupon(code); return; }
+        couponMessage(error.message?.includes("CF_COUPON_ITEMS") ? "الكوبون لا ينطبق على الأصناف في الطلب."
+          : error.message?.includes("CF_COUPON_INVALID") ? "الكوبون غير صالح أو انتهت مدته." : "تعذّر التحقق من الكوبون. حاول مرة أخرى.", true);
+      } finally {
+        if (version === couponVersion) {
+          couponPending = false;
+          updateRedemptionSelection(reviewLines);
+        }
+      }
+    }
+
+    couponForm.onsubmit = event => {
+      event.preventDefault();
+      if (!sending) applyCoupon(couponInput.value.trim().toUpperCase());
+    };
+    couponInput.addEventListener("input", () => { if (coupon || couponPending) removeCoupon(); });
+    couponRemove.onclick = () => { couponInput.value = ""; removeCoupon(); };
+
     function clearPoints() {
       pointsBalance = null;
       usePoints.checked = false;
@@ -264,7 +322,7 @@
     }
 
     function updateRedemptionSelection(lines) {
-      const total = totalFor(lines);
+      const total = totalFor(lines) - (coupon?.discount || 0);
       const enabled = total > 0 && CFLoyalty.settings().enabled && Boolean(details?.phone);
       const max = Math.min(total, Math.floor(Math.max(pointsBalance ?? 0, 0) * reviewedRate / 100));
       const eligible = enabled && max > 0;
@@ -294,7 +352,7 @@
         ? "الخصم " + CF.formatPrice.format(desired / 100) + " ريال مقابل " + formatNumber.format(CFLoyalty.cost(desired, reviewedRate)) + " نقطة، بعد موافقة الموظف عند التسليم." : "");
       byId("cart-total-label").textContent = valid ? "المبلغ بعد الموافقة على الخصم" : "المبلغ المطلوب";
       byId("cart-total").replaceChildren(priceNode((total - (valid ? desired : 0)) / 100));
-      send.disabled = sending || !lines.length || redemptionInvalid;
+      send.disabled = sending || couponPending || !lines.length || redemptionInvalid;
     }
     usePoints.addEventListener("change", () => {
       if (usePoints.checked) pointsAmount.value = pointsAmount.max;
@@ -321,6 +379,11 @@
       event.preventDefault();
       if (!enabled || methodSubmit.disabled) return;
       report("order-method-error");
+      if (!customerName.value.trim()) {
+        report("order-method-error", "أدخل اسمك للمتابعة.");
+        customerName.focus();
+        return;
+      }
       const cleanPhone = normalizePhone(phone.value);
       if (!/^05[0-9]{8}$/.test(cleanPhone)) {
         report("order-method-error", "أدخل رقم جوال سعودي صحيحًا.");
@@ -346,6 +409,7 @@
       try {
         const carAvailable = await CFOrders.canOrderFromCar(cleanPhone);
         if (version !== lookupVersion || !methodDialog.open || !enabled) return;
+        if (!customerName.value.trim()) { report("order-method-error", "أدخل اسمك للمتابعة."); return; }
         if (!carAvailable) {
           acceptPickup("table", cleanPhone);
           return;
@@ -380,15 +444,16 @@
 
     function setSending(pending) {
       sending = pending;
-      send.disabled = pending || !enabled || cart.size === 0 || redemptionInvalid;
+      send.disabled = pending || couponPending || !enabled || cart.size === 0 || redemptionInvalid;
       send.textContent = pending ? "جارٍ الإرسال…" : "إرسال الطلب";
       closeCart.disabled = pending;
       for (const control of byId("cart-items").querySelectorAll("button")) control.disabled = pending;
       usePoints.disabled = pointsAmount.disabled = pending;
+      for (const control of couponForm.elements) control.disabled = pending;
     }
 
     send.addEventListener("click", async () => {
-      if (sending || !details || !enabled || redemptionInvalid) return;
+      if (sending || couponPending || !details || !enabled || redemptionInvalid) return;
       const {lines, missing} = currentLines();
       if (missing.length || JSON.stringify(lines) !== JSON.stringify(reviewLines)) {
         openCart("تغيّر المنيو. راجع الأصناف والإجمالي ثم أرسل الطلب.");
@@ -401,18 +466,19 @@
         await CFSettings.load();
         if (!CFSettings.enabled()) throw Error("CF_ORDER_DISABLED");
         const selection = redemption;
-        const signature = JSON.stringify([details, lines, selection]);
+        const appliedCoupon = coupon;
+        const signature = JSON.stringify([details, lines, selection, appliedCoupon]);
         if (signature !== requestSignature) {
           requestId = crypto.randomUUID();
           requestSignature = signature;
         }
-        const order = await CFOrders.place(details, lines, totalFor(lines), requestId, selection);
+        const order = await CFOrders.place(details, lines, totalFor(lines), requestId, selection, appliedCoupon);
         const receiptNumber = byId("order-receipt-number");
         receiptNumber.dataset.number = order.number;
         receiptNumber.textContent = "رقم الطلب " + formatNumber.format(order.number);
         byId("order-receipt-pickup").textContent = pickupText(details);
         report("order-receipt-loyalty", selection
-          ? "خصم النقاط بانتظار موافقة الموظف. المبلغ بعد الموافقة " + CF.formatPrice.format((totalFor(lines) - selection.discount) / 100) + " ريال."
+          ? "خصم النقاط بانتظار موافقة الموظف. المبلغ بعد الموافقة " + CF.formatPrice.format((totalFor(lines) - (appliedCoupon?.discount || 0) - selection.discount) / 100) + " ريال."
           : "");
         byId("order-track").href = CFOrders.trackingUrl(order.token);
         CFQuickLoyalty.recordOrder(order.number, details.phone, lines);
@@ -421,6 +487,8 @@
         clearPoints();
         CFLoyalty.refreshWallet().catch(() => {});
         details = null;
+        couponForm.reset();
+        removeCoupon();
         requestId = null;
         requestSignature = "";
         form.reset();
@@ -438,6 +506,8 @@
         } else if (/CF_ORDER_(PRICE_CHANGED|UNAVAILABLE|SOLD_OUT)/.test(message)) {
           try { await refreshMenu(); } catch {}
           openCart("تغيّرت الأسعار أو الخيارات المتاحة. راجع الطلب قبل إعادة الإرسال.");
+        } else if (message.includes("CF_COUPON_")) {
+          removeCoupon("تغيّر الكوبون أو انتهى. طبّقه من جديد أو أكمل بدون كوبون.");
         } else if (message.includes("CF_LOYALTY_RATE_CHANGED") || message.includes("CF_LOYALTY_DISABLED")) {
           try { await CFLoyalty.load(); } catch {}
           openCart("تغيّرت إعدادات النقاط. راجع شرط الاستبدال قبل إعادة الإرسال.");

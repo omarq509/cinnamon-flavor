@@ -126,3 +126,14 @@
 .menu-branding-image input { min-width: 0; max-width: 100%; }
 .menu-branding-image button { margin-top: 8px; }
 @media (max-width: 620px) { .menu-branding-fields { grid-template-columns: minmax(0, 1fr); } }
+
+.premium-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr)); align-items:end; gap:10px; margin-block:10px; }
+.owner-alert-list { display:grid; gap:8px; }
+#owner-alert-open { position:relative; }
+#owner-alert-open .manager-count { position:absolute; inset:-7px auto auto -5px; }
+#feedback-list .admin-row { align-items:start; }
+.feedback-entry-text { white-space:pre-wrap; overflow-wrap:anywhere; margin:.35rem 0; }
+.coupon-products { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:8px; max-height:225px; overflow:auto; }
+#coupon-product-fields { margin-block:12px; min-width:0; }
+#feedback-list-status, #coupon-list-status { margin-block:10px; }
+@media (max-width:520px) { #feedback-list .admin-row { display:flex; flex-direction:column; align-items:stretch; } }

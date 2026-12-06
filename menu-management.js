@@ -19,9 +19,20 @@
     if (error) throw error;
     return data;
   }
+  const manualUntil = "9999-12-31T00:00:00.000Z";
+  function availabilityLabel(product) {
+    return Date.parse(product.sold_out_until) >= Date.parse(manualUntil) ? "غير متوفر حتى تفعّله" : "غير متوفر مؤقتًا";
+  }
+  function availabilityActions(product, makeAction) {
+    return isSoldOut(product) ? [makeAction("إعادة التوفر","available")] : [
+      makeAction("غير متوفر ٢٤ ساعة","24h"), makeAction("غير متوفر حتى أفعّله","manual")
+    ];
+  }
   async function soldOut(product, value) {
-    if (!preview) return rpc("cf_set_menu_sold_out", {p_id:product.id,p_sold_out:value});
-    const until = value ? new Date(Date.parse(localDate(Date.now()) + "T00:00:00+03:00") + 86400000).toISOString() : null;
+    if (!preview) return typeof value === "boolean" ? rpc("cf_set_menu_sold_out",{p_id:product.id,p_sold_out:value})
+      : rpc("cf_set_menu_availability",{p_id:product.id,p_mode:value});
+    const until = value === "manual" ? manualUntil : value === "24h" ? new Date(Date.now()+86400000).toISOString()
+      : value === true ? new Date(Date.parse(localDate(Date.now()) + "T00:00:00+03:00") + 86400000).toISOString() : null;
     changePreviewMenu("products", product.id, {sold_out_until:until});
     return until;
   }
@@ -76,5 +87,5 @@
       carts:activityRows.filter(r => r.product === p.id && r.event === "cart").length,
       orders:orders.filter(r => r.items.some(item => item.product_id === p.id)).length})).sort((a,b) => b.views-a.views || b.orders-a.orders);
   }
-  window.CFMenuManagement = {isSoldOut,soldOut,recordPreviewChange,activity,auditPage,performance};
+  window.CFMenuManagement = {isSoldOut,soldOut,availabilityLabel,availabilityActions,recordPreviewChange,activity,auditPage,performance};
 })();
