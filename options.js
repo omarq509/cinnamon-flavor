@@ -43,7 +43,7 @@
     const priced=priceLine(product,selectedIds,groups);
     const regularBase=Math.round(Number(product.price)*100);
     const regular=regularBase+priced.unit_halalas-priced.base_halalas;
-    const available=product.offer_limit ? Math.max(0,(product.offer_remaining??product.offer_limit)-used) : quantity;
+    const available=product.offer_limit && !CF.campaignOffer(product) ? Math.max(0,(product.offer_remaining??product.offer_limit)-used) : quantity;
     const offerUnits=priced.base_halalas<regularBase ? Math.min(quantity,available) : 0;
     return {...priced,quantity,base_halalas:offerUnits?priced.base_halalas:regularBase,
       unit_halalas:offerUnits?priced.unit_halalas:regular,regular_unit_halalas:regular,offer_units:offerUnits,

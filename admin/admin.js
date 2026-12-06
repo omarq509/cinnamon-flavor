@@ -21,6 +21,7 @@
     CFCustomersAdmin.setOwner(false);
     CFManagementAdmin.setRole(null);
     CFAdminGrowth.setOwner(false);
+    CFAdminCampaigns.setOwner(false);
     $("car-eligibility-fields").disabled = true;
     $("loyalty-settings-fields").disabled = true;
     error("loyalty-settings-error", "");
@@ -33,7 +34,7 @@
     $("statistics-reset-open").disabled = true;
     error("statistics-reset-status", "");
     favoritesReady = false;
-    favoritesToggle.disabled = true;
+    favoritesToggle.disabled = favoritesCount.disabled = saveFavoritesCount.disabled = true;
     $("login").hidden=false;
     $("dashboard").hidden=true;
     $("logout").hidden=true;
@@ -46,6 +47,7 @@
     for (const tab of document.querySelectorAll("[data-staff-tab]")) tab.hidden = identity.role !== "staff";
     CFManagementAdmin.setRole(identity.role);
     CFAdminGrowth.setOwner(identity.role === "owner");
+    CFAdminCampaigns.setOwner(identity.role === "owner");
     CFCustomersAdmin.setOwner(identity.role === "owner");
     $("preview-role-label").hidden = !preview;
     $("preview-sample-orders").hidden = identity.role !== "owner";
@@ -221,28 +223,32 @@
   });
   document.querySelectorAll('[data-manager-view="cafe-contacts-panel"]').forEach(tab => tab.addEventListener("click", loadContacts));
   const favoritesToggle = $("loyalty-favorites-enabled");
+  const favoritesCount = $("loyalty-favorites-count");
+  const saveFavoritesCount = $("favorites-count-save");
   const favoritesStatus = $("favorites-status");
   let favoritesBusy = false;
   let favoritesReady = false;
   function renderFavorites() {
     const enabled = CFLoyalty.settings().favorites;
     favoritesToggle.checked = enabled;
-    favoritesToggle.disabled = favoritesBusy || !favoritesReady || currentUser?.role !== "owner";
+    favoritesToggle.disabled = favoritesCount.disabled = saveFavoritesCount.disabled = favoritesBusy || !favoritesReady || currentUser?.role !== "owner";
     if (!favoritesBusy) favoritesStatus.textContent = !favoritesReady ? "تعذّر تحميل الإعداد."
-      : enabled ? "تظهر الأصناف الأكثر طلبًا في حساب الزبون." : "اقتراحات الأصناف مخفية.";
+      : enabled ? "يظهر حتى " + formatNumber.format(CFLoyalty.settings().favoritesCount) + " أصناف في حساب الزبون." : "اقتراحات الأصناف مخفية.";
   }
-  async function updateFavorites(value) {
+  async function updateFavorites(changes) {
     if (currentUser?.role !== "owner" || favoritesBusy) return;
     const user = currentUser;
     favoritesBusy = true;
-    favoritesToggle.disabled = true;
-    const saving = value !== undefined;
+    favoritesToggle.disabled = favoritesCount.disabled = saveFavoritesCount.disabled = true;
+    const saving = Boolean(changes);
     favoritesStatus.textContent = saving ? "جارٍ الحفظ…" : "جارٍ تحميل الإعداد…";
     error("favorites-error", "");
     try {
-      if (saving) await CFLoyalty.saveFavorites(value);
-      else await CFLoyalty.load();
-      if (currentUser === user) favoritesReady = true;
+      const settings = saving ? await CFLoyalty.saveFavorites(changes) : await CFLoyalty.load();
+      if (currentUser === user) {
+        if (!saving || changes.count !== undefined) favoritesCount.value = settings.favoritesCount;
+        favoritesReady = true;
+      }
     } catch {
       if (currentUser === user) {
         if (!saving) favoritesReady = false;
@@ -256,8 +262,13 @@
   document.querySelectorAll('[data-manager-view="showcase-panel"]').forEach(tab => tab.addEventListener("click", () => {
     loadOffers();
     updateFavorites();
+    CFAdminCampaigns.refresh();
   }));
-  favoritesToggle.addEventListener("change", () => updateFavorites(favoritesToggle.checked));
+  favoritesToggle.addEventListener("change", () => updateFavorites({enabled: favoritesToggle.checked}));
+  $("favorites-count-form").addEventListener("submit", event => {
+    event.preventDefault();
+    updateFavorites({count: favoritesCount.valueAsNumber});
+  });
   CFLoyalty.subscribe(renderFavorites);
   const loyaltyFields = $("loyalty-settings-fields");
   const loyaltyToggle = $("loyalty-enabled");
@@ -350,7 +361,6 @@
   }
   document.querySelectorAll('[data-manager-view="website-settings-panel"]').forEach(tab => tab.addEventListener("click", loadWebsiteSettings));
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});
-  document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>{for(const t of document.querySelectorAll("[data-panel]")){const yes=t===b;t.classList.toggle("current",yes);t.setAttribute("aria-pressed",String(yes));$(t.dataset.panel).hidden=!yes;}CFManagementAdmin.select(b.dataset.panel);CFAdminGrowth.select(b.dataset.panel);});
   document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).close());
   function button(label,kind,action){const b=make("button","btn btn-"+kind,label);b.type="button";b.addEventListener("click",async()=>{b.disabled=true;try{await action();}catch(e){notice(textError(e),true);}finally{b.disabled=false;}});return b;}
   function option(value,label){const o=make("option","",label);o.value=value;return o;}
@@ -362,7 +372,6 @@
   function render(){
     $("metric-products").textContent=formatNumber.format(data.products.length);
     $("metric-visible").textContent=formatNumber.format(data.products.filter(p=>p.visible&&data.categories.some(c=>c.id===p.category_id&&c.visible)).length);
-    $("metric-cats").textContent=formatNumber.format(data.categories.length);
     categoryOptions($("category-filter"),true,$("category-filter").value);
     $("add-product").disabled=!data.categories.length;
     renderProducts();renderCategories();optionsAdmin.render();updateProductSelection();

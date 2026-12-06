@@ -3,9 +3,9 @@
   const {client, preview, formatNumber, normalizePhone} = CF;
   const settingsKey = "cf-loyalty-settings-preview";
   const phoneKey = "cf-loyalty-phone-preview";
-  const columns = "loyalty_enabled,loyalty_halalas_per_100,loyalty_self_service_enabled,loyalty_favorites_enabled";
+  const columns = "loyalty_enabled,loyalty_halalas_per_100,loyalty_self_service_enabled,loyalty_favorites_enabled,loyalty_favorites_count";
   const listeners = new Set();
-  let current = {enabled: false, rate: 300, selfService: false, favorites: true};
+  let current = {enabled: false, rate: 300, selfService: false, favorites: true, favoritesCount: 3};
   let wallet = null;
   let shopper;
   let revision = 0;
@@ -26,19 +26,19 @@
     for (const listener of listeners) listener();
   }
   function updateSettings(settings) {
-    const changed = settings.enabled !== current.enabled || settings.rate !== current.rate || settings.selfService !== current.selfService || settings.favorites !== current.favorites;
+    const changed = settings.enabled !== current.enabled || settings.rate !== current.rate || settings.selfService !== current.selfService || settings.favorites !== current.favorites || settings.favoritesCount !== current.favoritesCount;
     current = settings;
     if (!settings.enabled || !settings.selfService) wallet = null;
     if (changed) notify();
     return settings;
   }
-  const defaults = {enabled: false, rate: 300, selfService: false, favorites: true};
+  const defaults = {enabled: false, rate: 300, selfService: false, favorites: true, favoritesCount: 3};
   function previewSettings() {
     return {...defaults, ...JSON.parse(localStorage.getItem(settingsKey))};
   }
   function settingsFromRow(data) {
     return {enabled: data.loyalty_enabled, rate: data.loyalty_halalas_per_100,
-      selfService: data.loyalty_self_service_enabled, favorites: data.loyalty_favorites_enabled};
+      selfService: data.loyalty_self_service_enabled, favorites: data.loyalty_favorites_enabled, favoritesCount: data.loyalty_favorites_count};
   }
   async function load() {
     const version = ++revision;
@@ -74,8 +74,13 @@
     if (!Number.isInteger(rate) || rate < 1 || rate > 100000) throw Error("CF_LOYALTY_RATE");
     return saveSettings({loyalty_enabled: enabled, loyalty_halalas_per_100: rate}, {enabled, rate});
   }
-  function saveFavorites(favorites) {
-    return saveSettings({loyalty_favorites_enabled: favorites}, {favorites});
+  async function saveFavorites({enabled, count}) {
+    if (count !== undefined) {
+      if (!Number.isInteger(count) || count < 1 || count > 10) throw Error("CF_FAVORITES_COUNT");
+      return saveSettings({loyalty_favorites_count: count}, {favoritesCount: count});
+    }
+    if (typeof enabled !== "boolean") throw Error("CF_FAVORITES_ENABLED");
+    return saveSettings({loyalty_favorites_enabled: enabled}, {favorites: enabled});
   }
   function shopperEnabled() { return current.enabled && current.selfService; }
   async function refreshWallet() {

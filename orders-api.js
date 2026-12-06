@@ -49,19 +49,21 @@
     if (error) throw error;
   }
 
-  async function searchCustomers(query, page) {
+  async function searchCustomers(query, page, sort = "first") {
     if (preview) {
       const rows = new Map();
       const resetAt = CFSettings.statistics.previewReset();
       const inPeriod = value => CFSettings.statistics.includes(value, resetAt);
-      for (const customer of previewCustomers()) rows.set(customer.phone, {order_count: 0, completed_local: 0, lifetime_local: 0, ...customer});
+      for (const customer of previewCustomers()) rows.set(customer.phone, {order_count: 0, completed_local: 0, lifetime_local: 0, delivered_halalas: 0, loyalty_balance: 0, ...customer});
       for (const order of localOrders()) {
         if (!order.phone) continue;
-        const row = rows.get(order.phone) || {phone: order.phone, order_count: 0, completed_local: 0, lifetime_local: 0, car_enabled_manually: false};
+        const row = rows.get(order.phone) || {phone: order.phone, order_count: 0, completed_local: 0, lifetime_local: 0, delivered_halalas: 0, loyalty_balance: 0, car_enabled_manually: false};
+        row.loyalty_balance += (order.loyalty_earned || 0) - (order.loyalty_spent || 0);
         const local = order.mode === "table" && order.status === "delivered";
         if (local) row.lifetime_local++;
         if (inPeriod(order.created_at)) {
           row.order_count++;
+          if (order.status === "delivered") row.delivered_halalas += order.total_halalas;
           if (local) row.completed_local++;
           if (!row.first_order || order.created_at < row.first_order) row.first_order = order.created_at;
           if (!row.last_order || order.created_at > row.last_order) row.last_order = order.created_at;
@@ -73,19 +75,19 @@
         rows.set(order.phone, row);
       }
       const minimum = await CFSettings.carMinimum.load();
-      const matching = [...rows.values()].filter(row => row.phone.includes(query)).sort((a, b) =>
-        Number(!a.first_order) - Number(!b.first_order)
+      const sortField = {points: "loyalty_balance", orders: "order_count", sales: "delivered_halalas"}[sort];
+      const matching = [...rows.values()].filter(row => row.phone.includes(query)).sort((a, b) => (sortField ? b[sortField] - a[sortField] : 0)
+        || Number(!a.first_order) - Number(!b.first_order)
         || (a.first_order || "").localeCompare(b.first_order || "")
         || (a.registered_at || "").localeCompare(b.registered_at || "")
         || a.phone.localeCompare(b.phone));
       return {count: matching.length, statistics_reset_at: resetAt,
         active_count: matching.filter(row => row.order_count || inPeriod(row.registered_at)).length,
         rows: matching.slice((page - 1) * 25, page * 25).map(row => ({
-          ...row, loyalty_balance: previewLoyaltyBalance(row.phone),
-          car_eligible: row.car_enabled_manually || row.lifetime_local >= minimum
+          ...row, car_eligible: row.car_enabled_manually || row.lifetime_local >= minimum
         }))};
     }
-    const {data, error} = await client.rpc("cf_search_customers", {p_query: query, p_page: page});
+    const {data, error} = await client.rpc("cf_search_customers_sorted", {p_query: query, p_page: page, p_sort: sort});
     if (error) throw error;
     return data;
   }
@@ -226,8 +228,9 @@
           const price=CFOptions.quoteLine(product,(item.selections||[]).map(choice=>choice.id),menu.groups,item.quantity,used);
           allocated.set(product.id,used+price.offer_units);
           const stamp=CFMenuGrowth.offerStamp(product);
-          return {product_id:product.id,...price,offer_stamp:product.offer_limit?stamp:null,
-            offer_revision:price.offer_units?JSON.stringify(JSON.parse(stamp).slice(1)):null};
+          const campaign=CF.campaignOffer(product);
+          return {product_id:product.id,...price,offer_stamp:product.offer_limit&&!campaign?stamp:null,
+            offer_revision:price.offer_units?(campaign?.id??JSON.stringify(JSON.parse(stamp).slice(1))):null};
         } catch { throw Error("CF_ORDER_UNAVAILABLE"); }
       });
       const calculated = priced.reduce((sum, item) => sum + CFOptions.lineTotal(item), 0);

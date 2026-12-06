@@ -81,10 +81,10 @@
     photoTrigger=null;
   });
   function temporalState() {
-    return data.products.map(product => [offerPrice(product), CF.isSoldOut(product)]).join("|");
+    return data.products.map(product => [offerPrice(product), CF.isSoldOut(product), CF.campaignOffer(product)?.id]).join("|");
   }
   function offerRemainingText(product) {
-    if (!product?.offer_limit || product.show_offer_remaining === false || CF.isSoldOut(product)) return "";
+    if (!product?.offer_limit || product.show_offer_remaining === false || CF.isSoldOut(product) || CF.campaignOffer(product)) return "";
     const price = offerPrice(product);
     const remaining = product.offer_remaining ?? product.offer_limit;
     if (price === null || remaining <= 0) return "";
@@ -231,7 +231,7 @@
   setInterval(refreshTimedItems, 1000);
   if(CF.preview){
     window.addEventListener("storage", async event => {
-      if(event.key !== CF.previewMenuKey && event.key !== "cinnamon-orders-preview-v1") return;
+      if(event.key !== CF.previewMenuKey && event.key !== "cinnamon-orders-preview-v1" && event.key !== CFMenuGrowth.campaignsKey) return;
       data = await loadMenu(false);
       display();
     });
