@@ -1,22 +1,14 @@
 "use strict";
 (() => {
-  const {make,loadMenu,imageUrl,productPriceNode,formatNumber,preview,client,isSoldOut} = CF;
+  const {make,formatNumber} = CF;
   const service=CFMenuGrowth;
   const byId=id=>document.getElementById(id);
   const date=new Intl.DateTimeFormat("ar-SA-u-ca-gregory",{dateStyle:"medium",timeZone:"Asia/Riyadh"});
   const showDate=value=>date.format(new Date(value+"T12:00:00+03:00"));
-  let owner=false, roleVersion=0, sourceRequest=0, weekRequest=0, weekOffset=0;
-  let menu, draft, imageTools, busy=false;
-  const submit=byId("draft-edit-form").querySelector("button[type=submit]");
+  let owner=false, sourceRequest=0, weekRequest=0, weekOffset=0;
   function status(id,text="") { byId(id).textContent=text; }
   function action(label,fn) {
     const b=make("button","btn btn-secondary",label); b.type="button"; b.onclick=fn; return b;
-  }
-  function choices(input, rows, selected) {
-    input.replaceChildren(...rows.map(row=>{
-      const item=make("option","",row.name); item.value=row.id; return item;
-    }));
-    if (rows.some(row=>row.id===selected)) input.value=selected;
   }
   function sourceLink(code) {
     const url=new URL("../",location.href);
@@ -101,145 +93,16 @@
   byId("weekly-older").onclick=()=>{if(weekOffset<52){weekOffset++;refreshWeekly();}};
   byId("weekly-newer").onclick=()=>{if(weekOffset>0){weekOffset--;refreshWeekly();}};
 
-  function patched(kind,row) {
-    const entry=draft.changes.find(change=>change.kind===kind&&change.id===row.id);
-    return {...row,...entry?.values};
-  }
-  function fillEditor() {
-    const kind=byId("draft-kind").value;
-    const isProduct=kind==="products";
-    const form=byId("draft-edit-form");
-    const row=menu[kind].find(item=>item.id===byId("draft-row").value);
-    form.hidden=!row;
-    if(!row)return;
-    const value=patched(kind,row);
-    byId("draft-name").maxLength=isProduct?100:80;
-    byId("draft-name").value=value.name;
-    byId("draft-position").value=value.position;
-    byId("draft-visible").checked=value.visible;
-    byId("draft-product-fields").hidden=byId("draft-product-fields").disabled=!isProduct;
-    byId("draft-price").required=isProduct;
-    if(isProduct){
-      byId("draft-price").value=value.price;
-      byId("draft-note").value=value.note||"";
-      byId("draft-image").value="";
-      byId("draft-remove-image").checked=false;
-      choices(byId("draft-category"),menu.categories.map(c=>patched("categories",c)),value.category_id);
-    }
-  }
-  function renderDraft() {
-    if(!menu||!draft)return;
-    const kind=byId("draft-kind").value;
-    choices(byId("draft-row"),menu[kind].map(row=>patched(kind,row)),byId("draft-row").value);
-    fillEditor();
-    byId("draft-publish").disabled=busy||!draft.changes.length;
-    byId("draft-discard").disabled=busy||!draft.changes.length;
-    submit.disabled=busy;
-    status("draft-status",draft.changes.length?formatNumber.format(draft.changes.length)+" عناصر في المسودة.":"لا توجد تعديلات محفوظة.");
-  }
-  async function openDraft() {
-    if(!owner)return;
-    const version=roleVersion;
-    status("draft-status","جارٍ تحميل المسودة…");
-    try {
-      const [published,saved]=await Promise.all([loadMenu(true),service.getDraft()]);
-      if(version!==roleVersion)return;
-      menu=published;draft=saved;renderDraft();
-    } catch { if(version===roleVersion)status("draft-status","تعذّر تحميل المسودة."); }
-  }
-  function setBusy(value) {
-    busy=value;submit.disabled=value;
-    byId("draft-publish").disabled=value||!draft?.changes.length;byId("draft-discard").disabled=value||!draft?.changes.length;
-    byId("draft-kind").disabled=byId("draft-row").disabled=value;
-  }
-  function draftError(error) {
-    return error?.message?.includes("CF_DRAFT_CONFLICT") ? "عُدّلت المسودة أو المنيو من مكان آخر. أعد فتح التبويب وراجع التغييرات قبل النشر." : error?.message?.includes("cf_product_offer_price_valid") ? "أحد الأسعار الجديدة أقل من سعر عرض قائم. عدّل سعر العرض أولًا." : "تعذّر حفظ التعديل. راجع البيانات وحاول مجددًا.";
-  }
-  byId("draft-kind").onchange=()=>{if(menu&&draft)renderDraft();};
-  byId("draft-row").onchange=()=>{if(menu&&draft)fillEditor();};
-  byId("draft-edit-form").onsubmit=async event=>{
-    event.preventDefault(); if(!owner||busy||!draft)return;
-    const kind=byId("draft-kind").value,row=menu[kind].find(p=>p.id===byId("draft-row").value);
-    if(!row)return;
-    const version=roleVersion;
-    setBusy(true);
-    let uploaded=null, committed=false;
-    try {
-      const values={name:byId("draft-name").value.trim(),position:byId("draft-position").valueAsNumber,visible:byId("draft-visible").checked};
-      if(kind==="products") {
-        const file=byId("draft-image").files[0];
-        let image=byId("draft-remove-image").checked?null:patched(kind,row).image;
-        if(file) {
-          const blob=await imageTools.optimize(file);
-          if(preview) image=await imageTools.previewImage(blob);
-          else {
-            const path=crypto.randomUUID()+".webp";
-            const {error}=await client.storage.from("cf-menu-images").upload(path,blob,{contentType:"image/webp",cacheControl:"31536000"});
-            if(error)throw error;
-            uploaded=path;image="storage:"+path;
-          }
-        }
-        Object.assign(values,{price:byId("draft-price").valueAsNumber,category_id:byId("draft-category").value,note:byId("draft-note").value.trim()||null,image:image??null});
-        if(row.offer_price!==null&&row.offer_price!==undefined&&values.price<=Number(row.offer_price))throw Error("cf_product_offer_price_valid");
-      }
-      if(version!==roleVersion)return;
-      const old=draft.changes.find(x=>x.kind===kind&&x.id===row.id);
-      const base=Object.fromEntries(Object.keys(values).map(k=>[k,old && Object.hasOwn(old.base,k) ? old.base[k] : row[k]??null]));
-      const patch=Object.fromEntries(Object.entries(values).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(base[k])));
-      const updates=draft.changes.filter(x=>x.kind!==kind||x.id!==row.id);
-      if(Object.keys(patch).length)updates.push({kind,id:row.id,base,values:patch});
-      const saved=await service.saveDraft(draft.revision,updates);
-      committed=true;
-      if(version!==roleVersion)return;
-      draft=saved;
-      renderDraft();
-    } catch(error){if(version===roleVersion)status("draft-status",draftError(error));}
-    finally {
-      if(uploaded&&!committed)try{await client.storage.from("cf-menu-images").remove([uploaded]);}catch{}
-      if(version===roleVersion)setBusy(false);
+  window.CFAdminGrowth={
+    setOwner(value) {
+      owner=value;
+      sourceRequest++;
+      weekRequest++;
+      for (const id of ["sources-list","weekly-report"]) byId(id).replaceChildren();
+    },
+    select(panel) {
+      if (panel==="menu-sources-panel") refreshSources();
+      if (panel==="menu-weekly-panel") refreshWeekly();
     }
   };
-  byId("draft-discard").onclick=async()=>{
-    if(!owner||!draft?.changes.length||!confirm("إلغاء تعديلات المسودة؟"))return;
-    setBusy(true);
-    try{draft=await service.saveDraft(draft.revision,[]);renderDraft();}
-    catch(error){status("draft-status",draftError(error));}
-    finally{setBusy(false);}
-  };
-  byId("draft-publish").onclick=async()=>{
-    if(!owner||!draft?.changes.length||busy)return;
-    setBusy(true);
-    try{
-      const count=await service.publishDraft(draft.revision);
-      await openDraft();
-      status("draft-status","تم نشر تعديلات "+formatNumber.format(count)+" عناصر.");
-      window.dispatchEvent(new Event("cf-menu-published"));
-    }catch(error){status("draft-status",draftError(error));}
-    finally{setBusy(false);}
-  };
-  byId("draft-preview-button").onclick=()=>{
-    if(!owner||!menu||!draft)return;
-    const content=byId("draft-preview-content");
-    const products=menu.products.map(p=>patched("products",p)).filter(p=>p.visible).sort((a,b)=>a.position-b.position);
-    const categories=menu.categories.map(c=>patched("categories",c)).filter(c=>c.visible).sort((a,b)=>a.position-b.position);
-    const header=make("div","draft-preview-heading","سينامون فليفر");
-    content.replaceChildren(header,...categories.map(category=>{
-      const section=make("section","draft-preview-section");section.append(make("h3","",category.name));
-      for(const product of products.filter(p=>p.category_id===category.id)){
-        const item=make("article","draft-preview-card"),url=imageUrl(product.image);
-        if(url){const img=make("img");img.src=url;img.alt="";item.append(img);}
-        const text=make("div");text.append(make("strong","",product.name));
-        if(product.note)text.append(make("small","",product.note));
-        text.append(productPriceNode(product));
-        if(isSoldOut(product))text.append(make("span","badge off","نفد مؤقتًا"));
-        item.append(text);section.append(item);
-      }
-      return section;
-    }));
-    byId("draft-preview").showModal();
-  };
-  window.CFAdminGrowth={setOwner(value){owner=value;roleVersion++;sourceRequest++;weekRequest++;menu=null;draft=null;setBusy(false);
-    for(const id of ["sources-list","weekly-report","draft-preview-content"])byId(id).replaceChildren();},
-    setImageTools(tools){imageTools=tools;},
-    select(panel){if(panel==="menu-draft-panel")openDraft();if(panel==="menu-sources-panel")refreshSources();if(panel==="menu-weekly-panel")refreshWeekly();}};
 })();

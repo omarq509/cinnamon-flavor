@@ -459,8 +459,6 @@
       return result;
     }finally{bitmap.close();}
   }
-  CFAdminGrowth.setImageTools({optimize,previewImage});
-  window.addEventListener("cf-menu-published",()=>reload("تم تحديث المنيو المنشور.").catch(err=>notice(textError(err),true)));
   $("product-form").onsubmit=async e=>{
     e.preventDefault();setBusy(e.target,true);error("product-error","");
     let uploaded=null,committed=false;

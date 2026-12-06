@@ -109,29 +109,5 @@
     return {start:days[0].day,end:days[6].day,days,orders:days.reduce((n,d)=>n+d.orders,0),prior_orders:days.reduce((n,d)=>n+d.prior_orders,0),
       products:[...products.values()].sort((a,b)=>b.units-a.units).slice(0,10),offers:[...offers.values()].sort((a,b)=>b.orders-a.orders)};
   }
-  const draftKey="cf-menu-draft-preview";
-  async function getDraft() {
-    return preview ? stored(draftKey,{revision:0,changes:[]}) : rpc("cf_get_menu_draft");
-  }
-  async function saveDraft(revision,changes) {
-    if (!preview) return rpc("cf_save_menu_draft",{p_revision:revision,p_changes:changes});
-    if ((await getDraft()).revision!==revision) throw Error("CF_DRAFT_CONFLICT");
-    const result={revision:revision+1,changes};
-    persist(draftKey,result);
-    return result;
-  }
-  async function publishDraft(revision) {
-    if (!preview) return rpc("cf_publish_menu_draft",{p_revision:revision});
-    const draft=await getDraft();
-    if (draft.revision!==revision) throw Error("CF_DRAFT_CONFLICT");
-    const menu=await CF.loadMenu(true);
-    for (const entry of draft.changes) {
-      const row=menu[entry.kind].find(p=>p.id===entry.id);
-      if (!row || Object.keys(entry.values).some(k=>JSON.stringify(row[k]??null)!==JSON.stringify(entry.base[k]))) throw Error("CF_DRAFT_CONFLICT");
-    }
-    for (const entry of draft.changes) CF.changePreviewMenu(entry.kind,entry.id,entry.values);
-    await saveDraft(revision,[]);
-    return draft.changes.length;
-  }
-  window.CFMenuGrowth={rpc,source,trackSource,offerStamp,previewRemaining,sources,saveSource,weekly,getDraft,saveDraft,publishDraft};
+  window.CFMenuGrowth={rpc,source,trackSource,offerStamp,previewRemaining,sources,saveSource,weekly};
 })();

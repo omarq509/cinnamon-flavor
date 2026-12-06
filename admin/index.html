@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#253722">
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css?build=menu-growth-1">
+<link rel="stylesheet" href="../style.css?build=menu-growth-2">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
@@ -17,15 +17,15 @@
 <script defer src="../orders-core.js?build=shift-toggle-1"></script>
 <script defer src="../orders-api.js?build=menu-growth-1"></script>
 <script defer src="../loyalty.js?build=menu-growth-1"></script>
-<script defer src="../menu-growth.js?build=menu-growth-1"></script>
+<script defer src="../menu-growth.js?build=menu-growth-2"></script>
 <script defer src="../vendor/qrcode-generator.js"></script>
-<script defer src="growth-admin.js?build=menu-growth-1"></script>
+<script defer src="growth-admin.js?build=menu-growth-2"></script>
 <script defer src="../menu-management.js?build=offer-calendar-1"></script>
-<script defer src="management-admin.js?build=menu-growth-1"></script>
-<script defer src="orders-admin.js?build=menu-growth-1"></script>
+<script defer src="management-admin.js?build=menu-growth-2"></script>
+<script defer src="orders-admin.js?build=menu-growth-2"></script>
 <script defer src="options-admin.js?build=shift-toggle-1"></script>
 <script defer src="customers-admin.js?build=loyalty-2"></script>
-<script defer src="admin.js?build=menu-growth-1"></script>
+<script defer src="admin.js?build=menu-growth-2"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top">
@@ -207,7 +207,7 @@
     <section id="management-panel" hidden>
       <div class="dash-heading"><div><h1>إدارة المنيو</h1><p class="subtle">الأصناف والأسعار والأقسام</p></div></div>
 <div class="metrics"><div class="metric"><strong id="metric-products">—</strong><span>الأصناف</span></div><div class="metric"><strong id="metric-visible">—</strong><span>المتاحة</span></div><div class="metric"><strong id="metric-cats">—</strong><span>الأقسام</span></div></div>
-<div class="dash-tabs" aria-label="أقسام الإدارة"><button class="btn btn-secondary current" data-panel="products-panel" aria-pressed="true">المنتجات</button><button class="btn btn-secondary" data-panel="categories-panel" aria-pressed="false">الأقسام</button><button class="btn btn-secondary" data-panel="options-panel" aria-pressed="false">خيارات المنتجات</button><button class="btn btn-secondary" data-panel="menu-performance-panel" aria-pressed="false">أداء الأصناف</button><button class="btn btn-secondary" data-panel="menu-audit-panel" aria-pressed="false">سجل التعديلات</button><button class="btn btn-secondary" data-panel="menu-draft-panel" aria-pressed="false">مسودة المنيو</button><button class="btn btn-secondary" data-panel="menu-sources-panel" aria-pressed="false">مصادر QR</button><button class="btn btn-secondary" data-panel="menu-weekly-panel" aria-pressed="false">التقرير الأسبوعي</button></div>
+<div class="dash-tabs" aria-label="أقسام الإدارة"><button class="btn btn-secondary current" data-panel="products-panel" aria-pressed="true">المنتجات</button><button class="btn btn-secondary" data-panel="categories-panel" aria-pressed="false">الأقسام</button><button class="btn btn-secondary" data-panel="options-panel" aria-pressed="false">خيارات المنتجات</button><button class="btn btn-secondary" data-panel="menu-performance-panel" aria-pressed="false">أداء الأصناف</button><button class="btn btn-secondary" data-panel="menu-audit-panel" aria-pressed="false">سجل التعديلات</button><button class="btn btn-secondary" data-panel="menu-sources-panel" aria-pressed="false">مصادر QR</button><button class="btn btn-secondary" data-panel="menu-weekly-panel" aria-pressed="false">التقرير الأسبوعي</button></div>
 <section id="products-panel" class="panel">
 <div class="panel-title"><h2>المنتجات</h2><button id="add-product" class="btn btn-primary">+ إضافة منتج</button></div>
 <div class="filter-row"><input class="search" id="search" type="search" placeholder="ابحث عن اسم منتج..." aria-label="بحث عن منتج"><select id="category-filter" aria-label="تصفية حسب القسم"></select></div>
@@ -233,28 +233,9 @@
   <p id="menu-audit-status" role="status"></p><div id="menu-audit-rows" class="admin-list"></div>
   <button type="button" id="more-menu-audit" class="btn btn-secondary" hidden>تحميل المزيد</button>
 </section>
-<section id="menu-draft-panel" class="panel" hidden>
-  <div class="panel-title"><h2>مسودة المنيو</h2></div>
-  <div class="draft-toolbar"><label class="field">تعديل<select id="draft-kind"><option value="products">الأصناف</option><option value="categories">الأقسام</option></select></label>
-    <label class="field">العنصر<select id="draft-row"></select></label></div>
-  <form id="draft-edit-form">
-    <div class="draft-toolbar"><label class="field">الاسم<input id="draft-name" maxlength="100" required></label><label class="field">ترتيب العرض<input id="draft-position" type="number" min="0" max="99999" step="1" required></label></div>
-    <fieldset id="draft-product-fields"><legend>بيانات الصنف</legend><div class="draft-toolbar">
-      <label class="field">السعر<input id="draft-price" type="number" min="0" max="99999" step="0.01"></label>
-      <label class="field">القسم<select id="draft-category"></select></label></div>
-      <label class="field">ملاحظة<textarea id="draft-note" maxlength="250" rows="2"></textarea></label>
-      <label class="field">تغيير الصورة<input id="draft-image" type="file" accept="image/jpeg,image/png,image/webp"></label>
-      <label class="flex-field"><input id="draft-remove-image" type="checkbox">إزالة الصورة</label>
-    </fieldset>
-    <label class="field flex-field"><input id="draft-visible" type="checkbox">ظاهر في المنيو</label>
-    <button type="submit" class="btn btn-secondary">حفظ في المسودة</button>
-  </form>
-  <div class="draft-action-bar"><button type="button" id="draft-preview-button" class="btn btn-secondary">معاينة الجوال</button><button type="button" id="draft-discard" class="btn btn-secondary">إلغاء كل تعديلات المسودة</button><button type="button" id="draft-publish" class="btn btn-primary">نشر التعديلات</button></div>
-  <p id="draft-status" role="status"></p>
-</section>
 <section id="menu-sources-panel" class="panel" hidden>
   <div class="panel-title"><h2>مصادر QR</h2><label class="field">الفترة<select id="source-days"><option value="7">٧ أيام</option><option value="30">٣٠ يومًا</option><option value="90">٩٠ يومًا</option></select></label></div>
-  <form id="source-form" class="draft-toolbar"><label class="field">اسم المصدر<input id="source-name" maxlength="80" required></label><label class="field">رمز الرابط بالإنجليزية<input id="source-code" dir="ltr" pattern="[a-z0-9][a-z0-9\-]{0,39}" maxlength="40" placeholder="branch-door" required></label><button type="submit" class="btn btn-primary">حفظ المصدر</button></form>
+  <form id="source-form" class="source-toolbar"><label class="field">اسم المصدر<input id="source-name" maxlength="80" required></label><label class="field">رمز الرابط بالإنجليزية<input id="source-code" dir="ltr" pattern="[a-z0-9][a-z0-9\-]{0,39}" maxlength="40" placeholder="branch-door" required></label><button type="submit" class="btn btn-primary">حفظ المصدر</button></form>
   <p class="field-hint">تُحسب الزيارة مرة لكل متصفح ومصدر في اليوم. يُربط الطلب بالمصدر المستخدم في جلسة التصفح.</p>
   <p id="sources-status" role="status"></p><div id="sources-list" class="admin-list"></div>
 </section>
@@ -297,7 +278,6 @@
     </nav>
   </div>
 </dialog>
-<dialog id="draft-preview" class="dialog" aria-labelledby="draft-preview-title"><div class="dialog-head"><h2 id="draft-preview-title">معاينة المنيو على الجوال</h2><button type="button" data-close="draft-preview" aria-label="إغلاق">×</button></div><div id="draft-preview-content"></div></dialog>
 <dialog id="source-qr-dialog" class="dialog" aria-labelledby="source-qr-title"><div class="dialog-head"><h2 id="source-qr-title"></h2><button type="button" data-close="source-qr-dialog" aria-label="إغلاق">×</button></div><canvas id="source-qr-canvas" class="source-qr-canvas" aria-label="رمز QR للمصدر"></canvas><a id="source-qr-download" class="btn btn-primary" download>تنزيل QR</a></dialog>
 <dialog id="customer-dialog" class="dialog" aria-labelledby="customer-dialog-title">
   <form id="customer-form">
