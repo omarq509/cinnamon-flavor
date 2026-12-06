@@ -405,6 +405,7 @@
         byId("order-receipt-pickup").textContent = pickupText(details);
         byId("order-track").href = CFOrders.trackingUrl(order.token);
         CFOrders.rememberTracking(order.token);
+        CFQuickLoyalty.recordOrder(order.number, details.phone, lines);
         cart.clear();
         selectedForPoints.clear();
         CFLoyalty.refreshWallet().catch(() => {});
