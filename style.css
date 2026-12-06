@@ -740,3 +740,12 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 .intro-art > [data-brand-text="caption"] { max-width: calc(100% - 24px); overflow-wrap: anywhere; }
 .intro .logo { max-height: 205px; object-fit: contain; }
 .foot > [data-brand-image="footerLogo"] { max-height: 82px; object-fit: contain; }
+
+.footer-cafe-actions { display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px; }
+.footer-cafe-actions .btn { min-height:44px; }
+.feedback-fields { display:grid; gap:12px; border:0; margin:0; padding:0; min-width:0; }
+.feedback-fields [hidden], .cart-coupon [hidden] { display:none; }
+.feedback-fields button { justify-self:start; }
+.cart-coupon { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:8px; margin-block:14px; }
+.cart-coupon > div { display:flex; gap:6px; flex-wrap:wrap; }
+.cart-coupon > p { grid-column:1/-1; margin:0; }

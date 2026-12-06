@@ -19,6 +19,7 @@
   function showLogin(){
     currentUser=null;
     branding.setOwner(false);
+    CFAdminPremium.setOwner(false);
     CFOrdersAdmin.stop();
     CFCustomersAdmin.setOwner(false);
     CFManagementAdmin.setRole(null);
@@ -49,6 +50,7 @@
     for (const tab of document.querySelectorAll("[data-staff-tab]")) tab.hidden = identity.role !== "staff";
     CFManagementAdmin.setRole(identity.role);
     branding.setOwner(identity.role === "owner");
+    CFAdminPremium.setOwner(identity.role === "owner");
     CFAdminGrowth.setOwner(identity.role === "owner");
     CFAdminCampaigns.setOwner(identity.role === "owner");
     CFCustomersAdmin.setOwner(identity.role === "owner");
@@ -264,9 +266,15 @@
   }
   document.querySelectorAll('[data-manager-view="showcase-panel"]').forEach(tab => tab.addEventListener("click", () => {
     loadOffers();
-    updateFavorites();
     CFAdminCampaigns.refresh();
+    const field = $("schedule-product");
+    field.replaceChildren(...data.products.map(product=>option(product.id,product.name)));
+    $("schedule-product-open").disabled = !data.products.length;
   }));
+  $("schedule-product-open").onclick = () => {
+    const product = data.products.find(row=>row.id===$("schedule-product").value);
+    if (currentUser?.role==="owner" && product) openProduct(product,true);
+  };
   favoritesToggle.addEventListener("change", () => updateFavorites({enabled: favoritesToggle.checked}));
   $("favorites-count-form").addEventListener("submit", event => {
     event.preventDefault();
@@ -315,7 +323,7 @@
       if (user === currentUser) loyaltyFields.disabled = false;
     }
   });
-  document.querySelectorAll('[data-manager-view="loyalty-panel"]').forEach(tab => tab.addEventListener("click", loadLoyaltySettings));
+  document.querySelectorAll('[data-manager-view="loyalty-panel"]').forEach(tab => tab.addEventListener("click", () => { loadLoyaltySettings(); updateFavorites(); }));
   const resetDialog = $("statistics-reset-dialog");
   const resetConfirm = $("statistics-reset-confirm");
   const resetCancel = $("statistics-reset-cancel");
@@ -407,7 +415,7 @@
         main.append(make("small", "", "عرض مجدول · " + description.filter(Boolean).join(" · ")));
       }
       if (p.offer_limit) main.append(make("small", "", "حد العرض " + formatNumber.format(p.offer_limit) + " · المتبقي " + formatNumber.format(p.offer_remaining ?? p.offer_limit)));
-      if (isSoldOut(p)) main.append(make("span", "badge off", "نفد مؤقتًا"));
+      if (isSoldOut(p)) main.append(make("span", "badge off", CFMenuManagement.availabilityLabel(p)));
       const actions=make("div","row-buttons");
       actions.append(button("تعديل","secondary",()=>openProduct(p)),
         button(configuredOfferPrice(p) === null ? "إضافة عرض" : "تعديل العرض", "secondary", () => openProduct(p, true)),
@@ -417,10 +425,11 @@
         if(!confirm("حذف "+p.name+"؟"))return;
         await saveEntry("products",p.id,null);await reload("تم حذف المنتج.");
       }));
-      if (p.visible && c?.visible) actions.prepend(button(isSoldOut(p)?"إعادة التوفر":"نفد اليوم", "secondary", async () => {
-        await CFMenuManagement.soldOut(p, !isSoldOut(p));
-        await reload("تم تحديث توفر الصنف.");
-      }));
+      if (p.visible && c?.visible) actions.prepend(...CFMenuManagement.availabilityActions(p, (label, mode) =>
+        button(label, "secondary", async () => {
+          await CFMenuManagement.soldOut(p, mode);
+          await reload("تم تحديث توفر الصنف.");
+        })));
       row.append(img,main,actions);return row;
     });
     $("product-list").replaceChildren(...rows);

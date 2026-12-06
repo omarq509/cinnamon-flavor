@@ -377,7 +377,9 @@
     byId("invoice-title").textContent = (cashier ? "إيصال بيع #" : "فاتورة طلب #") + formatNumber.format(order.number);
     const entries = [["الإنشاء بتوقيت السعودية", dates.format(new Date(order.created_at))],
       [cashier ? "المصدر" : "الاستلام", orderMode(order)], ["الحالة", statusLabels[order.status]]];
+    if (order.customer_name) entries.push(["الاسم",order.customer_name]);
     if (order.phone) entries.push(["رقم الجوال", order.phone]);
+    if (order.coupon_code) entries.push(["كوبون الخصم",order.coupon_code + " · خصم " + money(order.coupon_discount_halalas) + " ريال"]);
     if (order.loyalty_spent) entries.push(["النقاط المستبدلة", formatNumber.format(order.loyalty_spent) + " نقطة · خصم " + money(order.loyalty_discount_halalas) + " ريال"]);
     if (order.loyalty_earned) entries.push(["النقاط الممنوحة", formatNumber.format(order.loyalty_earned) + " نقطة"]);
     if (order.loyalty_requested_points > 0 && !order.loyalty_spent) entries.push(["طلب خصم النقاط",

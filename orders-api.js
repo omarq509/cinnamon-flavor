@@ -36,16 +36,18 @@
     return data === true;
   }
 
-  async function saveCustomer(phone, manuallyEnabled, isNew) {
+  async function saveCustomer(phone, manuallyEnabled, isNew, name) {
     if (preview) return lockedWrite(() => {
       const rows = previewCustomers();
       const old = rows.find(row => row.phone === phone);
       if (old && isNew) throw Error("CF_CUSTOMER_EXISTS");
       if (old) old.car_enabled_manually = manuallyEnabled;
-      else rows.push({phone, car_enabled_manually: manuallyEnabled, registered_at: new Date().toISOString()});
+      else rows.push({phone, name, car_enabled_manually: manuallyEnabled, registered_at: new Date().toISOString()});
       localStorage.setItem(customerKey, JSON.stringify(rows));
     });
-    const {error} = await client.rpc("cf_save_customer", {p_phone: phone, p_car_enabled_manually: manuallyEnabled, p_new: isNew});
+    const fields = {p_phone:phone,p_car_enabled_manually:manuallyEnabled};
+    const {error} = isNew && name ? await client.rpc("cf_register_named_customer",{...fields,p_name:name})
+      : await client.rpc("cf_save_customer",{...fields,p_new:isNew});
     if (error) throw error;
   }
 
@@ -188,14 +190,14 @@
       const rows = localOrders(), order = rows.find(row => row.number === number);
       if (!order?.phone || order.status !== "delivered" || order.total_halalas < 10) throw Error("CF_LOYALTY_INELIGIBLE");
       if (!order.loyalty_earned) {
-        order.loyalty_earned = CFLoyalty.earned(order.total_halalas);
+        order.loyalty_earned = CFLoyalty.earned(order.total_halalas) * (order.loyalty_multiplier || 1);
         saveOrders(rows);
       }
       return order.loyalty_earned;
     });
   }
 
-  function placePreview(details, items, total, requestId, redemption) {
+  function placePreview(details, items, total, requestId, redemption, coupon) {
     return lockedWrite(async () => {
       const orders = localOrders();
       const existing = orders.find(order => order.request_id === requestId);
@@ -235,13 +237,16 @@
       });
       const calculated = priced.reduce((sum, item) => sum + CFOptions.lineTotal(item), 0);
       if (calculated !== total) throw Error("CF_ORDER_PRICE_CHANGED");
+      const couponDiscount = coupon ? await CFPremium.quoteCoupon(coupon.code, priced) : 0;
+      if (coupon && (!couponDiscount || couponDiscount !== coupon.discount)) throw Error("CF_COUPON_CHANGED");
+      const payable = total - couponDiscount;
       let requestedPoints = 0, requestedDiscount = 0;
       if (redemption) {
         const settings = await CFLoyalty.load();
         if (!settings.enabled) throw Error("CF_LOYALTY_DISABLED");
         if (settings.rate !== redemption.rate) throw Error("CF_LOYALTY_RATE_CHANGED");
         if (!details.customer_name?.trim() || !/^05[0-9]{8}$/.test(details.phone) ||
-            !Number.isInteger(redemption.discount) || redemption.discount < 1 || redemption.discount > total) {
+            !Number.isInteger(redemption.discount) || redemption.discount < 1 || redemption.discount > payable) {
           throw Error("CF_ORDER_DETAILS");
         }
         requestedDiscount = redemption.discount;
@@ -250,7 +255,9 @@
       const number = orders.reduce((max, order) => Math.max(max, order.number), 0) + 1;
       const token = crypto.randomUUID(), now = new Date().toISOString();
       orders.unshift({...details, menu_source:details.source==="cashier"?null:CFMenuGrowth.source(), request_id: requestId, tracking_token: token, number,
-        created_at: now, status: "new", version: 1, items: priced, total_halalas: total, loyalty_spent: 0, loyalty_discount_halalas: 0,
+        created_at: now, status: "new", version: 1, items: priced, total_halalas: payable,
+        coupon_code:coupon?.code || null, coupon_discount_halalas:couponDiscount, loyalty_multiplier:window.CFPremium?.previewMultiplier(Date.parse(now)) || 1,
+        loyalty_spent: 0, loyalty_discount_halalas: 0,
         loyalty_requested_points: requestedPoints, loyalty_requested_discount_halalas: requestedDiscount,
         history: [{status: "new", at: now, actor: details.source === "cashier" ? "الكاشير" : "الزبون"}]});
       saveOrders(orders);
@@ -264,10 +271,11 @@
     }));
   }
 
-  async function place(details, items, total, requestId, redemption) {
+  async function place(details, items, total, requestId, redemption, coupon) {
+    if (!details.customer_name?.trim()) throw Error("CF_ORDER_DETAILS");
     if (preview) {
       if (!CFSettings.enabled()) throw Error("CF_ORDER_DISABLED");
-      return placePreview(details, items, total, requestId, redemption);
+      return placePreview(details, items, total, requestId, redemption, coupon);
     }
     if (!client) throw Error("تعذّر الاتصال بخدمة الطلبات. حاول مرة أخرى.");
     const args = {
@@ -275,9 +283,10 @@
       p_plate: details.plate, p_car_model: details.car_model,
       p_items: orderItems(items), p_total_halalas: total, p_source:CFMenuGrowth.source()
     };
-    const rpc = redemption ? "cf_place_order_with_loyalty_request" : "cf_place_menu_order";
-    const loyaltyArgs = redemption ? {p_discount_halalas: redemption.discount, p_rate: redemption.rate} : {};
-    const {data, error} = await client.rpc(rpc, {...args, p_name: details.customer_name || null, ...loyaltyArgs});
+    const {data, error} = await client.rpc("cf_place_premium_menu_order", {
+      ...args, p_name:details.customer_name, p_coupon:coupon?.code || null, p_coupon_discount:coupon?.discount || 0,
+      p_points_discount:redemption?.discount || 0, p_rate:redemption?.rate ?? null
+    });
     if (error) throw error;
     return data;
   }
@@ -344,7 +353,7 @@
 
   async function get(number) {
     if (preview) return localOrders().find(order => order.number === number);
-    const {data, error} = await client.from("cf_orders").select("number,created_at,mode,phone,plate,car_model,table_number,status,items,total_halalas,version,history,source,payment_method,customer_name,loyalty_earned,loyalty_spent,loyalty_discount_halalas,loyalty_requested_points,loyalty_requested_discount_halalas").eq("number", number).maybeSingle();
+    const {data, error} = await client.from("cf_orders").select("number,created_at,mode,phone,plate,car_model,table_number,status,items,total_halalas,version,history,source,payment_method,customer_name,loyalty_earned,loyalty_spent,loyalty_discount_halalas,loyalty_requested_points,loyalty_requested_discount_halalas,coupon_code,coupon_discount_halalas").eq("number", number).maybeSingle();
     if (error) throw error;
     return data;
   }

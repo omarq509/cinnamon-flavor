@@ -163,7 +163,7 @@
     const remaining = offerRemainingText(p);
     if (remaining) actions.append(make("small", "field-hint offer-remaining", remaining));
     const add = checkout?.productAction(p, options);
-    if (CF.isSoldOut(p)) actions.append(make("span", "badge off", "نفد مؤقتًا"));
+    if (CF.isSoldOut(p)) actions.append(make("span", "badge off", "غير متوفر"));
     else if (add) actions.append(add);
     body.append(text, actions);
     card.append(body);
@@ -191,7 +191,7 @@
     const price = make("div", "detail-current-price");
     price.append(productPriceNode(product));
     footer.append(price);
-    if (CF.isSoldOut(product)) footer.append(make("span", "badge off", "نفد مؤقتًا"));
+    if (CF.isSoldOut(product)) footer.append(make("span", "badge off", "غير متوفر"));
     else {
       const action = checkout?.productAction(product, groups);
       if (action) {
