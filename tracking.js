@@ -12,6 +12,8 @@
   const number = byId("tracking-number");
   const review = byId("tracking-review-panel");
   const reviewLink = byId("tracking-review-link");
+  const brew = byId("tracking-brew");
+  const menuUrl = new URL("./", location.href).href;
   const refreshButton = byId("tracking-refresh");
   const copy = byId("tracking-copy");
   let order = null;
@@ -21,6 +23,7 @@
 
   function state(key, title, description = "") {
     content.dataset.state = key;
+    brew.dataset.stage = key;
     byId("tracking-status").textContent = title;
     byId("tracking-description").textContent = description;
   }
@@ -36,9 +39,15 @@
     reviewBusy = true;
     try {
       const url = await CFSettings.contacts.loadReview();
-      if (url) reviewLink.href = url;
-      else reviewLink.removeAttribute("href");
-      review.hidden = !url;
+      if (url) {
+        reviewLink.href = url;
+        reviewLink.removeAttribute("tabindex");
+      } else {
+        reviewLink.removeAttribute("href");
+        reviewLink.tabIndex = -1;
+      }
+      reviewLink.setAttribute("aria-disabled", String(!url));
+      byId("tracking-review-note").hidden = !!url;
     } catch {
       // Keep the last valid link during a temporary connection problem.
     } finally { reviewBusy = false; }
@@ -63,6 +72,7 @@
     }
     if (next.status === "delivered") {
       refreshButton.hidden = true;
+      review.hidden = false;
       stopPolling();
       refreshReview();
     }
@@ -86,6 +96,28 @@
       showError("تحقق من اتصالك وجرّب تحديث الحالة.");
     } finally { busy = refreshButton.disabled = false; }
   }
+
+  byId("tracking-share").addEventListener("click", async () => {
+    const feedback = byId("tracking-share-message");
+    try {
+      if (navigator.share) {
+        await navigator.share({title: "منيو سينامون فليفر", url: menuUrl});
+        return;
+      }
+    } catch (error) {
+      if (error.name === "AbortError") return;
+    }
+    try {
+      await navigator.clipboard.writeText(menuUrl);
+      feedback.textContent = "تم نسخ رابط المنيو للمشاركة.";
+    } catch {
+      const link = document.createElement("a");
+      link.href = menuUrl;
+      link.textContent = menuUrl;
+      feedback.replaceChildren("رابط المنيو للمشاركة: ", link);
+    }
+    feedback.hidden = false;
+  });
 
   copy.addEventListener("click", async () => {
     const message = byId("tracking-copy-message");
