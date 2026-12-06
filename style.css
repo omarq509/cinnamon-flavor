@@ -605,16 +605,7 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 .offer-days-list { display:flex; flex-wrap:wrap; gap:.45rem; margin-block:.35rem }
 .offer-days-list label { display:inline-flex; align-items:center; gap:.25rem; border:1px solid var(--line); border-radius:8px; padding:.25rem .5rem }
 
-.draft-toolbar,.draft-action-bar { display:flex; flex-wrap:wrap; gap:.55rem; align-items:end }
-.draft-toolbar .field { flex:1 1 11rem }
-.draft-action-bar { margin-block:1rem }
-#draft-product-fields { margin:0 0 .65rem; border:1px solid var(--line); border-radius:10px }
-#draft-preview-content { max-width:390px; margin:auto; overflow:hidden; border:1px solid var(--line); border-radius:16px; background:var(--bg) }
-.draft-preview-heading { background:var(--green); color:var(--white); font-weight:700; padding:.9rem }
-.draft-preview-section { padding:.65rem .7rem }
-.draft-preview-section h3 { margin:0 0 .45rem; color:var(--green) }
-.draft-preview-card { display:flex; gap:.6rem; align-items:center; margin-block:.4rem; background:var(--white); border:1px solid var(--line); border-radius:10px; padding:.55rem }
-.draft-preview-card img { width:72px; height:72px; border-radius:8px; object-fit:cover }
-.draft-preview-card small,.draft-preview-card strong { display:block }
+.source-toolbar { display:flex; flex-wrap:wrap; gap:.55rem; align-items:end }
+.source-toolbar .field { flex:1 1 11rem }
 .source-qr-canvas { display:block; max-width:100%; height:auto; margin:0 auto .75rem }
 .weekly-section { margin-block:1rem }
