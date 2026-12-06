@@ -13,7 +13,7 @@
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
 <script defer src="../shared.js?build=dashboard-expansion-1"></script>
-<script defer src="../site-settings.js?build=statistics-reset-1"></script>
+<script defer src="../site-settings.js?build=tracking-review-1"></script>
 <script defer src="../options.js?build=dashboard-expansion-1"></script>
 <script defer src="../orders-core.js?build=shift-toggle-1"></script>
 <script defer src="../orders-api.js?build=dashboard-expansion-1"></script>
@@ -243,7 +243,7 @@
 </section>
 <section id="cafe-contacts-panel" class="panel" hidden>
   <div class="panel-title records-heading"><h1>معلومات المقهى</h1></div>
-  <p class="subtle">تظهر البيانات التي تحفظها أسفل المنيو. اترك الخانة فارغة لإخفائها. للحسابات الاجتماعية، أدخل الرابط أو اسم المستخدم.</p>
+  <p class="subtle">تظهر معلومات التواصل أسفل المنيو. اترك الخانة فارغة لإخفائها. للحسابات الاجتماعية، أدخل الرابط أو اسم المستخدم.</p>
   <form id="cafe-contacts-form" class="website-settings-form">
     <fieldset id="cafe-contacts-fields" disabled>
       <div class="cafe-contacts-fields">
@@ -256,6 +256,7 @@
         <label class="field">إنستغرام<input name="instagram_url" type="text" dir="ltr" autocomplete="off" maxlength="2048" placeholder="@account"></label>
         <label class="field">تويتر (X)<input name="twitter_url" type="text" dir="ltr" autocomplete="off" maxlength="2048" placeholder="@account"></label>
         <label class="field">تيليجرام<input name="telegram_url" type="text" dir="ltr" autocomplete="off" maxlength="2048" placeholder="@account"></label>
+        <div><label class="field">رابط تقييم خرائط Google<input name="google_review_url" type="url" dir="ltr" autocomplete="off" maxlength="2048" placeholder="https://g.page/r/…/review" aria-describedby="google-review-help"></label><p id="google-review-help" class="field-hint">يظهر زر التقييم في صفحة التتبّع بعد تسليم الطلب.</p></div>
       </div>
       <button type="submit" class="btn btn-primary">حفظ معلومات المقهى</button>
     </fieldset>
