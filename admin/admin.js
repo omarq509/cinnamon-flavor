@@ -26,7 +26,9 @@
     CFAdminGrowth.setOwner(false);
     CFAdminCampaigns.setOwner(false);
     staffForm.reset();
-    renderStaffMode();
+    $("staff-list").replaceChildren();
+    error("staff-error","");
+    error("staff-notice","");
     $("car-eligibility-fields").disabled = true;
     $("loyalty-settings-fields").disabled = true;
     error("loyalty-settings-error", "");
@@ -67,7 +69,6 @@
     try {
       data = await loadMenu(true);
       render();
-      await renderStaff();
       await loadWebsiteSettings();
     } catch (err) {
       notice(textError(err), true);
@@ -664,46 +665,54 @@
       e.target.reset();notice("تم تغيير كلمة المرور.");
     }catch(err){notice(textError(err),true);}finally{setBusy(e.target,false);}
   };
-  async function renderStaff() {
-    let rows;
-    if (preview) rows = JSON.parse(localStorage.getItem("cf-staff-preview") || "[]");
-    else {
-      const result = await client.rpc("cf_staff_list");
-      if (result.error) throw result.error;
-      rows = result.data;
-    }
-    $("staff-list").replaceChildren(...rows.map(row => {
-      const box = make("div"), email = make("bdi", "", row.email);
-      const remove = button("إلغاء الصلاحية", "danger", async () => {
-        if (preview) localStorage.setItem("cf-staff-preview", JSON.stringify(rows.filter(item => item.email !== row.email)));
-        else {
-          const result = await client.rpc("cf_set_staff", {p_email: row.email, p_enabled: false});
-          if (result.error) throw result.error;
-        }
-        await renderStaff();
-        await loadWebsiteSettings();
-      });
-      box.append(email, remove); return box;
-    }));
-  }
   const staffForm = $("staff-form");
   const staffPassword = $("staff-password");
-  const staffExisting = $("staff-existing");
   const staffSubmit = $("staff-submit");
-  function renderStaffMode() {
-    $("staff-password-help").hidden = $("staff-password-field").hidden = staffPassword.disabled = staffExisting.checked;
-    staffPassword.required = !staffExisting.checked;
-    staffSubmit.textContent = staffExisting.checked ? "ربط الحساب" : "إنشاء حساب الموظف";
-    if (staffExisting.checked) staffPassword.value = "";
+  let staffListRequest = 0;
+
+  async function renderStaff() {
+    const user = currentUser;
+    if (user?.role!=="owner") return;
+    const request = ++staffListRequest;
+    const status = $("staff-list-status");
+    status.textContent = "جارٍ تحميل الموظفين…";
+    try {
+      let rows;
+      if (preview) rows = JSON.parse(localStorage.getItem("cf-staff-preview") || "[]");
+      else {
+        const result = await client.rpc("cf_staff_list");
+        if (result.error) throw result.error;
+        rows = result.data;
+      }
+      if (user!==currentUser || request!==staffListRequest) return;
+      $("staff-list").replaceChildren(...rows.map(row => {
+        const box = make("div","admin-row"), email = make("bdi","",row.email);
+        email.dir = "ltr";
+        const remove = button("إلغاء الصلاحية","danger",async ()=>{
+          if (currentUser!==user) return;
+          if (preview) {
+            const current = JSON.parse(localStorage.getItem("cf-staff-preview") || "[]");
+            localStorage.setItem("cf-staff-preview",JSON.stringify(current.filter(item=>item.email!==row.email)));
+          } else {
+            const {error} = await client.rpc("cf_set_staff",{p_email:row.email,p_enabled:false});
+            if (error) throw error;
+          }
+          await renderStaff();
+        });
+        box.append(email,remove);
+        return box;
+      }));
+      status.textContent = rows.length ? "" : "ما فيه موظفون مضافون.";
+    } catch {
+      if (user===currentUser && request===staffListRequest) status.textContent = "تعذّر تحميل قائمة الموظفين. افتح القسم مجددًا.";
+    }
   }
-  staffExisting.addEventListener("change",renderStaffMode);
+  document.querySelectorAll('[data-manager-view="staff-panel"]').forEach(control=>control.addEventListener("click",renderStaff));
 
   const staffErrors = {
     INVALID_EMAIL: "أدخل بريدًا إلكترونيًا صحيحًا.",
-    INVALID_PASSWORD: "استخدم كلمة مرور من ١٢ حرفًا على الأقل وتجنّب تكرار الرموز الطويلة.",
-    ACCOUNT_EXISTS: "هذا البريد مسجّل. اختر «ربط حساب موجود» لإضافته بصلاحية موظف.",
-    CF_STAFF_ACCOUNT: "هذا البريد غير مسجّل. ألغِ «ربط حساب موجود» لإنشاء حساب الموظف.",
-    CF_STAFF_OWNER: "هذا الحساب لديه صلاحية مالك بالفعل.",
+    INVALID_PASSWORD: "اختر كلمة مرور يقبلها نظام تسجيل الدخول.",
+    ACCOUNT_EXISTS: "هذا البريد مسجّل بالفعل. استخدم بريدًا آخر.",
     OWNER_REQUIRED: "هذه العملية متاحة للمالك فقط.",
     SIGN_IN_REQUIRED: "سجّل الدخول مجددًا ثم حاول مرة أخرى.",
     RATE_LIMITED: "حاول مرة أخرى بعد قليل.",
@@ -713,24 +722,16 @@
     if (currentUser?.role!=="owner" || staffSubmit.disabled) return;
     const user = currentUser;
     const email = $("staff-email").value.trim().toLowerCase();
-    const existing = staffExisting.checked;
     const password = staffPassword.value;
     error("staff-error","");
     error("staff-notice","");
-    if (!existing && ([...password].length<12 || !password.trim() || new TextEncoder().encode(password).length>72)) {
-      error("staff-error",staffErrors.INVALID_PASSWORD);
-      return;
-    }
     setBusy(staffForm,true);
-    staffExisting.disabled = true;
     try {
       if (preview) {
         const rows = JSON.parse(localStorage.getItem("cf-staff-preview") || "[]");
-        if (!rows.some(row=>row.email===email)) rows.push({email});
+        if (rows.some(row=>row.email===email)) throw Error("ACCOUNT_EXISTS");
+        rows.push({email});
         localStorage.setItem("cf-staff-preview",JSON.stringify(rows));
-      } else if (existing) {
-        const {error} = await client.rpc("cf_set_staff",{p_email:email,p_enabled:true});
-        if (error) throw error;
       } else {
         const {data,error} = await client.functions.invoke("cf-create-staff",{body:{email,password}});
         if (error) {
@@ -741,15 +742,11 @@
       }
       if (currentUser!==user) return;
       staffForm.reset();
-      renderStaffMode();
-      error("staff-notice",existing ? "تم ربط الحساب وتفعيل صلاحية الموظف." : "تم إنشاء الحساب وتفعيل صلاحية الموظف.");
-      await renderStaff().catch(()=>error("staff-error","تم الحفظ. أعد تحميل الصفحة لتحديث قائمة الموظفين."));
+      error("staff-notice","تم إنشاء الحساب وتفعيل صلاحية الموظف.");
+      await renderStaff();
     } catch (failure) {
       if (currentUser===user) error("staff-error",staffErrors[failure.message] ?? "تعذّر حفظ حساب الموظف. حاول مجددًا.");
-    } finally {
-      setBusy(staffForm,false);
-      staffExisting.disabled = false;
-    }
+    } finally { setBusy(staffForm,false); }
   };
   $("preview-sample-orders").onclick = async event => {
     const control = event.currentTarget;

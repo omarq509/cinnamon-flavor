@@ -167,6 +167,4 @@
 .customer-points-entries time { color:var(--muted); font-size:.83rem; }
 #customer-points-pagination[hidden] { display:none; }
 
-.staff-form > .field[hidden], .staff-form-options [hidden] { display:none; }
-.staff-form-options { flex:0 0 100%; display:grid; gap:4px; }
-#staff-form .staff-form-options .field { min-width:0; }
+.staff-permissions { margin:0; padding-inline-start:20px; line-height:1.8; }
