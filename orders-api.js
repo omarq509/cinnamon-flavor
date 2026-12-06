@@ -188,9 +188,11 @@
     return lockedWrite(async () => {
       if (!(await CFLoyalty.load()).enabled) throw Error("CF_LOYALTY_DISABLED");
       const rows = localOrders(), order = rows.find(row => row.number === number);
-      if (!order?.phone || order.status !== "delivered" || order.total_halalas < 10) throw Error("CF_LOYALTY_INELIGIBLE");
+      if (!order?.phone || order.status !== "delivered" || order.total_halalas <= 0) throw Error("CF_LOYALTY_INELIGIBLE");
       if (!order.loyalty_earned) {
-        order.loyalty_earned = CFLoyalty.earned(order.total_halalas) * (order.loyalty_multiplier || 1);
+        const earned = window.CFPremium ? CFPremium.previewEarned(order) : CFLoyalty.earned(order.total_halalas);
+        if (earned<=0) throw Error("CF_LOYALTY_INELIGIBLE");
+        order.loyalty_earned = earned;
         saveOrders(rows);
       }
       return order.loyalty_earned;
@@ -220,6 +222,7 @@
       }
       if (details.mode === "car" && !await canOrderFromCar(details.phone)) throw Error("CF_CAR_NOT_ELIGIBLE");
       const menu = await CF.loadMenu();
+      const pointsRate = window.CFPremium ? await CFPremium.pointsPerRiyal() : 10;
       const allocated=new Map();
       const priced = items.map(item => {
         const product = menu.products.find(product => product.id === item.product_id);
@@ -231,7 +234,7 @@
           allocated.set(product.id,used+price.offer_units);
           const stamp=CFMenuGrowth.offerStamp(product);
           const campaign=CF.campaignOffer(product);
-          return {product_id:product.id,...price,offer_stamp:product.offer_limit&&!campaign?stamp:null,
+          return {product_id:product.id,...price,loyalty_points_per_riyal:product.loyalty_points_per_riyal ?? pointsRate,offer_stamp:product.offer_limit&&!campaign?stamp:null,
             offer_revision:price.offer_units?(campaign?.id??JSON.stringify(JSON.parse(stamp).slice(1))):null};
         } catch { throw Error("CF_ORDER_UNAVAILABLE"); }
       });
@@ -256,7 +259,7 @@
       const token = crypto.randomUUID(), now = new Date().toISOString();
       orders.unshift({...details, menu_source:details.source==="cashier"?null:CFMenuGrowth.source(), request_id: requestId, tracking_token: token, number,
         created_at: now, status: "new", version: 1, items: priced, total_halalas: payable,
-        coupon_code:coupon?.code || null, coupon_discount_halalas:couponDiscount, loyalty_multiplier:window.CFPremium?.previewMultiplier(Date.parse(now)) || 1,
+        coupon_code:coupon?.code || null, coupon_discount_halalas:couponDiscount, ...window.CFPremium?.previewBonus(Date.parse(now)),
         loyalty_spent: 0, loyalty_discount_halalas: 0,
         loyalty_requested_points: requestedPoints, loyalty_requested_discount_halalas: requestedDiscount,
         history: [{status: "new", at: now, actor: details.source === "cashier" ? "الكاشير" : "الزبون"}]});
@@ -390,6 +393,11 @@
           current.loyalty_discount_halalas = current.loyalty_requested_discount_halalas;
           current.total_halalas -= current.loyalty_discount_halalas;
         }
+      }
+      if (next==="delivered" && current.loyalty_bonus_key && current.phone && current.total_halalas>0) {
+        const ordinal = 1 + orders.filter(row=>row.status==="delivered" && row.phone===current.phone &&
+          row.loyalty_bonus_key===current.loyalty_bonus_key && row.total_halalas>0).length;
+        if (ordinal % current.loyalty_bonus_every!==0) current.loyalty_multiplier = 1;
       }
       current.status = next; current.version = (current.version || 1) + 1;
       current.history ||= [{status: "new", at: current.created_at, actor: "الزبون"}];

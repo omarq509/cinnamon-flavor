@@ -80,19 +80,60 @@
     return Math.round(eligible*row.discount_bps/10000);
   }
 
-  const noBonus = {loyalty_bonus_multiplier:1,loyalty_bonus_start:null,loyalty_bonus_end:null};
+  const noBonus = {loyalty_bonus_multiplier:1,loyalty_bonus_start:null,loyalty_bonus_end:null,loyalty_bonus_every:1};
   async function bonus() {
-    if (preview) return read("bonus",noBonus);
+    if (preview) return {...noBonus,...read("bonus",{})};
     return unwrap(await client.from("cf_site_settings").select(Object.keys(noBonus).join(",")).eq("id",true).single());
   }
   async function saveBonus(row) {
-    if (preview) return write("bonus",row);
+    if (preview) return write("bonus",{...read("bonus",noBonus),...row});
     return unwrap(await client.from("cf_site_settings").update(row).eq("id",true).select("id").single());
   }
-  function previewMultiplier(at) {
+  async function pointsPerRiyal() {
+    if (preview) return read("bonus",{}).loyalty_points_per_riyal ?? 10;
+    const row = unwrap(await client.from("cf_site_settings").select("loyalty_points_per_riyal").eq("id",true).single());
+    return row.loyalty_points_per_riyal;
+  }
+  async function savePointsPerRiyal(productId, value) {
+    if (preview) {
+      if (productId) CF.changePreviewMenu("products",productId,{loyalty_points_per_riyal:value});
+      else write("bonus",{...read("bonus",noBonus),loyalty_points_per_riyal:value});
+      return;
+    }
+    if (productId) return unwrap(await client.from("cf_menu_products").update({loyalty_points_per_riyal:value}).eq("id",productId).select("id").single());
+    return unwrap(await client.from("cf_site_settings").update({loyalty_points_per_riyal:value}).eq("id",true).select("id").single());
+  }
+  function previewBonus(at) {
     const row = read("bonus",noBonus), day = today(at);
-    return CFLoyalty.settings().enabled && row.loyalty_bonus_start && row.loyalty_bonus_start<=day && day<=row.loyalty_bonus_end ? row.loyalty_bonus_multiplier : 1;
+    const active = CFLoyalty.settings().enabled && row.loyalty_bonus_start && row.loyalty_bonus_start<=day && day<=row.loyalty_bonus_end;
+    const multiplier = active ? row.loyalty_bonus_multiplier : 1;
+    const every = active ? row.loyalty_bonus_every ?? 1 : 1;
+    return {
+      loyalty_multiplier:multiplier,
+      loyalty_bonus_every:every,
+      loyalty_bonus_key:every>1 ? [row.loyalty_bonus_start,row.loyalty_bonus_end,multiplier,every].join("/") : null
+    };
+  }
+  function previewMultiplier(at) { return previewBonus(at).loyalty_multiplier; }
+  function previewEarned(order) {
+    const coupon = read("coupons",[]).find(row=>row.code===order.coupon_code);
+    let total = 0, weighted = 0, eligible = 0, eligibleWeighted = 0;
+    for (const item of order.items || []) {
+      const subtotal = CFOptions.lineTotal(item), rate = item.loyalty_points_per_riyal ?? 10;
+      total += subtotal;
+      weighted += subtotal*rate;
+      if (coupon && (!coupon.product_ids.length || coupon.product_ids.includes(item.product_id))) {
+        eligible += subtotal;
+        eligibleWeighted += subtotal*rate;
+      }
+    }
+    const discount = order.coupon_discount_halalas || 0;
+    const subtotal = total-discount;
+    if (!total) return Math.floor(order.total_halalas/10)*(order.loyalty_multiplier || 1);
+    if (subtotal<=0) return 0;
+    const paidWeight = weighted - (eligible ? discount*eligibleWeighted/eligible : 0);
+    return Math.min(2147483647,Math.floor(paidWeight*order.total_halalas/subtotal/100)*(order.loyalty_multiplier || 1));
   }
 
-  window.CFPremium = {today, submitFeedback, feedback, updateFeedback, counts, coupons, saveCoupon, toggleCoupon, quoteCoupon, bonus, saveBonus, previewMultiplier};
+  window.CFPremium = {today, submitFeedback, feedback, updateFeedback, counts, coupons, saveCoupon, toggleCoupon, quoteCoupon, bonus, saveBonus, pointsPerRiyal, savePointsPerRiyal, previewBonus, previewMultiplier, previewEarned};
 })();

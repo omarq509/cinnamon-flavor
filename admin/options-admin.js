@@ -3,7 +3,7 @@
   const {make, formatNumber, priceNode} = CF;
   const byId = id => document.getElementById(id);
 
-  function bind({getData, reload, selectedProducts, updateProductSelection}) {
+  function bind({getData, reload}) {
     let editing = null;
     let draft = [];
     let originalLinks = new Set();
@@ -190,41 +190,6 @@
           : err.message || "تعذّر حفظ المجموعة. حاول مجددًا.";
         error("option-group-error", message);
       }
-      finally { button.disabled = false; }
-    };
-
-    byId("bulk-options").onclick = () => {
-      error("bulk-error");
-      byId("bulk-options-count").textContent = "عدد المنتجات " + formatNumber.format(selectedProducts.size);
-      byId("bulk-group").replaceChildren(...getData().groups.map(group => {
-        const option = make("option", "", group.name); option.value = group.id; return option;
-      }));
-      byId("bulk-options-dialog").showModal();
-    };
-    byId("bulk-options-form").onsubmit = async event => {
-      event.preventDefault();
-      const button = event.target.querySelector("button[type=submit]");
-      button.disabled = true; error("bulk-error");
-      try {
-        const groupId = byId("bulk-group").value, operation = byId("bulk-operation").value;
-        if (!getData().groups.some(group => group.id === groupId)) throw Error("اختر مجموعة.");
-        const ids = [...selectedProducts];
-        if (CF.preview) {
-          const menu = await CF.loadMenu(true);
-          for (const product of menu.products.filter(product => selectedProducts.has(product.id))) {
-            const groups = new Set(product.option_group_ids || []);
-            if (operation === "add") groups.add(groupId); else groups.delete(groupId);
-            product.option_group_ids = [...groups];
-          }
-          localStorage.setItem(CF.previewMenuKey, JSON.stringify(menu));
-        } else {
-          const result = await CF.client.rpc("cf_link_options", {p_products: ids, p_group: groupId, p_remove: operation === "remove"});
-          if (result.error) throw result.error;
-        }
-        byId("bulk-options-dialog").close();
-        selectedProducts.clear(); updateProductSelection();
-        await reload("تم تحديث ربط الخيارات لجميع المنتجات المحددة.");
-      } catch (err) { error("bulk-error", err.message); }
       finally { button.disabled = false; }
     };
 

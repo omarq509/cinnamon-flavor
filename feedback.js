@@ -33,7 +33,8 @@
     const message = form.elements.message.value.trim();
     const kind = form.elements.kind.value;
     const number = kind === "complaint" && order.value ? order.valueAsNumber : null;
-    const row = {kind,customer_name:name,phone,message,order_number:number};
+    const row = {kind,customer_name:name,phone,message};
+    if (number !== null) row.order_number = number;
     status.className = "error";
     status.hidden = false;
     if (!name || !message || !/^05[0-9]{8}$/.test(phone) || (number !== null && !Number.isSafeInteger(number))) {

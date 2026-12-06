@@ -137,3 +137,25 @@
 #coupon-product-fields { margin-block:12px; min-width:0; }
 #feedback-list-status, #coupon-list-status { margin-block:10px; }
 @media (max-width:520px) { #feedback-list .admin-row { display:flex; flex-direction:column; align-items:stretch; } }
+
+.offer-schedule-picker {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  max-width:680px;
+  align-items:stretch;
+  gap:8px 12px;
+}
+.offer-schedule-picker label { grid-column:1/-1; margin:0; }
+.offer-schedule-picker select,.offer-schedule-picker button { min-height:48px; margin:0; }
+.campaign-card .row-main { gap:6px; justify-items:start; }
+.campaign-card .row-main small[dir="ltr"] { justify-self:start; }
+@media (max-width:520px) {
+  .offer-schedule-picker { grid-template-columns:minmax(0,1fr); }
+  .offer-schedule-picker button { justify-self:start; }
+}
+
+.product-offer-controls { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+.offer-schedule-details { display:grid; gap:12px; }
+.offer-schedule-details[hidden] { display:none; }
+.offer-schedule-details > .two-fields { padding:10px; border:1px solid var(--line); border-radius:12px; margin:0; }
+.offer-schedule-details > .two-fields .field { margin:0; }

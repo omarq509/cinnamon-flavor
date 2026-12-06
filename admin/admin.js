@@ -385,7 +385,7 @@
     $("metric-visible").textContent=formatNumber.format(data.products.filter(p=>p.visible&&data.categories.some(c=>c.id===p.category_id&&c.visible)).length);
     categoryOptions($("category-filter"),true,$("category-filter").value);
     $("add-product").disabled=!data.categories.length;
-    renderProducts();renderCategories();optionsAdmin.render();updateProductSelection();
+    renderProducts();renderCategories();optionsAdmin.render();
   }
   function renderProducts(){
     const search=$("search").value.trim().toLowerCase(),category=$("category-filter").value;
@@ -397,16 +397,6 @@
       if(typeof p.note==="string"&&p.note.trim())main.append(make("p","product-note admin-note",p.note.trim()));
       const groups = data.groups.filter(group => p.option_group_ids?.includes(group.id));
       if (groups.length) main.append(make("p", "order-crop-name", groups.map(group => group.name).join(" · ")));
-      const select = make("input");
-      select.type = "checkbox";
-      select.checked = selectedProducts.has(p.id);
-      select.setAttribute("aria-label", "تحديد " + p.name);
-      select.addEventListener("change", () => {
-        if (select.checked) selectedProducts.add(p.id);
-        else selectedProducts.delete(p.id);
-        updateProductSelection();
-      });
-      main.prepend(select);
       main.append(productPriceNode(p),badge(p.visible&&c?.visible));
       if (p.offer_start || p.offer_from || p.offer_through || p.offer_days?.length) {
         const description = [p.offer_days?.map(day => weekDays[day]).join("، ") || "كل الأيام",
@@ -471,17 +461,8 @@
       reader.readAsDataURL(blob);
     });
   }
-  async function reload(msg){data=await loadMenu(true);for(const id of selectedProducts)if(!data.products.some(p=>p.id===id))selectedProducts.delete(id);render();notice(msg);}
-  const selectedProducts = new Set();
-  function updateProductSelection() {
-    $("selected-products-count").textContent = selectedProducts.size ? formatNumber.format(selectedProducts.size) + " منتجات محددة" : "لم تحدد منتجات";
-    $("bulk-options").disabled = selectedProducts.size === 0 || data.groups.length === 0;
-    $("clear-products").disabled = selectedProducts.size === 0;
-  }
-  $("clear-products").onclick = () => { selectedProducts.clear(); renderProducts(); updateProductSelection(); };
-  const optionsAdmin = CFOptionAdmin.bind({
-    getData: () => data, reload, selectedProducts, updateProductSelection
-  });
+  async function reload(msg){data=await loadMenu(true);render();notice(msg);}
+  const optionsAdmin = CFOptionAdmin.bind({getData: () => data, reload});
   $("search").oninput=renderProducts;$("category-filter").onchange=renderProducts;
   $("add-product").onclick=()=>openProduct(null);$("add-category").onclick=()=>openCategory(null);
   const offerEnabled = $("product-offer-enabled");
@@ -559,6 +540,7 @@
     if (!data.groups.length) $("product-groups").append(make("p", "field-hint", "أضف مجموعة من قسم خيارات المنتجات."));
     $("product-name").value=p?.name||"";basePrice.value=p?.price??"";
     const discount = p ? configuredOfferPrice(p) : null;
+    $("remove-product-offer").hidden = discount === null;
     scheduleEnabled.checked = Boolean(p?.offer_start || p?.offer_from || p?.offer_through || p?.offer_days?.length);
     offerFrom.value = p?.offer_from || "";
     offerThrough.value = p?.offer_through || "";
@@ -595,6 +577,21 @@
       return result;
     }finally{bitmap.close();}
   }
+  $("remove-product-offer").onclick = async () => {
+    const product = editingProduct;
+    if (!product || currentUser?.role!=="owner" || !confirm("حذف عرض «" + product.name + "»؟")) return;
+    const control = $("remove-product-offer"), form = $("product-form");
+    control.disabled = true;
+    setBusy(form,true);
+    error("product-error","");
+    try {
+      await saveEntry("products",product.id,{offer_price:null,offer_limit:null,offer_start:null,offer_end:null,
+        offer_days:null,offer_from:null,offer_through:null});
+      $("product-dialog").close();
+      await reload("تم حذف عرض الصنف.");
+    } catch { error("product-error","تعذّر حذف عرض الصنف."); }
+    finally { control.disabled = false; setBusy(form,false); }
+  };
   $("product-form").onsubmit=async e=>{
     e.preventDefault();setBusy(e.target,true);error("product-error","");
     let uploaded=null,committed=false;

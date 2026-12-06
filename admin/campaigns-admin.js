@@ -91,7 +91,7 @@
       if (!owner || version !== request) return;
       const day = service.siteDay(Date.now());
       const cards = rows.map(campaign => {
-        const card = make("article", "admin-row");
+        const card = make("article", "admin-row campaign-card");
         const main = make("div", "row-main");
         const status = describe(campaign, day);
         const target = campaign.scope === "all" ? "كل المنيو" : campaign.scope === "category" ? "قسم كامل"
@@ -101,7 +101,8 @@
         const range = make("small", "", campaign.starts_on + " – " + campaign.ends_on);
         range.dir = "ltr";
         main.append(range);
-        card.append(main);
+        const actions = make("div", "row-buttons");
+        card.append(main, actions);
         if (campaign.ends_on >= day) {
           const toggle = make("button", "btn btn-secondary", campaign.enabled ? "إيقاف العرض" : "تشغيل العرض");
           toggle.type = "button";
@@ -112,8 +113,18 @@
             catch { message("campaign-status", "تعذّر تعديل حالة العرض."); }
             finally { toggle.disabled = false; }
           };
-          card.append(toggle);
+          actions.append(toggle);
         }
+        const remove = make("button","btn btn-danger","حذف العرض");
+        remove.type = "button";
+        remove.onclick = async () => {
+          if (!owner || !confirm("حذف عرض «" + campaign.name + "»؟")) return;
+          for (const control of actions.children) control.disabled = true;
+          try { await service.deleteCampaign(campaign.id); await refresh(); }
+          catch { message("campaign-status","تعذّر حذف العرض. حاول مجددًا."); }
+          finally { for (const control of actions.children) control.disabled = false; }
+        };
+        actions.append(remove);
         return card;
       });
       $("campaign-list").replaceChildren(...cards);
