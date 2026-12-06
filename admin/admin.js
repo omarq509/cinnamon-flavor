@@ -190,10 +190,12 @@
   const loyaltyFields = $("loyalty-settings-fields");
   const loyaltyToggle = $("loyalty-enabled");
   const loyaltyRate = $("loyalty-rate");
+  const loyaltyFavorites = $("loyalty-favorites-enabled");
   let loyaltyBusy = false;
   function showLoyaltySettings(settings) {
     loyaltyToggle.checked = settings.enabled;
     loyaltyRate.value = settings.rate / 100;
+    loyaltyFavorites.checked = settings.favorites;
   }
   async function loadLoyaltySettings() {
     if (loyaltyBusy || !loyaltyFields.disabled) return;
@@ -218,7 +220,7 @@
     error("loyalty-settings-error", "");
     error("loyalty-settings-notice", "");
     try {
-      const saved = await CFLoyalty.save(loyaltyToggle.checked, Math.round(loyaltyRate.valueAsNumber * 100));
+      const saved = await CFLoyalty.save(loyaltyToggle.checked, Math.round(loyaltyRate.valueAsNumber * 100), loyaltyFavorites.checked);
       if (user !== currentUser) return;
       showLoyaltySettings(saved);
       error("loyalty-settings-notice", "تم حفظ إعدادات النقاط.");

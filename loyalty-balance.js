@@ -3,11 +3,13 @@
   const {client, preview, formatNumber, normalizePhone} = CF;
   const byId = id => document.getElementById(id);
   const storageKey = "cinnamon-loyalty-lookup-v1";
+  const ordersKey = "cinnamon-account-menu-orders-v1";
   let remembered = null;
   let balance = null;
   let revision = 0;
   let checkedAt = 0;
   let refreshPending = false;
+  let editing = false;
 
   function writeStored(value) {
     try {
@@ -24,24 +26,64 @@
     return data === null ? null : Number(data);
   }
 
+  function storedOrders() {
+    try {
+      const rows = JSON.parse(localStorage.getItem(ordersKey));
+      return Array.isArray(rows) ? rows.filter(order => order && Array.isArray(order.products)) : [];
+    } catch { return []; }
+  }
+
+  function saveOrders(rows) {
+    try { localStorage.setItem(ordersKey, JSON.stringify(rows)); } catch {}
+  }
+
+  function recordOrder(number, phone, items) {
+    if (!phone) return;
+    const existing = storedOrders();
+    if (existing.some(order => order.number === number)) return;
+    const products = [...new Map(items.map(item => [item.product_id, item.name]))];
+    saveOrders([{number, phone, products}, ...existing]);
+  }
+
+  function favoriteProducts(phone) {
+    const counts = new Map();
+    for (const order of storedOrders()) {
+      if (order.phone !== phone) continue;
+      for (const [id, name] of order.products) {
+        const product = counts.get(id);
+        if (product) product.count++;
+        else counts.set(id, {name, count: 1});
+      }
+    }
+    return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 2);
+  }
+
   function render() {
-    const enabled = CFLoyalty.settings().enabled;
-    byId("quick-loyalty").hidden = !enabled;
-    byId("quick-loyalty-balance").hidden = balance === null;
-    byId("quick-loyalty-balance").textContent = balance === null ? "" : "رصيدك " + formatNumber.format(balance) + " نقطة";
-    byId("quick-loyalty-open").textContent = balance === null ? "عرض نقاطي" : "تغيير بيانات النقاط";
-    if (!enabled && byId("quick-loyalty-dialog").open) byId("quick-loyalty-dialog").close();
+    const settings = CFLoyalty.settings();
+    const hasBalance = balance !== null && remembered;
+    const open = byId("quick-loyalty-open");
+    const dialog = byId("quick-loyalty-dialog");
+    open.hidden = !settings.enabled;
+    if (!settings.enabled && dialog.open) dialog.close();
+    byId("quick-loyalty").hidden = !settings.enabled || !hasBalance;
+    byId("quick-loyalty-balance").textContent = hasBalance ? "رصيدك " + formatNumber.format(balance) + " نقطة" : "";
+    byId("quick-loyalty-profile").hidden = !hasBalance || editing;
+    byId("quick-loyalty-form").hidden = Boolean(hasBalance && !editing);
+    byId("quick-loyalty-cancel-edit").hidden = !hasBalance;
+    if (!hasBalance || editing) return;
+    byId("account-name").textContent = remembered.name;
+    byId("account-phone").textContent = remembered.phone;
+    byId("account-points").textContent = formatNumber.format(balance) + " نقطة";
+    byId("account-value").replaceChildren(CF.priceNode(Math.floor(balance * settings.rate / 100) / 100));
+    const favorites = settings.favorites ? favoriteProducts(remembered.phone) : [];
+    byId("account-favorites").hidden = !settings.favorites;
+    byId("account-favorites-empty").hidden = favorites.length > 0;
+    byId("account-favorites-list").replaceChildren(...favorites.map(product => CF.make("li", "", product.name)));
   }
 
   async function query(phone, name) {
     if (!CFLoyalty.settings().enabled || !/^05[0-9]{8}$/.test(phone) || !name) return null;
     const version = ++revision;
-    if (remembered && (remembered.phone !== phone || remembered.name !== name)) {
-      remembered = null;
-      balance = null;
-      writeStored(null);
-      render();
-    }
     const result = await lookup(phone, name);
     if (revision !== version || !CFLoyalty.settings().enabled) return null;
     checkedAt = Date.now();
@@ -75,22 +117,47 @@
       message.textContent = text;
       message.hidden = !text;
     }
-    byId("quick-loyalty-open").addEventListener("click", () => {
+    function fillForm() {
       phoneInput.value = remembered?.phone || "";
       nameInput.value = remembered?.name || "";
-      byId("quick-loyalty-forget").hidden = !remembered;
       report();
+    }
+    byId("quick-loyalty-open").addEventListener("click", () => {
+      editing = false;
+      fillForm();
+      render();
       dialog.showModal();
     });
+    byId("quick-loyalty-edit").addEventListener("click", () => {
+      editing = true;
+      fillForm();
+      render();
+      nameInput.focus();
+    });
+    byId("quick-loyalty-cancel-edit").addEventListener("click", () => {
+      editing = false;
+      report();
+      render();
+      byId("quick-loyalty-edit").focus();
+    });
     byId("quick-loyalty-close").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", event => {
+      if (event.target !== dialog) return;
+      const bounds = dialog.getBoundingClientRect();
+      if (event.clientX > bounds.right || event.clientX < bounds.left) dialog.close();
+    });
     byId("quick-loyalty-forget").addEventListener("click", () => {
       ++revision;
+      const phone = remembered?.phone;
+      saveOrders(storedOrders().filter(order => order.phone !== phone));
       remembered = null;
       balance = null;
       writeStored(null);
+      fillForm();
       render();
-      dialog.close();
+      nameInput.focus();
     });
+    window.addEventListener("storage", event => { if (event.key === ordersKey) render(); });
     byId("quick-loyalty-form").addEventListener("submit", async event => {
       event.preventDefault();
       const phone = normalizePhone(phoneInput.value);
@@ -100,8 +167,11 @@
       submit.disabled = true;
       report();
       try {
-        if (await query(phone, name) !== null) dialog.close();
-        else report("ما قدرنا نعرض الرصيد. استخدم الاسم ورقم الجوال من طلبك المسلّم أو جرّب لاحقًا.");
+        if (await query(phone, name) !== null) {
+          editing = false;
+          render();
+          byId("quick-loyalty-edit").focus();
+        } else report("ما قدرنا نعرض الرصيد. استخدم الاسم ورقم الجوال من طلبك المسلّم أو جرّب لاحقًا.");
       } catch { report("تعذّر تحميل النقاط. حاول مجددًا."); }
       finally { submit.disabled = false; }
     });
@@ -113,7 +183,7 @@
     refresh();
   }
 
-  window.CFQuickLoyalty = {bind, remembered: () => remembered, lookupForOrder(phone, name) {
+  window.CFQuickLoyalty = {bind, recordOrder, remembered: () => remembered, lookupForOrder(phone, name) {
     if (phone === remembered?.phone && name === remembered?.name && Date.now() - checkedAt < 15000) return;
     query(phone, name).catch(() => {});
   }};

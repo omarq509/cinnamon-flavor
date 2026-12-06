@@ -561,3 +561,27 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 .cart-loyalty-choice input { accent-color: var(--green) }
 
 #quick-loyalty { align-items: center; gap: .75rem; flex-wrap: wrap }
+
+.account-header { display: flex; align-items: center; gap: .75rem }
+.account-button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid #ffffff55; border-radius: 50%; color: #fff; background: #ffffff12; flex: none }
+.account-button:hover { background: #ffffff25 }
+.account-icon { position: relative; display: block; width: 22px; height: 22px }
+.account-icon::before, .account-icon::after { content: ""; position: absolute; left: 50%; translate: -50% 0; border: 1.7px solid currentColor }
+.account-icon::before { top: 1px; width: 8px; height: 8px; border-radius: 50% }
+.account-icon::after { bottom: 0; width: 17px; height: 8px; border-radius: 11px 11px 3px 3px }
+.account-drawer { position: fixed; inset: 0 auto 0 0; margin: 0; width: min(calc(100% - 26px), 392px); max-width: 100%; height: 100dvh; max-height: none; border: 0; border-radius: 0; padding: max(20px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); box-shadow: 10px 0 40px #17231c30; overscroll-behavior: contain }
+.account-drawer[open] { animation: account-drawer-in .24s ease-out }
+@keyframes account-drawer-in { from { transform: translateX(-100%) } to { transform: translateX(0) } }
+@media (prefers-reduced-motion: reduce) { .account-drawer[open] { animation: none } }
+.account-balance-card { padding: 1rem; color: var(--green); background: #edf0e7; border-radius: 14px }
+.account-balance-card > strong { display: block; font-size: 1.7rem; margin-block: .1rem .45rem }
+.account-value, .account-details > div { display: flex; justify-content: space-between; align-items: center; gap: .75rem }
+.account-value { border-top: 1px solid #ced8c7; padding-block-start: .5rem }
+.account-value .price { font-size: 1.05rem }
+.account-details { margin-block: .9rem }
+.account-details > div { padding-block: .45rem; border-bottom: 1px solid var(--line) }
+.account-details dd { margin: 0; overflow-wrap: anywhere; text-align: left; font-weight: 700 }
+.account-favorites h3 { margin: .5rem 0 .4rem; font-size: 1rem }
+.account-favorites ol { margin: 0; padding-inline-start: 1.35rem }
+.account-favorites li { padding-block: .2rem; overflow-wrap: anywhere }
+.account-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-block-start: 1rem }
