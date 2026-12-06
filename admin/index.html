@@ -8,6 +8,7 @@
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../style.css?build=menu-growth-2">
+<link rel="stylesheet" href="dashboard.css?build=1">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
@@ -22,22 +23,23 @@
 <script defer src="growth-admin.js?build=menu-growth-2"></script>
 <script defer src="../menu-management.js?build=offer-calendar-1"></script>
 <script defer src="management-admin.js?build=offer-remaining-1"></script>
-<script defer src="orders-admin.js?build=menu-growth-2"></script>
+<script defer src="orders-admin.js?build=dashboard-home-1"></script>
 <script defer src="options-admin.js?build=shift-toggle-1"></script>
 <script defer src="customers-admin.js?build=loyalty-2"></script>
-<script defer src="admin.js?build=menu-number-style-1"></script>
+<script defer src="admin.js?build=dashboard-home-1"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top">
   <div class="wrap">
     <div class="admin-brand">
+      <span class="mini-mark" aria-hidden="true"></span><span>سينامون فليفر<small>لوحة المدير</small></span>
+    </div>
+    <div class="admin-actions"><label id="preview-role-label" hidden>معاينة <select id="preview-role"><option value="owner">مدير</option><option value="staff">موظف</option></select></label><a href="../" target="_blank" rel="noopener">عرض المنيو</a><button id="logout" hidden>خروج</button>
       <button id="manager-menu-toggle" type="button" class="manager-menu-toggle" aria-label="أقسام لوحة التحكم" aria-controls="manager-menu" aria-haspopup="dialog" aria-expanded="false" hidden>
         <svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         <span id="manager-menu-count" class="manager-count" aria-hidden="true" hidden></span>
       </button>
-      <span class="mini-mark" aria-hidden="true"></span><span>سينامون فليفر<small>لوحة المدير</small></span>
     </div>
-    <div class="admin-actions"><label id="preview-role-label" hidden>معاينة <select id="preview-role"><option value="owner">مدير</option><option value="staff">موظف</option></select></label><a href="../" target="_blank" rel="noopener">عرض المنيو ↗</a><button id="logout" hidden>خروج</button></div>
   </div>
 </header>
 <main class="wrap admin-main">
@@ -53,18 +55,44 @@
 </form>
 </section>
 <section id="dashboard" hidden>
-<nav id="manager-main-nav" class="manager-main-nav" aria-label="تبويبات لوحة التحكم">
-  <button type="button" class="manager-tab current" data-manager-view="orders-panel" aria-current="page">الطلبات<span id="main-new-order-count" class="manager-count" hidden></span></button>
-  <button type="button" class="manager-tab" data-manager-view="invoices-panel">المعلومات والفواتير</button>
-  <button type="button" class="manager-tab" data-manager-view="customers-panel" data-owner-tab hidden>الزبائن</button>
-  <button type="button" class="manager-tab" data-manager-view="website-settings-panel" data-owner-tab hidden>الإعدادات</button>
-  <button type="button" class="manager-tab" data-manager-view="management-panel" data-owner-tab hidden>إدارة المنيو</button>
-  <button type="button" class="manager-tab" data-manager-view="availability-panel" data-staff-tab hidden>توفر الأصناف</button>
-</nav>
 <div id="notice" class="success" role="status" hidden></div>
 <div class="manager-layout">
   <div class="manager-content">
-<section id="orders-panel" class="panel records-panel" >
+    <button type="button" id="dashboard-back" class="btn btn-secondary dashboard-back" data-manager-view="home-panel" hidden>
+      <svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4zm6 9v-6h4v6"/></svg>
+      الرئيسية
+    </button>
+    <section id="home-panel" class="dashboard-home" aria-labelledby="dashboard-heading">
+      <h1 id="dashboard-heading">الرئيسية</h1>
+      <nav class="dashboard-tiles" aria-label="تقارير المنيو" data-owner-tab hidden>
+        <button type="button" class="dashboard-tile" data-manager-view="management-panel" data-manager-panel="menu-sources-panel"><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H5a1 1 0 0 0-1 1v3m12-4h3a1 1 0 0 1 1 1v3M4 16v3a1 1 0 0 0 1 1h3m12-4v3a1 1 0 0 1-1 1h-3M9 9h2v2H9zm5 0h1m-6 6h1m4-3h1v3h-1"/></svg><span>مصادر QR</span></button>
+        <button type="button" class="dashboard-tile" data-manager-view="management-panel" data-manager-panel="menu-weekly-panel"><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10zM13 3v6a1 1 0 0 0 1 1h6M8 17v-2m4 2v-4m4 4v-5"/></svg><span>التقرير الأسبوعي</span></button>
+        <button type="button" class="dashboard-tile" data-manager-view="management-panel" data-manager-panel="menu-performance-panel"><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h11v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zm11 1h1a2 2 0 1 1 0 4h-1M2 20h13m3 0v-3m3 3v-7M6 8c2-1-2-2 0-4m4 4c2-1-2-2 0-4"/></svg><span>أداء الأصناف</span></button>
+        <button type="button" class="dashboard-tile" data-manager-view="management-panel" data-manager-panel="menu-audit-panel"><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6M2 7h4m-4 5h4m-4 5h4m3-10h7m-7 4h5"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2h2"/></svg><span>سجل التعديلات</span></button>
+      </nav>
+      <section class="dashboard-group" aria-labelledby="dashboard-shortcuts-heading">
+        <h2 id="dashboard-shortcuts-heading">وصول سريع</h2>
+        <nav id="manager-main-nav" class="dashboard-shortcuts" aria-labelledby="dashboard-shortcuts-heading">
+          <button type="button" data-manager-view="orders-panel">الطلبات<span id="main-new-order-count" class="manager-count" hidden></span></button>
+          <button type="button" data-manager-view="customers-panel" data-owner-tab hidden>الزبائن</button>
+          <button type="button" data-manager-view="management-panel" data-manager-panel="products-panel" data-owner-tab hidden>المنتجات</button>
+          <button type="button" data-manager-view="management-panel" data-manager-panel="options-panel" data-owner-tab hidden>خيارات المنتجات</button>
+          <button type="button" data-manager-view="invoices-panel" data-staff-tab hidden>المعلومات والفواتير</button>
+          <button type="button" data-manager-view="availability-panel" data-staff-tab hidden>توفر الأصناف</button>
+        </nav>
+      </section>
+      <section class="dashboard-group" aria-labelledby="dashboard-settings-heading" data-owner-tab hidden>
+        <h2 id="dashboard-settings-heading">إعدادات سريعة</h2>
+        <div class="dashboard-settings">
+          <label class="dashboard-setting"><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6"/></svg><span>استقبال الطلبات</span><input type="checkbox" role="switch" id="quick-ordering" disabled></label>
+          <label class="dashboard-setting"><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-8h7a2 2 0 0 1 2 2v7l-8 8a2 2 0 0 1-3 0l-6-6a2 2 0 0 1 0-3z"/><circle cx="16.5" cy="7.5" r="1"/></svg><span>العروض أولًا</span><input type="checkbox" role="switch" id="quick-offers" disabled></label>
+          <label class="dashboard-setting"><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><text x="12" y="15" text-anchor="middle" fill="currentColor" stroke="none" font-size="8" font-weight="700" font-family="sans-serif" direction="ltr">123</text></svg><span>الأرقام الإنجليزية</span><input type="checkbox" role="switch" id="quick-numbers" disabled></label>
+          <label class="dashboard-setting"><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.9 5.9 6.5 1-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5-4.7-4.6 6.5-1z"/></svg><span>برنامج الولاء</span><input type="checkbox" role="switch" id="quick-loyalty" disabled></label>
+        </div>
+        <p id="quick-settings-error" class="error" role="alert" hidden></p>
+      </section>
+    </section>
+<section id="orders-panel" class="panel records-panel" hidden>
 <div class="panel-title records-heading"><h1>الطلبات</h1><div class="record-toolbar">
 <button type="button" id="orders-chart" class="btn btn-primary" disabled>الرسم البياني</button>
 <button type="button" id="orders-refresh" class="btn btn-secondary">تحديث</button></div></div>
@@ -263,7 +291,8 @@
       </button>
     </div>
     <nav class="manager-nav" aria-label="أقسام لوحة التحكم">
-      <button type="button" class="manager-tab current" data-manager-view="orders-panel" aria-current="page">
+      <button type="button" class="manager-tab current" data-manager-view="home-panel" aria-current="page">الرئيسية</button>
+      <button type="button" class="manager-tab" data-manager-view="orders-panel">
         <svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM8 11h8m-8 5h8"/></svg>
         <span>الطلبات</span><span id="new-order-count" class="manager-count" hidden></span>
       </button>
@@ -279,7 +308,7 @@
       <button type="button" class="manager-tab" data-manager-view="availability-panel" data-staff-tab hidden>توفر الأصناف</button>
       <button type="button" class="manager-tab" data-manager-view="management-panel" data-owner-tab hidden>
         <svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/><circle cx="9" cy="6" r="2" fill="var(--manager-icon-field, var(--white))"/><circle cx="15" cy="12" r="2" fill="var(--manager-icon-field, var(--white))"/><circle cx="10" cy="18" r="2" fill="var(--manager-icon-field, var(--white))"/></svg>
-        <span>الإدارة</span>
+        <span>إدارة المنيو</span>
       </button>
     </nav>
   </div>

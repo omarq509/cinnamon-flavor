@@ -25,6 +25,9 @@
     $("loyalty-settings-fields").disabled = true;
     error("loyalty-settings-error", "");
     error("loyalty-settings-notice", "");
+    error("quick-settings-error", "");
+    savedLoyaltySettings = null;
+    renderQuickLoyalty();
     $("whatsapp-settings-fields").disabled = true;
     $("whatsapp-phone").value = "";
     error("whatsapp-settings-error", "");
@@ -71,46 +74,56 @@
     }catch(err){error("login-error",textError(err));}
     finally{setBusy(e.target,false);}
   });
-  function bindWebsiteSetting(setting, inputId, prefix, enabledText, disabledText) {
-    const toggle = $(inputId);
+  function bindWebsiteSetting(setting, inputId, quickId, prefix, enabledText, disabledText) {
+    const toggles = [$(inputId), $(quickId)];
     const status = $(prefix + "-status");
     let saving = false;
     function renderSetting() {
-      toggle.checked = setting.enabled();
-      toggle.disabled = saving || !setting.ready() || currentUser?.role !== "owner";
+      for (const toggle of toggles) {
+        toggle.checked = setting.enabled();
+        toggle.disabled = saving || !setting.ready() || currentUser?.role !== "owner";
+      }
       if (saving) status.textContent = "جارٍ الحفظ…";
       else if (!setting.ready()) status.textContent = "تعذّر قراءة الإعداد.";
       else status.textContent = setting.enabled() ? enabledText : disabledText;
     }
     async function loadSetting() {
       try { await setting.load(); error(prefix + "-error", ""); }
-      catch { error(prefix + "-error", "تعذّر تحميل الإعداد. افتح القسم مجددًا للمحاولة."); }
+      catch {
+        const message = "تعذّر تحميل الإعداد. افتح الإعدادات للمحاولة مجددًا.";
+        error(prefix + "-error", message);
+        error("quick-settings-error", message);
+      }
       renderSetting();
     }
     setting.subscribe(renderSetting);
-    toggle.addEventListener("change", async () => {
+    async function saveSetting(event) {
       if (saving || currentUser?.role !== "owner") return;
-      const value = toggle.checked;
+      const value = event.currentTarget.checked;
       saving = true;
-      toggle.disabled = true;
+      for (const toggle of toggles) toggle.disabled = true;
       status.textContent = "جارٍ الحفظ…";
       error(prefix + "-error", "");
+      error("quick-settings-error", "");
       try { await setting.save(value); }
       catch {
         await loadSetting();
-        error(prefix + "-error", "تعذّر تأكيد حفظ الإعداد. حاول مجددًا.");
+        const message = "تعذّر تأكيد حفظ الإعداد. حاول مجددًا.";
+        error(prefix + "-error", message);
+        error("quick-settings-error", message);
       } finally {
         saving = false;
         renderSetting();
       }
-    });
+    }
+    for (const toggle of toggles) toggle.addEventListener("change", saveSetting);
     return loadSetting;
   }
-  const loadOrdering = bindWebsiteSetting(CFSettings, "ordering-enabled", "ordering",
+  const loadOrdering = bindWebsiteSetting(CFSettings, "ordering-enabled", "quick-ordering", "ordering",
     "الطلبات مفعّلة · يمكن للزبائن الطلب من الموقع.", "منيو فقط · استقبال الطلبات متوقف.");
-  const loadOffers = bindWebsiteSetting(CFSettings.offers, "offers-first", "offers",
+  const loadOffers = bindWebsiteSetting(CFSettings.offers, "offers-first", "quick-offers", "offers",
     "قسم العروض يظهر أعلى المنيو.", "المنتجات المخفّضة تظهر ضمن أقسامها.");
-  const loadMenuNumbers = bindWebsiteSetting(CFSettings.englishNumbers, "menu-english-numbers", "menu-numbers",
+  const loadMenuNumbers = bindWebsiteSetting(CFSettings.englishNumbers, "menu-english-numbers", "quick-numbers", "menu-numbers",
     "المنيو يعرض الأرقام بصيغة 123.", "المنيو يعرض الأرقام بصيغة ١٢٣.");
   const eligibilityFields = $("car-eligibility-fields");
   const minimumOrders = $("car-min-local-orders");
@@ -197,8 +210,15 @@
   const loyaltyToggle = $("loyalty-enabled");
   const loyaltyRate = $("loyalty-rate");
   const loyaltyFavorites = $("loyalty-favorites-enabled");
+  const quickLoyalty = $("quick-loyalty");
   let loyaltyBusy = false;
+  let savedLoyaltySettings = null;
+  function renderQuickLoyalty() {
+    quickLoyalty.checked = Boolean(savedLoyaltySettings?.enabled);
+    quickLoyalty.disabled = loyaltyBusy || !savedLoyaltySettings || currentUser?.role !== "owner";
+  }
   function showLoyaltySettings(settings) {
+    savedLoyaltySettings = settings;
     loyaltyToggle.checked = settings.enabled;
     loyaltyRate.value = settings.rate / 100;
     loyaltyFavorites.checked = settings.favorites;
@@ -214,28 +234,52 @@
       error("loyalty-settings-error", "");
       loyaltyFields.disabled = false;
     } catch {
-      if (user === currentUser) error("loyalty-settings-error", "تعذّر تحميل إعدادات النقاط.");
-    } finally { loyaltyBusy = false; }
+      if (user === currentUser) {
+        const message = "تعذّر تحميل إعدادات النقاط.";
+        error("loyalty-settings-error", message);
+        error("quick-settings-error", message);
+      }
+    } finally {
+      loyaltyBusy = false;
+      renderQuickLoyalty();
+    }
   }
-  $("loyalty-settings-form").addEventListener("submit", async event => {
-    event.preventDefault();
-    if (loyaltyFields.disabled || currentUser?.role !== "owner") return;
+  async function saveLoyaltySettings(enabled, rate, favorites, quick = false) {
+    if (loyaltyFields.disabled || loyaltyBusy || currentUser?.role !== "owner") return;
     const user = currentUser;
     loyaltyFields.disabled = true;
     loyaltyBusy = true;
+    quickLoyalty.disabled = true;
     error("loyalty-settings-error", "");
     error("loyalty-settings-notice", "");
+    error("quick-settings-error", "");
     try {
-      const saved = await CFLoyalty.save(loyaltyToggle.checked, Math.round(loyaltyRate.valueAsNumber * 100), loyaltyFavorites.checked);
+      const saved = await CFLoyalty.save(enabled, rate, favorites);
       if (user !== currentUser) return;
-      showLoyaltySettings(saved);
+      if (quick) {
+        savedLoyaltySettings = saved;
+        loyaltyToggle.checked = saved.enabled;
+      } else showLoyaltySettings(saved);
       error("loyalty-settings-notice", "تم حفظ إعدادات النقاط.");
     } catch {
-      if (user === currentUser) error("loyalty-settings-error", "تعذّر حفظ إعدادات النقاط. حاول مجددًا.");
+      if (user === currentUser) {
+        const message = "تعذّر حفظ إعدادات النقاط. حاول مجددًا.";
+        error("loyalty-settings-error", message);
+        error("quick-settings-error", message);
+      }
     } finally {
       loyaltyBusy = false;
       if (user === currentUser) loyaltyFields.disabled = false;
+      renderQuickLoyalty();
     }
+  }
+  $("loyalty-settings-form").addEventListener("submit", event => {
+    event.preventDefault();
+    saveLoyaltySettings(loyaltyToggle.checked, Math.round(loyaltyRate.valueAsNumber * 100), loyaltyFavorites.checked);
+  });
+  quickLoyalty.addEventListener("change", () => {
+    if (!savedLoyaltySettings) return;
+    saveLoyaltySettings(quickLoyalty.checked, savedLoyaltySettings.rate, savedLoyaltySettings.favorites, true);
   });
   function loadWebsiteSettings() {
     if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadMenuNumbers(), loadCarMinimum(), loadWhatsApp(), loadLoyaltySettings()]);

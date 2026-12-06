@@ -1,0 +1,123 @@
+.dashboard-home {
+  --dashboard-border: #929d87;
+  max-width: 760px;
+  margin-inline: auto;
+  color: var(--green);
+}
+.dashboard-home h1 {
+  margin: 0 0 20px;
+  font-size: clamp(1.65rem, 4vw, 2.45rem);
+  line-height: 1.35;
+}
+.dashboard-tiles, .dashboard-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.dashboard-tiles {
+  width: min(100%, 630px);
+  margin-inline: auto;
+}
+.dashboard-tile, .dashboard-shortcuts button, .dashboard-setting {
+  color: inherit;
+  border: 1px solid var(--dashboard-border);
+  background: #ffffff38;
+}
+.dashboard-tile {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 7px;
+  min-height: clamp(122px, 25vw, 190px);
+  padding: 12px 5px;
+  border-radius: 24px;
+  font-size: clamp(.94rem, 3.6vw, 1.3rem);
+  font-weight: 700;
+  line-height: 1.4;
+}
+.dashboard-tile .manager-icon {
+  width: clamp(48px, 13vw, 83px);
+  height: clamp(48px, 13vw, 83px);
+  stroke-width: 1.9;
+}
+.dashboard-tile:hover, .dashboard-shortcuts button:hover {
+  background: #e8ecdf;
+  border-color: var(--green);
+}
+.dashboard-group {
+  margin-block-start: 18px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid #bdc6b4;
+}
+.dashboard-group h2 {
+  margin: 0 0 10px;
+  font-size: 1.14rem;
+}
+.dashboard-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dashboard-shortcuts button {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 12px;
+  border-radius: 99px;
+  font-weight: 700;
+}
+.dashboard-setting {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 56px;
+  padding: 7px 10px;
+  border-radius: 13px;
+  font-size: .9rem;
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.dashboard-setting input {
+  appearance: none;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  margin-inline-start: auto;
+  padding: 2px;
+  border: 1px solid var(--green);
+  border-radius: 99px;
+  background: transparent;
+  cursor: inherit;
+}
+.dashboard-setting input::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin-inline-start: auto;
+  border-radius: 50%;
+  background: var(--green);
+}
+.dashboard-setting input:checked { background: var(--green); }
+.dashboard-setting input:checked::before { margin-inline-start: 0; background: #fff9ed; }
+.dashboard-setting input:disabled { opacity: .45; cursor: default; }
+.dashboard-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-block-end: 12px;
+}
+.admin-actions .manager-menu-toggle { padding: 0; }
+.admin-brand > .mini-mark { display: block; }
+@media (max-width: 480px) {
+  .dashboard-tiles, .dashboard-settings { gap: 8px; }
+  .dashboard-tile { border-radius: 18px; }
+  .dashboard-shortcuts button { flex-basis: calc(50% - 4px); }
+  .dashboard-setting { padding-inline: 6px; gap: 5px; }
+  .dashboard-setting .manager-icon { width: 17px; height: 17px; flex-basis: 17px; }
+}
