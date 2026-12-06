@@ -176,6 +176,7 @@
       finally { submit.disabled = false; }
     });
     CFLoyalty.subscribe(() => { render(); refresh(); });
+    CFSettings.englishNumbers.subscribe(render);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
     setInterval(refresh, 30000);

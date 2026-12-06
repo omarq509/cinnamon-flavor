@@ -110,7 +110,7 @@
     const phoneInput = byId("loyalty-phone"), code = byId("loyalty-code");
     const submit = byId("loyalty-submit"), signOut = byId("loyalty-signout");
     const guestForm = byId("loyalty-auth-form"), status = byId("loyalty-status");
-    const money = new Intl.NumberFormat("ar-SA", {maximumFractionDigits: 2});
+    const money = CF.formatPrice;
     let pendingPhone = null;
     function report(message = "") {
       status.textContent = message;
@@ -122,7 +122,7 @@
       const label = wallet ? "رصيدك " + formatNumber.format(wallet.balance) + " نقطة" : "نقاطي";
       byId("loyalty-open").textContent = label;
       byId("loyalty-wallet-label").textContent = wallet ? label : "سجّل بجوالك لعرض رصيدك واستبدال نقاطك.";
-      byId("loyalty-rate-display").textContent = "كل ١٠٠ نقطة = " + money.format(current.rate / 100) + " ريال عند الاستبدال";
+      byId("loyalty-rate-display").textContent = "كل " + formatNumber.format(100) + " نقطة = " + money.format(current.rate / 100) + " ريال عند الاستبدال";
       signOut.hidden = !wallet;
       guestForm.hidden = !!wallet;
     }
@@ -194,6 +194,7 @@
     });
     resetCode();
     listeners.add(render);
+    CFSettings.englishNumbers.subscribe(render);
     render();
     return open;
   }

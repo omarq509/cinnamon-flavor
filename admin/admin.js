@@ -110,6 +110,8 @@
     "الطلبات مفعّلة · يمكن للزبائن الطلب من الموقع.", "منيو فقط · استقبال الطلبات متوقف.");
   const loadOffers = bindWebsiteSetting(CFSettings.offers, "offers-first", "offers",
     "قسم العروض يظهر أعلى المنيو.", "المنتجات المخفّضة تظهر ضمن أقسامها.");
+  const loadMenuNumbers = bindWebsiteSetting(CFSettings.englishNumbers, "menu-english-numbers", "menu-numbers",
+    "المنيو يعرض الأرقام بصيغة 123.", "المنيو يعرض الأرقام بصيغة ١٢٣.");
   const eligibilityFields = $("car-eligibility-fields");
   const minimumOrders = $("car-min-local-orders");
   let readingMinimum = false;
@@ -236,7 +238,7 @@
     }
   });
   function loadWebsiteSettings() {
-    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadCarMinimum(), loadWhatsApp(), loadLoyaltySettings()]);
+    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadOffers(), loadMenuNumbers(), loadCarMinimum(), loadWhatsApp(), loadLoyaltySettings()]);
   }
   document.querySelectorAll('[data-manager-view="website-settings-panel"]').forEach(tab => tab.addEventListener("click", loadWebsiteSettings));
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});
