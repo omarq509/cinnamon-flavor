@@ -113,3 +113,16 @@
   .dashboard-setting { padding-inline: 6px; gap: 5px; }
   .dashboard-setting .manager-icon { width: 17px; height: 17px; flex-basis: 17px; }
 }
+
+.menu-branding-settings { margin: 24px 0; padding: clamp(12px, 2vw, 24px); border: 1px solid var(--line); border-radius: 18px; }
+.menu-branding-settings h2 { margin: 0 0 14px; }
+.menu-branding-preview { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--cream, #f5f2e9); margin-block-end: 18px; }
+.menu-branding-preview .wrap { width: calc(100% - 24px); }
+.menu-branding-preview .intro { margin-block: 12px; }
+.menu-branding-preview .foot { padding-block: 12px; }
+#menu-branding-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.menu-branding-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-block-end: 16px; }
+.menu-branding-image { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.menu-branding-image input { min-width: 0; max-width: 100%; }
+.menu-branding-image button { margin-top: 8px; }
+@media (max-width: 620px) { .menu-branding-fields { grid-template-columns: minmax(0, 1fr); } }

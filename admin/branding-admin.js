@@ -1,0 +1,143 @@
+"use strict";
+window.initBrandingAdmin = ({optimize, previewImage, requireOwner}) => {
+  const form = document.getElementById("menu-branding-form");
+  const fields = form.querySelector("fieldset");
+  const preview = document.getElementById("menu-branding-preview");
+  const feedback = document.getElementById("menu-branding-status");
+  const retry = document.getElementById("menu-branding-retry");
+  const {defaults, imageFields, load, save, render} = CFBranding;
+  const files = {};
+  const urls = {};
+  let owner = false;
+  let generation = 0;
+  let loaded = false;
+  let saving = false;
+  let settings = {};
+
+  function status(message, failed = false) {
+    feedback.textContent = message;
+    feedback.className = failed ? "error" : "success";
+    feedback.hidden = !message;
+  }
+
+  function clearFile(name) {
+    if (urls[name]) URL.revokeObjectURL(urls[name]);
+    delete urls[name];
+    delete files[name];
+    form.elements[name].value = "";
+  }
+
+  function draw() {
+    const draft = {...settings};
+    for (const name of Object.keys(defaults)) draft[name] = form.elements[name].value.trim();
+    render(preview, draft, urls);
+  }
+
+  function populate() {
+    for (const name of Object.keys(defaults)) form.elements[name].value = settings[name] ?? defaults[name];
+    draw();
+  }
+
+  async function open() {
+    if (!owner || loaded || retry.disabled) return;
+    const scope = generation;
+    retry.hidden = true;
+    retry.disabled = true;
+    try {
+      const values = await load();
+      if (scope !== generation) return;
+      settings = values;
+      populate();
+      loaded = true;
+      fields.disabled = false;
+    } catch {
+      if (scope !== generation) return;
+      status("تعذّر تحميل هوية المنيو.", true);
+      retry.hidden = false;
+    } finally {
+      if (scope === generation) retry.disabled = false;
+    }
+  }
+  retry.addEventListener("click", open);
+
+  for (const name of imageFields) {
+    form.elements[name].addEventListener("change", () => {
+      const file = form.elements[name].files[0];
+      if (!file) return;
+      if (urls[name]) URL.revokeObjectURL(urls[name]);
+      files[name] = file;
+      urls[name] = URL.createObjectURL(file);
+      draw();
+      status("");
+    });
+    form.querySelector(`[data-brand-reset="${name}"]`).addEventListener("click", () => {
+      clearFile(name);
+      delete settings[name];
+      draw();
+      status("");
+    });
+  }
+  for (const name of Object.keys(defaults)) form.elements[name].addEventListener("input", draw);
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!owner || !loaded || saving) return;
+    const scope = generation;
+    const assets = [];
+    let writing = false;
+    saving = fields.disabled = true;
+    status("");
+    try {
+      if (!CF.preview) await requireOwner();
+      const values = {...settings};
+      for (const name of Object.keys(defaults)) {
+        const value = form.elements[name].value.trim();
+        if (value === defaults[name]) delete values[name];
+        else values[name] = value;
+      }
+      const queue = await Promise.all(Object.entries(files).map(async ([name, file]) => [name, await optimize(file)]));
+      for (const [name, blob] of queue) {
+        if (scope !== generation) return;
+        if (CF.preview) values[name] = await previewImage(blob);
+        else {
+          const path = crypto.randomUUID() + ".webp";
+          const {error} = await CF.client.storage.from("cf-menu-images").upload(path, blob, {contentType: "image/webp", cacheControl: "31536000"});
+          if (error) throw error;
+          assets.push(path);
+          values[name] = "storage:" + path;
+        }
+      }
+      if (scope !== generation) return;
+      writing = true;
+      await save(values);
+      if (scope !== generation) return;
+      settings = values;
+      for (const name of imageFields) clearFile(name);
+      populate();
+      status("تم حفظ هوية المنيو وتحديثها للزوار.");
+    } catch (error) {
+      if (scope === generation) status(error.message || "تعذّر حفظ هوية المنيو. حاول مجددًا.", true);
+    } finally {
+      if (!writing && assets.length) {
+        try { await CF.client.storage.from("cf-menu-images").remove(assets); }
+        catch { /* The saved branding does not reference these files. */ }
+      }
+      if (scope === generation) saving = fields.disabled = false;
+    }
+  });
+
+  return {
+    open,
+    setOwner(enabled) {
+      if (enabled === owner) return;
+      owner = enabled;
+      generation++;
+      loaded = saving = retry.disabled = false;
+      retry.hidden = fields.disabled = true;
+      for (const name of imageFields) clearFile(name);
+      settings = {};
+      populate();
+      status("");
+    }
+  };
+};

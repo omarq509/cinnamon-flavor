@@ -731,3 +731,12 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
   .weekly-chart-row { gap:6px; }
   .weekly-table th,.weekly-table td { padding:5px; font-size:.72rem; }
 }
+
+/* Menu branding */
+.wordmark [data-brand-text="headerName"] { white-space: pre-line; overflow-wrap: anywhere; max-width: min(38vw, 175px); }
+.brand-header-logo { width: auto; height: 42px; max-width: min(24vw, 112px); object-fit: contain; }
+.brand-header-logo[hidden], .mini-mark[hidden], [data-brand-text][hidden] { display: none; }
+.intro .intro-line { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.intro-art > [data-brand-text="caption"] { max-width: calc(100% - 24px); overflow-wrap: anywhere; }
+.intro .logo { max-height: 205px; object-fit: contain; }
+.foot > [data-brand-image="footerLogo"] { max-height: 82px; object-fit: contain; }
