@@ -7,13 +7,13 @@
 <meta name="theme-color" content="#253722">
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css?build=menu-growth-2">
+<link rel="stylesheet" href="../style.css?build=cafe-contacts-1">
 <link rel="stylesheet" href="dashboard.css?build=2">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
 <script defer src="../shared.js?build=menu-number-style-1"></script>
-<script defer src="../site-settings.js?build=menu-number-style-1"></script>
+<script defer src="../site-settings.js?build=cafe-contacts-1"></script>
 <script defer src="../options.js?build=menu-growth-1"></script>
 <script defer src="../orders-core.js?build=shift-toggle-1"></script>
 <script defer src="../orders-api.js?build=menu-growth-1"></script>
@@ -26,7 +26,7 @@
 <script defer src="orders-admin.js?build=dashboard-home-1"></script>
 <script defer src="options-admin.js?build=shift-toggle-1"></script>
 <script defer src="customers-admin.js?build=loyalty-2"></script>
-<script defer src="admin.js?build=loyalty-panel-1"></script>
+<script defer src="admin.js?build=cafe-contacts-1"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top">
@@ -73,6 +73,7 @@
         <button type="button" class="dashboard-tile" data-manager-view="management-panel" data-manager-panel="options-panel" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg><span>خيارات المنتجات</span></button>
         <button type="button" class="dashboard-tile" data-manager-view="availability-panel" data-staff-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zm3-4h10l3 4M8 13l3 3 5-5"/></svg><span>توفر الأصناف</span></button>
         <button type="button" class="dashboard-tile" data-manager-view="loyalty-panel" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.9 5.9 6.5 1-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5-4.7-4.6 6.5-1z"/></svg><span>برنامج الولاء</span></button>
+        <button type="button" class="dashboard-tile" data-manager-view="cafe-contacts-panel" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M6 16a3 3 0 0 1 6 0m3-6h3m-3 4h3"/></svg><span>معلومات المقهى</span></button>
         <button type="button" class="dashboard-tile" data-manager-view="website-settings-panel" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3-.6 3-2 .9-2.6-.9-1.6 2.7 2.1 2.1v2.4l-2.1 2.1 1.6 2.7 2.6-.9 2 .9.6 3h3.2l.6-3 2-.9 2.6.9 1.6-2.7-2.1-2.1v-2.4l2.1-2.1-1.6-2.7-2.6.9-2-.9-.6-3z" transform="translate(1.4 0)"/><circle cx="12" cy="12" r="3"/></svg><span>الإعدادات</span></button>
         <button type="button" class="dashboard-tile" data-manager-view="management-panel" data-owner-tab hidden data-manager-panel="menu-sources-panel"><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H5a1 1 0 0 0-1 1v3m12-4h3a1 1 0 0 1 1 1v3M4 16v3a1 1 0 0 0 1 1h3m12-4v3a1 1 0 0 1-1 1h-3M9 9h2v2H9zm5 0h1m-6 6h1m4-3h1v3h-1"/></svg><span>مصادر QR</span></button>
         <button type="button" class="dashboard-tile" data-manager-view="management-panel" data-owner-tab hidden data-manager-panel="menu-weekly-panel"><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10zM13 3v6a1 1 0 0 0 1 1h6M8 17v-2m4 2v-4m4 4v-5"/></svg><span>التقرير الأسبوعي</span></button>
@@ -183,16 +184,6 @@
 <p id="menu-numbers-error" class="error" role="alert" hidden></p>
 </div>
 </div>
-<form id="whatsapp-settings-form" class="website-settings-form">
-  <fieldset id="whatsapp-settings-fields" disabled>
-    <legend>واتساب المقهى</legend>
-    <label class="field">رقم واتساب<input id="whatsapp-phone" type="tel" dir="ltr" autocomplete="off" maxlength="32" placeholder="05XXXXXXXX" aria-describedby="whatsapp-help"></label>
-    <p id="whatsapp-help" class="field-hint">يظهر الرقم في أسفل المنيو. استخدم الرقم المحلي أو رقمًا يبدأ بمفتاح الدولة مثل +966. امسح الرقم واحفظ لإخفائه.</p>
-    <button type="submit" class="btn btn-primary">حفظ رقم واتساب</button>
-  </fieldset>
-  <p id="whatsapp-settings-error" class="error" role="alert" hidden></p>
-  <p id="whatsapp-settings-notice" class="success" role="status" hidden></p>
-</form>
 <form id="car-eligibility-form" class="website-settings-form">
   <fieldset id="car-eligibility-fields" disabled>
     <legend>أهلية الطلب من السيارة</legend>
@@ -216,6 +207,28 @@
 <button type="submit" class="btn btn-primary">حفظ كلمة المرور</button>
 </form>
 </div></div>
+</section>
+<section id="cafe-contacts-panel" class="panel" hidden>
+  <div class="panel-title records-heading"><h1>معلومات المقهى</h1></div>
+  <p class="subtle">تظهر البيانات التي تحفظها أسفل المنيو. اترك الخانة فارغة لإخفائها. للحسابات الاجتماعية، أدخل الرابط أو اسم المستخدم.</p>
+  <form id="cafe-contacts-form" class="website-settings-form">
+    <fieldset id="cafe-contacts-fields" disabled>
+      <div class="cafe-contacts-fields">
+        <label class="field">رقم واتساب<input name="whatsapp_phone" type="tel" dir="ltr" autocomplete="off" maxlength="32" placeholder="05XXXXXXXX"></label>
+        <label class="field">رقم التواصل<input name="contact_phone" type="tel" dir="ltr" autocomplete="off" maxlength="32" placeholder="05XXXXXXXX"></label>
+        <label class="field">البريد الإلكتروني<input name="contact_email" type="email" dir="ltr" autocomplete="off" maxlength="254" placeholder="hello@example.com"></label>
+        <label class="field">الموقع الإلكتروني<input name="website_url" type="text" inputmode="url" dir="ltr" autocomplete="off" maxlength="2048" placeholder="example.com"></label>
+        <label class="field">تيك توك<input name="tiktok_url" type="text" dir="ltr" autocomplete="off" maxlength="2048" placeholder="@account"></label>
+        <label class="field">سناب شات<input name="snapchat_url" type="text" dir="ltr" autocomplete="off" maxlength="2048" placeholder="@account"></label>
+        <label class="field">إنستغرام<input name="instagram_url" type="text" dir="ltr" autocomplete="off" maxlength="2048" placeholder="@account"></label>
+        <label class="field">تويتر (X)<input name="twitter_url" type="text" dir="ltr" autocomplete="off" maxlength="2048" placeholder="@account"></label>
+        <label class="field">تيليجرام<input name="telegram_url" type="text" dir="ltr" autocomplete="off" maxlength="2048" placeholder="@account"></label>
+      </div>
+      <button type="submit" class="btn btn-primary">حفظ معلومات المقهى</button>
+    </fieldset>
+    <p id="cafe-contacts-error" class="error" role="alert" hidden></p>
+    <p id="cafe-contacts-notice" class="success" role="status" hidden></p>
+  </form>
 </section>
 <section id="loyalty-panel" class="panel" hidden>
 <div class="panel-title records-heading"><h1>برنامج الولاء</h1></div>
@@ -304,6 +317,7 @@
         <span>الزبائن</span>
       </button>
       <button type="button" class="manager-tab" data-manager-view="loyalty-panel" data-owner-tab hidden>برنامج الولاء</button>
+      <button type="button" class="manager-tab" data-manager-view="cafe-contacts-panel" data-owner-tab hidden>معلومات المقهى</button>
       <button type="button" class="manager-tab" data-manager-view="website-settings-panel" data-owner-tab hidden>الإعدادات</button>
       <button type="button" class="manager-tab" data-manager-view="availability-panel" data-staff-tab hidden>توفر الأصناف</button>
       <button type="button" class="manager-tab" data-manager-view="management-panel" data-owner-tab hidden>
