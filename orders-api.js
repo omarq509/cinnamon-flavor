@@ -97,7 +97,7 @@
       return {rows: orders.slice(offset, offset + 20), count: orders.length};
     }
     const {data, count, error} = await client.from("cf_orders")
-      .select("number,created_at,mode,status,total_halalas,source", {count:"exact"}).eq("phone", phone)
+      .select("number,created_at,mode,status,total_halalas,source,loyalty_earned,loyalty_spent,loyalty_discount_halalas", {count:"exact"}).eq("phone", phone)
       .order("created_at", {ascending:false}).order("number", {ascending:false}).range(offset, offset + 19);
     if (error) throw error;
     return {rows: data, count};
@@ -232,24 +232,23 @@
       });
       const calculated = priced.reduce((sum, item) => sum + CFOptions.lineTotal(item), 0);
       if (calculated !== total) throw Error("CF_ORDER_PRICE_CHANGED");
-      let spent = 0, discount = 0;
+      let requestedPoints = 0, requestedDiscount = 0;
       if (redemption) {
         const settings = await CFLoyalty.load();
-        if (!settings.enabled || !settings.selfService) throw Error("CF_LOYALTY_DISABLED");
+        if (!settings.enabled) throw Error("CF_LOYALTY_DISABLED");
         if (settings.rate !== redemption.rate) throw Error("CF_LOYALTY_RATE_CHANGED");
-        if (CFLoyalty.wallet()?.phone !== details.phone) throw Error("CF_LOYALTY_SIGN_IN");
-        for (const position of redemption.positions) {
-          const item = priced[position - 1];
-          const amount = item.quantity * item.unit_halalas;
-          discount += amount;
-          spent += CFLoyalty.cost(amount, settings.rate);
+        if (!details.customer_name?.trim() || !/^05[0-9]{8}$/.test(details.phone) ||
+            !Number.isInteger(redemption.discount) || redemption.discount < 1 || redemption.discount > total) {
+          throw Error("CF_ORDER_DETAILS");
         }
-        if (previewLoyaltyBalance(details.phone) < spent) throw Error("CF_LOYALTY_INSUFFICIENT");
+        requestedDiscount = redemption.discount;
+        requestedPoints = CFLoyalty.cost(requestedDiscount, settings.rate);
       }
       const number = orders.reduce((max, order) => Math.max(max, order.number), 0) + 1;
       const token = crypto.randomUUID(), now = new Date().toISOString();
       orders.unshift({...details, menu_source:details.source==="cashier"?null:CFMenuGrowth.source(), request_id: requestId, tracking_token: token, number,
-        created_at: now, status: "new", version: 1, items: priced, total_halalas: total - discount, loyalty_spent: spent, loyalty_discount_halalas: discount,
+        created_at: now, status: "new", version: 1, items: priced, total_halalas: total, loyalty_spent: 0, loyalty_discount_halalas: 0,
+        loyalty_requested_points: requestedPoints, loyalty_requested_discount_halalas: requestedDiscount,
         history: [{status: "new", at: now, actor: details.source === "cashier" ? "الكاشير" : "الزبون"}]});
       saveOrders(orders);
       return {number, token};
@@ -273,9 +272,9 @@
       p_plate: details.plate, p_car_model: details.car_model,
       p_items: orderItems(items), p_total_halalas: total, p_source:CFMenuGrowth.source()
     };
-    if (redemption) return CFLoyalty.redeem({...args, p_name: details.customer_name || null,
-      p_lines: redemption.positions, p_rate: redemption.rate});
-    const {data, error} = await client.rpc("cf_place_menu_order", {...args, p_name:details.customer_name||null});
+    const rpc = redemption ? "cf_place_order_with_loyalty_request" : "cf_place_menu_order";
+    const loyaltyArgs = redemption ? {p_discount_halalas: redemption.discount, p_rate: redemption.rate} : {};
+    const {data, error} = await client.rpc(rpc, {...args, p_name: details.customer_name || null, ...loyaltyArgs});
     if (error) throw error;
     return data;
   }
@@ -330,7 +329,7 @@
 
   async function get(number) {
     if (preview) return localOrders().find(order => order.number === number);
-    const {data, error} = await client.from("cf_orders").select("number,created_at,mode,phone,plate,car_model,table_number,status,items,total_halalas,version,history,source,payment_method,loyalty_earned,loyalty_spent,loyalty_discount_halalas").eq("number", number).maybeSingle();
+    const {data, error} = await client.from("cf_orders").select("number,created_at,mode,phone,plate,car_model,table_number,status,items,total_halalas,version,history,source,payment_method,customer_name,loyalty_earned,loyalty_spent,loyalty_discount_halalas,loyalty_requested_points,loyalty_requested_discount_halalas").eq("number", number).maybeSingle();
     if (error) throw error;
     return data;
   }
@@ -347,23 +346,39 @@
     identity = {role, label: role === "owner" ? "المدير · معاينة" : "موظف · معاينة"};
   }
 
-  async function advance(order) {
+  async function advance(order, applyPoints) {
     const next = transitions[order.status];
     if (!next) return;
-    if (preview) return lockedWrite(() => {
+    if (preview) return lockedWrite(async () => {
       const orders = localOrders(), current = orders.find(item => item.number === order.number);
       if (!current || current.status !== order.status || (current.version || 1) !== (order.version || 1)) {
         throw Error("CF_ORDER_CONFLICT");
+      }
+      if (next === "delivered" && current.loyalty_requested_points > 0) {
+        if (typeof applyPoints !== "boolean") throw Error("CF_LOYALTY_DECISION");
+        if (applyPoints) {
+          const settings = await CFLoyalty.load();
+          if (!settings.enabled) throw Error("CF_LOYALTY_DISABLED");
+          const balance = previewNamedLoyaltyBalance(current.phone, current.customer_name);
+          if (balance === null) throw Error("CF_LOYALTY_NAME");
+          if (balance < current.loyalty_requested_points) throw Error("CF_LOYALTY_INSUFFICIENT");
+          current.loyalty_spent = current.loyalty_requested_points;
+          current.loyalty_discount_halalas = current.loyalty_requested_discount_halalas;
+          current.total_halalas -= current.loyalty_discount_halalas;
+        }
       }
       current.status = next; current.version = (current.version || 1) + 1;
       current.history ||= [{status: "new", at: current.created_at, actor: "الزبون"}];
       current.history.push({status: next, at: new Date().toISOString(), actor: identity.label});
       saveOrders(orders);
+      return current.total_halalas;
     });
-    const {error} = await client.rpc("cf_advance_order", {
-      p_number: order.number, p_status: order.status, p_version: order.version || 1
-    });
+    const args = {p_number: order.number, p_version: order.version || 1};
+    const {data, error} = typeof applyPoints === "boolean"
+      ? await client.rpc("cf_complete_order_with_loyalty", {...args, p_apply_points: applyPoints})
+      : await client.rpc("cf_advance_order", {...args, p_status: order.status});
     if (error) throw error;
+    return data ?? order.total_halalas;
   }
 
   async function addSampleOrders() {

@@ -113,6 +113,15 @@
         main.append(make("h3", "", "طلب " + formatNumber.format(order.number)),
           make("small", "", displayDate(order.created_at) + " · " + orderMode(order) + " · " + statusLabels[order.status]),
           priceNode(order.total_halalas / 100));
+        if (order.loyalty_earned || order.loyalty_spent) {
+          main.append(make("small", "field-hint", "النقاط المكتسبة " + formatNumber.format(order.loyalty_earned || 0) +
+            " · المستبدلة " + formatNumber.format(order.loyalty_spent || 0)));
+          if (order.loyalty_discount_halalas) {
+            const discount = make("small", "field-hint", "الخصم ");
+            discount.append(priceNode(order.loyalty_discount_halalas / 100));
+            main.append(discount);
+          }
+        }
         row.append(main, button("التفاصيل", () => CFOrdersAdmin.openInvoice(order.number,
           () => message("customer-history-error", "تعذّر فتح تفاصيل الطلب."))));
         return row;

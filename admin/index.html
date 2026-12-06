@@ -16,16 +16,16 @@
 <script defer src="../site-settings.js?build=statistics-reset-1"></script>
 <script defer src="../options.js?build=menu-growth-1"></script>
 <script defer src="../orders-core.js?build=shift-toggle-1"></script>
-<script defer src="../orders-api.js?build=statistics-reset-1"></script>
-<script defer src="../loyalty.js?build=menu-growth-1"></script>
+<script defer src="../orders-api.js?build=confirmed-loyalty-1"></script>
+<script defer src="../loyalty.js?build=confirmed-loyalty-1"></script>
 <script defer src="../menu-growth.js?build=statistics-reset-1"></script>
 <script defer src="../vendor/qrcode-generator.js"></script>
 <script defer src="growth-admin.js?build=menu-growth-2"></script>
 <script defer src="../menu-management.js?build=statistics-reset-1"></script>
 <script defer src="management-admin.js?build=offer-remaining-1"></script>
-<script defer src="orders-admin.js?build=statistics-reset-1"></script>
+<script defer src="orders-admin.js?build=confirmed-loyalty-1"></script>
 <script defer src="options-admin.js?build=shift-toggle-1"></script>
-<script defer src="customers-admin.js?build=statistics-reset-1"></script>
+<script defer src="customers-admin.js?build=confirmed-loyalty-1"></script>
 <script defer src="admin.js?build=statistics-reset-1"></script>
 </head>
 <body class="admin-bg">
@@ -457,6 +457,18 @@
 <p id="bulk-error" class="error" role="alert" hidden></p>
 <button class="btn btn-primary btn-block" type="submit">حفظ الربط</button>
 </form></dialog>
+<dialog id="loyalty-confirm-dialog" class="dialog order-dialog" aria-labelledby="loyalty-confirm-title">
+  <div class="dialog-head"><h2 id="loyalty-confirm-title">تأكيد خصم النقاط عند التسليم</h2></div>
+  <p id="loyalty-confirm-customer"></p>
+  <dl id="loyalty-confirm-totals" class="invoice-info"></dl>
+  <label class="ordering-switch"><input type="checkbox" id="loyalty-confirm-verified"><span>تحققت من صاحب حساب النقاط ووافق على الخصم</span></label>
+  <p id="loyalty-confirm-error" class="error" role="alert" hidden></p>
+  <div class="record-toolbar">
+    <button type="button" id="loyalty-confirm-apply" class="btn btn-primary" disabled>خصم النقاط وتسليم الطلب</button>
+    <button type="button" id="loyalty-confirm-skip" class="btn btn-secondary">تسليم بالسعر الكامل</button>
+    <button type="button" id="loyalty-confirm-cancel" class="btn btn-secondary" autofocus>رجوع</button>
+  </div>
+</dialog>
 <dialog id="loyalty-award-dialog" class="dialog order-dialog" aria-labelledby="loyalty-award-title">
   <div class="dialog-head"><h2 id="loyalty-award-title">نقاط الطلب</h2><button type="button" data-close="loyalty-award-dialog" aria-label="إغلاق">×</button></div>
   <p id="loyalty-award-info"></p>

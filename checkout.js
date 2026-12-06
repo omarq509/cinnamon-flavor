@@ -31,11 +31,14 @@
     const closeCart = cartDialog.querySelector("[data-order-close]");
     const summary = byId("order-dock-summary");
     const cart = new Map();
-    const selectedForPoints = new Set();
+    const usePoints = byId("cart-loyalty-toggle");
+    const pointsAmount = byId("cart-loyalty-amount");
     CFQuickLoyalty.bind();
-    const openWallet = CFLoyalty.bindShopper();
+    CFLoyalty.bindShopper();
+    let pointsBalance = null;
     let reviewedRate = 0;
     let redemptionInvalid = false;
+    let redemption = null;
     let enabled = window.CFSettings ? CFSettings.enabled() : true;
     let details = null;
     let optionsProductId = null;
@@ -75,7 +78,13 @@
     function acceptPickup(mode, cleanPhone, plateText = null, carText = null) {
       details = {mode, phone: cleanPhone, plate: plateText, car_model: carText,
         customer_name: customerName.value.trim()};
-      CFQuickLoyalty.lookupForOrder(cleanPhone, details.customer_name);
+      clearPoints();
+      const pickup = details;
+      CFLoyalty.load().then(() => CFQuickLoyalty.lookupForOrder(cleanPhone, pickup.customer_name)).then(balance => {
+        if (details !== pickup) return;
+        pointsBalance = balance;
+        if (cartDialog.open && !sending) updateRedemptionSelection(reviewLines);
+      }).catch(() => {});
       methodDialog.close();
       updateDock();
       onStart();
@@ -242,21 +251,6 @@
           controls.append(button);
           if (delta === -1) controls.append(make("span", "qty-value", formatNumber.format(item.quantity)));
         }
-        if (CFLoyalty.shopperEnabled() && item.unit_halalas > 0) {
-          const wallet = CFLoyalty.wallet();
-          const label = make("label", "cart-loyalty-choice");
-          const input = make("input");
-          input.type = "checkbox";
-          input.checked = selectedForPoints.has(item.key);
-          input.disabled = sending || wallet?.phone !== details.phone;
-          input.addEventListener("change", () => {
-            if (input.checked) selectedForPoints.add(item.key);
-            else selectedForPoints.delete(item.key);
-            updateRedemptionSelection(lines);
-          });
-          label.append(input, make("span", "", "استبدال بـ" + formatNumber.format(CFLoyalty.cost(CFOptions.lineTotal(item), reviewedRate)) + " نقطة"));
-          description.append(label);
-        }
         row.append(description, controls);
         return row;
       });
@@ -265,29 +259,48 @@
       if (!cartDialog.open) cartDialog.showModal();
     }
 
+    function clearPoints() {
+      pointsBalance = null;
+      usePoints.checked = false;
+      pointsAmount.value = "";
+      redemptionInvalid = false;
+      redemption = null;
+    }
+
     function updateRedemptionSelection(lines) {
-      const available = CFLoyalty.shopperEnabled();
-      const wallet = CFLoyalty.wallet();
-      const eligible = available && wallet?.phone === details.phone;
-      const keys = new Set(lines.filter(line => line.unit_halalas > 0).map(line => line.key));
-      for (const key of selectedForPoints) if (!eligible || !keys.has(key)) selectedForPoints.delete(key);
-      const selected = lines.filter(line => selectedForPoints.has(line.key));
-      const cost = selected.reduce((sum, line) => sum + CFLoyalty.cost(line.unit_halalas * line.quantity, reviewedRate), 0);
-      redemptionInvalid = selected.length > 0 && cost > wallet.balance;
-      byId("cart-loyalty").hidden = !available || !lines.length;
-      byId("cart-loyalty-signin").hidden = eligible;
-      byId("cart-loyalty-summary").textContent = eligible
-        ? "رصيدك " + formatNumber.format(wallet.balance) + " نقطة" + (cost ? " · الاستبدال " + formatNumber.format(cost) + " نقطة" : "")
-          + (redemptionInvalid ? " · الرصيد غير كافٍ" : "")
-        : "سجّل برقم الجوال المستخدم في الطلب لاستبدال النقاط.";
-      byId("cart-total").replaceChildren(priceNode((totalFor(lines) - totalFor(selected)) / 100));
+      const total = totalFor(lines);
+      const enabled = total > 0 && CFLoyalty.settings().enabled && Boolean(details?.phone);
+      const max = Math.min(total, Math.floor(Math.max(pointsBalance ?? 0, 0) * reviewedRate / 100));
+      const eligible = enabled && max > 0;
+      if (!enabled) usePoints.checked = false;
+      pointsAmount.max = String(max / 100);
+      const selected = eligible && usePoints.checked;
+      const desired = Math.round(pointsAmount.valueAsNumber * 100);
+      const valid = selected && pointsAmount.validity.valid && desired > 0 && desired <= max;
+      redemptionInvalid = enabled && usePoints.checked && !valid;
+      redemption = valid ? {discount: desired, rate: reviewedRate} : null;
+      byId("cart-loyalty").hidden = !enabled || !total;
+      byId("cart-loyalty-toggle-label").hidden = !eligible && !usePoints.checked;
+      byId("cart-loyalty-amount-label").hidden = !selected;
+      byId("cart-loyalty-summary").textContent = !details?.customer_name
+        ? "أضف اسمك المستخدم في طلب سابق لعرض خصم النقاط."
+        : eligible ? "رصيدك " + formatNumber.format(pointsBalance) + " نقطة · خصم متاح حتى " + CF.formatPrice.format(max / 100) + " ريال."
+        : pointsBalance === null ? "لم يظهر رصيد لهذا الاسم والجوال." : "لا توجد نقاط كافية للخصم.";
+      report("cart-loyalty-quote", redemptionInvalid ? "عدّل قيمة الخصم أو ألغِ طلب الخصم." : valid
+        ? "الخصم " + CF.formatPrice.format(desired / 100) + " ريال مقابل " + formatNumber.format(CFLoyalty.cost(desired, reviewedRate)) + " نقطة، بعد موافقة الموظف عند التسليم." : "");
+      byId("cart-total-label").textContent = valid ? "المبلغ بعد الموافقة على الخصم" : "المبلغ المطلوب";
+      byId("cart-total").replaceChildren(priceNode((total - (valid ? desired : 0)) / 100));
       send.disabled = sending || !lines.length || redemptionInvalid;
     }
-    byId("cart-loyalty-signin").addEventListener("click", () => openWallet(details?.phone));
+    usePoints.addEventListener("change", () => {
+      if (usePoints.checked) pointsAmount.value = pointsAmount.max;
+      updateRedemptionSelection(reviewLines);
+    });
+    pointsAmount.addEventListener("input", () => updateRedemptionSelection(reviewLines));
     CFLoyalty.subscribe(() => {
       if (sending || !cartDialog.open || !details) return;
-      const changed = selectedForPoints.size && (reviewedRate !== CFLoyalty.settings().rate || !CFLoyalty.shopperEnabled() || CFLoyalty.wallet()?.phone !== details.phone);
-      openCart(changed ? "تغيّرت شروط الاستبدال. راجع اختيارك والمبلغ قبل الإرسال." : "");
+      const changed = usePoints.checked && reviewedRate !== CFLoyalty.settings().rate;
+      openCart(changed ? "تغيّرت قيمة النقاط. راجع الخصم والمبلغ قبل الإرسال." : "");
     });
 
     start.addEventListener("click", async () => {
@@ -374,9 +387,8 @@
       send.disabled = pending || !enabled || cart.size === 0 || redemptionInvalid;
       send.textContent = pending ? "جارٍ الإرسال…" : "إرسال الطلب";
       edit.disabled = closeCart.disabled = pending;
-      byId("cart-items").querySelectorAll("button, input").forEach(control => {
-        control.disabled = pending || (control.tagName === "INPUT" && CFLoyalty.wallet()?.phone !== details?.phone);
-      });
+      for (const control of byId("cart-items").querySelectorAll("button")) control.disabled = pending;
+      usePoints.disabled = pointsAmount.disabled = pending;
     }
 
     send.addEventListener("click", async () => {
@@ -392,23 +404,25 @@
       try {
         await CFSettings.load();
         if (!CFSettings.enabled()) throw Error("CF_ORDER_DISABLED");
-        const positions = lines.flatMap((line, index) => selectedForPoints.has(line.key) ? [index + 1] : []);
-        const redemption = positions.length ? {positions, rate: reviewedRate} : null;
-        const signature = JSON.stringify([details, lines, redemption]);
+        const selection = redemption;
+        const signature = JSON.stringify([details, lines, selection]);
         if (signature !== requestSignature) {
           requestId = crypto.randomUUID();
           requestSignature = signature;
         }
-        const order = await CFOrders.place(details, lines, totalFor(lines), requestId, redemption);
+        const order = await CFOrders.place(details, lines, totalFor(lines), requestId, selection);
         const receiptNumber = byId("order-receipt-number");
         receiptNumber.dataset.number = order.number;
         receiptNumber.textContent = "رقم الطلب " + formatNumber.format(order.number);
         byId("order-receipt-pickup").textContent = pickupText(details);
+        report("order-receipt-loyalty", selection
+          ? "خصم النقاط بانتظار موافقة الموظف. المبلغ بعد الموافقة " + CF.formatPrice.format((totalFor(lines) - selection.discount) / 100) + " ريال."
+          : "");
         byId("order-track").href = CFOrders.trackingUrl(order.token);
         CFQuickLoyalty.recordOrder(order.number, details.phone, lines);
         if (lines.some(item => item.offer_units>0)) await refreshMenu().catch(() => {});
         cart.clear();
-        selectedForPoints.clear();
+        clearPoints();
         CFLoyalty.refreshWallet().catch(() => {});
         details = null;
         requestId = null;
@@ -433,7 +447,7 @@
           openCart("تغيّرت إعدادات النقاط. راجع شرط الاستبدال قبل إعادة الإرسال.");
         } else if (message.includes("CF_LOYALTY_INSUFFICIENT")) {
           try { await CFLoyalty.refreshWallet(); } catch {}
-          openCart("رصيد النقاط غير كافٍ. عدّل الأصناف المختارة للاستبدال.");
+          openCart("رصيد النقاط غير كافٍ. راجع قيمة الخصم المطلوبة.");
         } else if (message.includes("CF_LOYALTY_SIGN_IN")) {
           report("cart-error", "أعد تسجيل الدخول برقم جوال الطلب قبل الاستبدال.");
         } else if (message.includes("CF_CAR_NOT_ELIGIBLE")) {
@@ -456,7 +470,7 @@
         editing = false;
         for (const dialog of [methodDialog, optionsDialog, cartDialog]) if (dialog.open) dialog.close();
         cart.clear();
-        selectedForPoints.clear();
+        clearPoints();
         CFLoyalty.refreshWallet().catch(() => {}); details = null; requestId = null; requestSignature = ""; reviewLines = [];
         form.reset();
         resetEligibility();

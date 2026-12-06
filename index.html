@@ -17,12 +17,12 @@
 <script defer src="site-settings.js?build=statistics-reset-1"></script>
 <script defer src="options.js?build=menu-growth-1"></script>
 <script defer src="orders-core.js?build=customer-pickup-1"></script>
-<script defer src="orders-api.js?build=statistics-reset-1"></script>
-<script defer src="loyalty.js?build=menu-number-style-1"></script>
-<script defer src="loyalty-balance.js?build=menu-number-style-1"></script>
+<script defer src="orders-api.js?build=confirmed-loyalty-1"></script>
+<script defer src="loyalty.js?build=confirmed-loyalty-1"></script>
+<script defer src="loyalty-balance.js?build=confirmed-loyalty-1"></script>
 <script defer src="menu-growth.js?build=statistics-reset-1"></script>
 <script defer src="menu-management.js?build=statistics-reset-1"></script>
-<script defer src="checkout.js?build=menu-number-style-1"></script>
+<script defer src="checkout.js?build=confirmed-loyalty-1"></script>
 <script defer src="menu.js?build=cafe-contacts-1"></script>
 </head>
 <body class="guest">
@@ -117,10 +117,12 @@
   </div>
   <div id="cart-items" class="cart-items"></div>
   <div id="cart-loyalty" class="cart-loyalty" hidden>
-    <p id="cart-loyalty-summary" class="field-hint"></p>
-    <button type="button" id="cart-loyalty-signin" class="btn btn-secondary" hidden>دخول النقاط</button>
+    <p id="cart-loyalty-summary" class="field-hint" role="status"></p>
+    <label id="cart-loyalty-toggle-label" class="cart-loyalty-choice" hidden><input type="checkbox" id="cart-loyalty-toggle"> أطلب خصمًا بالنقاط</label>
+    <label id="cart-loyalty-amount-label" class="field" hidden>قيمة الخصم بالريال<input type="number" id="cart-loyalty-amount" min="0.01" step="0.01" inputmode="decimal"></label>
+    <p id="cart-loyalty-quote" class="field-hint" role="status" hidden></p>
   </div>
-  <div class="order-total"><strong>المبلغ المطلوب</strong><span id="cart-total"></span></div>
+  <div class="order-total"><strong id="cart-total-label">المبلغ المطلوب</strong><span id="cart-total"></span></div>
   <p id="cart-error" class="error" role="alert" hidden></p>
   <button type="button" id="send-order" class="btn btn-primary btn-block">إرسال الطلب</button>
 </dialog>
@@ -128,6 +130,7 @@
   <div class="dialog-head"><h2 id="order-receipt-title">وصل طلبك</h2><button type="button" data-order-close="order-receipt" aria-label="إغلاق">×</button></div>
   <p id="order-receipt-number" class="receipt-number"></p>
   <p id="order-receipt-pickup"></p>
+  <p id="order-receipt-loyalty" class="field-hint" hidden></p>
   <div class="receipt-actions">
     <a id="order-track" class="btn btn-primary btn-block" href="track.html">تتبّع طلبي</a>
     <button type="button" class="btn btn-secondary btn-block" data-order-close="order-receipt">العودة للمنيو</button>

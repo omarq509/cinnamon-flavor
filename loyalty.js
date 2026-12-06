@@ -81,14 +81,6 @@
     }
     return wallet;
   }
-  async function redeem(args) {
-    if (!shopperEnabled()) throw Error("CF_LOYALTY_DISABLED");
-    const connection = shopperClient();
-    if (!connection) throw Error("CF_LOYALTY_SIGN_IN");
-    const {data, error} = await connection.rpc("cf_redeem_menu_order", args);
-    if (error) throw error;
-    return data;
-  }
   function bindShopper() {
     const byId = id => document.getElementById(id);
     const entry = byId("loyalty-entry");
@@ -211,7 +203,7 @@
     setInterval(refresh, 10000);
     refresh();
   }
-  window.CFLoyalty = {load, save, watch, bindShopper, refreshWallet, redeem, shopperEnabled,
+  window.CFLoyalty = {load, save, watch, bindShopper, refreshWallet, shopperEnabled,
     settings: () => current, wallet: () => wallet,
     cost: (halalas, rate = current.rate) => Math.ceil(halalas * 100 / rate),
     earned: halalas => Math.floor(halalas / 10),
