@@ -368,6 +368,8 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 .compact-record-info > div { min-width:0 }
 .compact-record-info dt { font-size:11px; color:#616959 }
 .compact-record-info dd { margin:0; font-size:13px; overflow-wrap:anywhere }
+.order-phone-details { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px 8px }
+.order-phone-details .badge { font-weight:700 }
 .compact-record-info .price { font-size:17px }
 .column-choice { display:flex; align-items:center; gap:5px; border-bottom:1px solid var(--line); padding:6px 0 }
 .column-choice > label { flex:1 }
