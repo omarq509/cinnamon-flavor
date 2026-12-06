@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#253722">
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css?build=cafe-contacts-1">
+<link rel="stylesheet" href="../style.css?build=order-points-balance-1">
 <link rel="stylesheet" href="dashboard.css?build=2">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
@@ -16,14 +16,14 @@
 <script defer src="../site-settings.js?build=statistics-reset-1"></script>
 <script defer src="../options.js?build=menu-growth-1"></script>
 <script defer src="../orders-core.js?build=shift-toggle-1"></script>
-<script defer src="../orders-api.js?build=confirmed-loyalty-1"></script>
+<script defer src="../orders-api.js?build=order-points-balance-1"></script>
 <script defer src="../loyalty.js?build=confirmed-loyalty-1"></script>
 <script defer src="../menu-growth.js?build=statistics-reset-1"></script>
 <script defer src="../vendor/qrcode-generator.js"></script>
 <script defer src="growth-admin.js?build=menu-growth-2"></script>
 <script defer src="../menu-management.js?build=statistics-reset-1"></script>
 <script defer src="management-admin.js?build=offer-remaining-1"></script>
-<script defer src="orders-admin.js?build=confirmed-loyalty-1"></script>
+<script defer src="orders-admin.js?build=order-points-balance-1"></script>
 <script defer src="options-admin.js?build=shift-toggle-1"></script>
 <script defer src="customers-admin.js?build=confirmed-loyalty-1"></script>
 <script defer src="admin.js?build=statistics-reset-1"></script>
@@ -460,6 +460,7 @@
 <dialog id="loyalty-confirm-dialog" class="dialog order-dialog" aria-labelledby="loyalty-confirm-title">
   <div class="dialog-head"><h2 id="loyalty-confirm-title">تأكيد خصم النقاط عند التسليم</h2></div>
   <p id="loyalty-confirm-customer"></p>
+  <p id="loyalty-confirm-balance" class="badge" role="status"></p>
   <dl id="loyalty-confirm-totals" class="invoice-info"></dl>
   <label class="ordering-switch"><input type="checkbox" id="loyalty-confirm-verified"><span>تحققت من صاحب حساب النقاط ووافق على الخصم</span></label>
   <p id="loyalty-confirm-error" class="error" role="alert" hidden></p>
@@ -472,6 +473,7 @@
 <dialog id="loyalty-award-dialog" class="dialog order-dialog" aria-labelledby="loyalty-award-title">
   <div class="dialog-head"><h2 id="loyalty-award-title">نقاط الطلب</h2><button type="button" data-close="loyalty-award-dialog" aria-label="إغلاق">×</button></div>
   <p id="loyalty-award-info"></p>
+  <p id="loyalty-award-balance" class="badge" role="status"></p>
   <p id="loyalty-award-error" class="error" role="alert" hidden></p>
   <button type="button" id="loyalty-award-submit" class="btn btn-primary">إعطاء النقاط</button>
   <button type="button" class="btn btn-secondary" data-close="loyalty-award-dialog">لاحقًا</button>

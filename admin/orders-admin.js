@@ -33,6 +33,7 @@
   const cancelDiscount = byId("loyalty-confirm-cancel");
   let redemptionOrder = null;
   let completing = false;
+  let balanceVersion = 0;
 
   function message(id, text = "") {
     byId(id).textContent = text;
@@ -120,9 +121,27 @@
       mode: orderMode(order), phone: order.phone || "—", car: order.mode === "car" ? pickup(order) : "—",
       status: statusLabels[order.status], units: formatNumber.format(units(order))
     }[column];
-    const node = make(column === "phone" ? "bdi" : "span", column === "status" ? "order-status " + order.status : "", text);
-    if (column === "phone") node.dir = "ltr";
-    return node;
+    if (column === "phone") {
+      const phone = make("bdi", "", text);
+      phone.dir = "ltr";
+      if (!order.phone || !Object.hasOwn(order, "loyalty_balance")) return phone;
+      const details = make("span", "order-phone-details");
+      details.append(phone, make("small", "badge", orderBalanceText(order.loyalty_balance)));
+      return details;
+    }
+    return make("span", column === "status" ? "order-status " + order.status : "", text);
+  }
+
+  function orderBalanceText(balance) {
+    return Number.isFinite(balance) ? "الرصيد " + formatNumber.format(balance) + " نقطة" : "الرصيد غير متاح";
+  }
+
+  async function refreshDialogBalance(number, dialog, target, initial) {
+    const version = ++balanceVersion, currentSession = session;
+    message(target, Number.isFinite(initial) ? orderBalanceText(initial) : "جارٍ تحميل رصيد النقاط…");
+    const balances = await CFOrders.loyaltyBalances([number]).catch(() => ({}));
+    if (version !== balanceVersion || currentSession !== session || !dialog.open) return;
+    message(target, orderBalanceText(balances[number]));
   }
 
   function openRedemption(order) {
@@ -132,11 +151,13 @@
     message("loyalty-confirm-customer", "طلب " + formatNumber.format(order.number) + " · " +
       [order.customer_name, order.phone].filter(Boolean).join(" · "));
     const discount = order.loyalty_requested_discount_halalas;
+    const payable = order.total_halalas - discount;
     const totals = [
       ["الإجمالي قبل الخصم", priceNode(order.total_halalas / 100)],
       ["الخصم المطلوب", priceNode(discount / 100)],
-      ["المبلغ بعد الخصم", priceNode((order.total_halalas - discount) / 100)],
-      ["النقاط التي ستُخصم", make("span", "", formatNumber.format(order.loyalty_requested_points))]
+      ["المبلغ بعد الخصم", priceNode(payable / 100)],
+      ["النقاط التي ستُخصم", make("span", "", formatNumber.format(order.loyalty_requested_points))],
+      ["النقاط التي يمكن منحها بعد التسليم", make("span", "", formatNumber.format(CFLoyalty.earned(payable)))]
     ];
     byId("loyalty-confirm-totals").replaceChildren(...totals.map(([label, value]) => {
       const row = make("div"), amount = make("dd");
@@ -146,6 +167,7 @@
     }));
     message("loyalty-confirm-error");
     redemptionDialog.showModal();
+    refreshDialogBalance(order.number, redemptionDialog, "loyalty-confirm-balance", order.loyalty_balance);
   }
 
   async function finishRedemption(accept) {
@@ -180,6 +202,8 @@
             ? "برنامج الولاء متوقف حاليًا. راجع المبلغ مع العميل."
             : "تعذّر تأكيد التسليم. حاول مجددًا.";
       message("loyalty-confirm-error", text);
+      if (reason.includes("CF_LOYALTY_INSUFFICIENT"))
+        refreshDialogBalance(order.number, redemptionDialog, "loyalty-confirm-balance");
     } finally {
       completing = false;
       verified.disabled = skipDiscount.disabled = cancelDiscount.disabled = false;
@@ -215,10 +239,12 @@
   }
   function openAward(order) {
     awardOrder = order.number;
-    message("loyalty-award-info", "تم تسليم الطلب #" + formatNumber.format(order.number) + ". يمكنك إضافة النقاط الآن أو لاحقًا من الطلبات المسلّمة.");
+    message("loyalty-award-info", "تم تسليم الطلب #" + formatNumber.format(order.number) + ". احتُسبت النقاط على المبلغ المدفوع " +
+      money(order.total_halalas) + " ريال.");
     message("loyalty-award-error");
     awardButton.textContent = "إعطاء " + formatNumber.format(CFLoyalty.earned(order.total_halalas)) + " نقطة";
     if (!awardDialog.open) awardDialog.showModal();
+    refreshDialogBalance(order.number, awardDialog, "loyalty-award-balance");
   }
   awardButton.addEventListener("click", async () => {
     if (awardOrder === null || awardButton.disabled) return;
@@ -308,6 +334,12 @@
       if (version !== state.version || currentSession !== session) return;
       if (state.page > 1 && (state.page - 1) * 20 >= result.summary.count) {
         state.page = Math.max(1, Math.ceil(result.summary.count / 20)); return refresh(prefix);
+      }
+      if (prefix === "orders") {
+        const withPhone = result.rows.filter(order => order.phone);
+        const balances = await CFOrders.loyaltyBalances(withPhone.map(order => order.number)).catch(() => ({}));
+        if (version !== state.version || currentSession !== session) return;
+        for (const order of withPhone) order.loyalty_balance = balances[order.number] ?? null;
       }
       byId(prefix + "-history-filter").hidden = !result.statistics_reset_at;
       const previousOpen = prefix === "orders" && result.previous_open_count && !state.filter.include_previous;

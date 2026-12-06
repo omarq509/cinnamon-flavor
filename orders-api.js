@@ -327,6 +327,18 @@
     return data;
   }
 
+  async function loyaltyBalances(numbers) {
+    if (!numbers.length) return {};
+    if (preview) {
+      const wanted = new Set(numbers);
+      return Object.fromEntries(localOrders().filter(order => order.phone && wanted.has(order.number))
+        .map(order => [order.number, previewLoyaltyBalance(order.phone)]));
+    }
+    const {data, error} = await client.rpc("cf_order_loyalty_balances", {p_numbers: numbers});
+    if (error) throw error;
+    return data;
+  }
+
   async function get(number) {
     if (preview) return localOrders().find(order => order.number === number);
     const {data, error} = await client.from("cf_orders").select("number,created_at,mode,phone,plate,car_model,table_number,status,items,total_halalas,version,history,source,payment_method,customer_name,loyalty_earned,loyalty_spent,loyalty_discount_halalas,loyalty_requested_points,loyalty_requested_discount_halalas").eq("number", number).maybeSingle();
@@ -433,6 +445,6 @@
     };
   }
 
-  window.CFOrders = {awardLoyalty, previewLoyaltyBalance, previewNamedLoyaltyBalance, cashierShifts, openCashierShift, closeCashierShift, placeCashier, canOrderFromCar, searchCustomers, saveCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl,
+  window.CFOrders = {awardLoyalty, loyaltyBalances, previewLoyaltyBalance, previewNamedLoyaltyBalance, cashierShifts, openCashierShift, closeCashierShift, placeCashier, canOrderFromCar, searchCustomers, saveCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl,
     previewOrders: localOrders, previewIdentity: () => identity, validTrackingToken, statusLabels, transitions};
 })();
