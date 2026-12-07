@@ -7,21 +7,21 @@
 <meta name="theme-color" content="#253722">
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css?build=menu-loyalty-rates-1">
+<link rel="stylesheet" href="../style.css?build=maps-qr-loyalty-1">
 <link rel="stylesheet" href="dashboard.css?build=employee-access-1">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
 <script defer src="../menu-data.js"></script>
 <script defer src="../shared.js?build=dashboard-expansion-1"></script>
 <script defer src="../branding.js?build=menu-branding-1"></script>
-<script defer src="../site-settings.js?build=customer-controls-1"></script>
+<script defer src="../site-settings.js?build=maps-qr-loyalty-1"></script>
 <script defer src="../options.js?build=dashboard-expansion-1"></script>
 <script defer src="../orders-core.js?build=shift-toggle-1"></script>
 <script defer src="../orders-api.js?build=employee-access-1"></script>
 <script defer src="../loyalty.js?build=dashboard-expansion-1"></script>
 <script defer src="../menu-growth.js?build=menu-loyalty-rates-1"></script>
 <script defer src="../vendor/qrcode-generator.js"></script>
-<script defer src="growth-admin.js?build=service-polish-1"></script>
+<script defer src="growth-admin.js?build=maps-qr-loyalty-1"></script>
 <script defer src="campaigns-admin.js?build=menu-loyalty-rates-1"></script>
 <script defer src="../menu-management.js?build=menu-premium-1"></script>
 <script defer src="management-admin.js?build=menu-premium-1"></script>
@@ -31,7 +31,7 @@
 <script defer src="customers-admin.js?build=employee-access-1"></script>
 <script defer src="branding-admin.js?build=menu-premium-1"></script>
 <script defer src="../premium.js?build=menu-loyalty-rates-1"></script>
-<script defer src="premium-admin.js?build=employee-access-1"></script>
+<script defer src="premium-admin.js?build=maps-qr-loyalty-1"></script>
 <script defer src="admin.js?build=employee-access-1"></script>
 </head>
 <body class="admin-bg">
@@ -84,7 +84,7 @@
         <button type="button" class="dashboard-tile" data-manager-view="feedback-panel" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H9l-5 4zm4 5h8m-8 3h5"/></svg><span>اقتراحات وشكاوى</span><span id="feedback-tile-count" class="manager-count" hidden></span></button>
         <button type="button" class="dashboard-tile" data-manager-view="showcase-panel" hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-8h7a2 2 0 0 1 2 2v7l-8 8a2 2 0 0 1-3 0l-6-6a2 2 0 0 1 0-3z"/><circle cx="16.5" cy="7.5" r="1"/></svg><span>العروض</span></button>
         <button type="button" class="dashboard-tile" data-manager-view="website-settings-panel" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3-.6 3-2 .9-2.6-.9-1.6 2.7 2.1 2.1v2.4l-2.1 2.1 1.6 2.7 2.6-.9 2 .9.6 3h3.2l.6-3 2-.9 2.6.9 1.6-2.7-2.1-2.1v-2.4l2.1-2.1-1.6-2.7-2.6.9-2-.9-.6-3z" transform="translate(1.4 0)"/><circle cx="12" cy="12" r="3"/></svg><span>الإعدادات</span></button>
-        <button type="button" class="dashboard-tile" data-manager-view="menu-sources-panel" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H5a1 1 0 0 0-1 1v3m12-4h3a1 1 0 0 1 1 1v3M4 16v3a1 1 0 0 0 1 1h3m12-4v3a1 1 0 0 1-1 1h-3M9 9h2v2H9zm5 0h1m-6 6h1m4-3h1v3h-1"/></svg><span>مصادر QR</span></button>
+        <button type="button" class="dashboard-tile" data-manager-view="menu-sources-panel" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H5a1 1 0 0 0-1 1v3m12-4h3a1 1 0 0 1 1 1v3M4 16v3a1 1 0 0 0 1 1h3m12-4v3a1 1 0 0 1-1 1h-3M9 9h2v2H9zm5 0h1m-6 6h1m4-3h1v3h-1"/></svg><span>رموز QR للمنيو</span></button>
         <button type="button" class="dashboard-tile" data-manager-view="menu-weekly-panel" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10zM13 3v6a1 1 0 0 0 1 1h6M8 17v-2m4 2v-4m4 4v-5"/></svg><span>التقرير الأسبوعي</span></button>
         <button type="button" class="dashboard-tile" data-manager-view="menu-performance-panel" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h11v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zm11 1h1a2 2 0 1 1 0 4h-1M2 20h13m3 0v-3m3 3v-7M6 8c2-1-2-2 0-4m4 4c2-1-2-2 0-4"/></svg><span>أداء الأصناف</span></button>
         <button type="button" class="dashboard-tile" data-manager-view="menu-audit-panel" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6M2 7h4m-4 5h4m-4 5h4m3-10h7m-7 4h5"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2h2"/></svg><span>سجل التعديلات</span></button>
@@ -355,6 +355,7 @@ FLAVOR</span></div>
         <label class="field">إنستغرام<input name="instagram_url" type="text" dir="ltr" autocomplete="off" maxlength="2048" placeholder="@account"></label>
         <label class="field">تويتر (X)<input name="twitter_url" type="text" dir="ltr" autocomplete="off" maxlength="2048" placeholder="@account"></label>
         <label class="field">تيليجرام<input name="telegram_url" type="text" dir="ltr" autocomplete="off" maxlength="2048" placeholder="@account"></label>
+        <div><label class="field">رابط موقع المقهى على خرائط Google<input name="google_maps_url" type="url" dir="ltr" autocomplete="off" maxlength="2048" placeholder="https://maps.app.goo.gl/…" aria-describedby="google-maps-help"></label><p id="google-maps-help" class="field-hint">انسخ رابط المشاركة من خرائط Google. يظهر للزبائن أسفل المنيو لفتح موقع المقهى.</p></div>
         <div><label class="field">رابط تقييم خرائط Google<input name="google_review_url" type="url" dir="ltr" autocomplete="off" maxlength="2048" placeholder="https://g.page/r/…/review" aria-describedby="google-review-help"></label><p id="google-review-help" class="field-hint">يظهر زر التقييم في صفحة التتبّع بعد تسليم الطلب.</p></div>
       </div>
       <button type="submit" class="btn btn-primary">حفظ معلومات المقهى</button>
@@ -369,8 +370,8 @@ FLAVOR</span></div>
   <fieldset id="loyalty-settings-fields" disabled>
     <legend>إعدادات البرنامج</legend>
     <label class="ordering-switch"><input id="loyalty-enabled" type="checkbox" role="switch"><span>إظهار برنامج الولاء في المنيو</span></label>
-    <label class="field">قيمة كل ١٠٠ نقطة بالريال<input id="loyalty-rate" type="number" min="0.01" max="1000" step="0.01" inputmode="decimal" required></label>
-    <p class="field-hint">تُحسب النقاط على المبلغ المدفوع بعد التسليم وموافقة الموظف. إيقاف البرنامج يحفظ الأرصدة. تجد رصيد كل زبون في تبويب الزبائن.</p>
+    <label class="field">قيمة استبدال كل ١٠٠ نقطة بالريال<input id="loyalty-rate" type="number" min="0.01" max="1000" step="0.01" inputmode="decimal" required></label>
+    <p class="field-hint">هذه القيمة تحدد مبلغ الخصم عند الاستبدال. تُمنح النقاط بعد تسليم الطلب وموافقة الموظف. إيقاف البرنامج يحفظ الأرصدة. تجد رصيد كل زبون في تبويب الزبائن.</p>
     <button type="submit" class="btn btn-primary">حفظ إعدادات الولاء</button>
   </fieldset>
   <p id="loyalty-settings-error" class="error" role="alert" hidden></p>
@@ -403,12 +404,19 @@ FLAVOR</span></div>
   </form>
   <form id="loyalty-product-form" class="website-settings-form">
     <fieldset disabled>
-      <legend>نقاط لكل ريال</legend>
+      <legend>اكتساب النقاط</legend>
+      <p class="field-hint">حدد عدد النقاط التي يكسبها الزبون مقابل كل ريال مدفوع من سعر الصنف.</p>
       <div class="premium-fields">
-        <label class="field">ينطبق على<select name="target"></select></label>
-        <label class="field">عدد النقاط<input type="number" name="points" inputmode="numeric" min="1" max="1000" step="1"></label>
+        <label class="field">المعدل أو الصنف<select name="target"></select></label>
+        <label class="field">نقاط تُكتسب لكل ريال<input type="number" name="points" aria-describedby="loyalty-product-rate-hint" inputmode="numeric" min="1" max="1000" step="1"></label>
       </div>
       <p id="loyalty-product-rate-hint" class="field-hint"></p>
+      <dl id="loyalty-product-comparison" class="loyalty-rate-comparison" aria-live="polite" hidden>
+        <div><dt>المعدل العام</dt><dd id="loyalty-general-rate"></dd></div>
+        <div><dt>معدل الصنف</dt><dd id="loyalty-selected-rate"></dd></div>
+        <div><dt>الفرق عن العام</dt><dd id="loyalty-rate-difference"></dd></div>
+      </dl>
+      <p id="loyalty-rate-example" class="field-hint" aria-live="polite"></p>
       <button type="submit" class="btn btn-primary">حفظ معدل النقاط</button>
     </fieldset>
     <p id="loyalty-product-status" role="status" hidden></p>
@@ -446,18 +454,27 @@ FLAVOR</span></div>
   <button type="button" id="more-menu-audit" class="btn btn-secondary" hidden>تحميل المزيد</button>
 </section>
 <section id="menu-sources-panel" class="panel" hidden>
-  <div class="panel-title"><h2>مصادر QR</h2><label class="field">الفترة<select id="source-days"><option value="7">٧ أيام</option><option value="30">٣٠ يومًا</option><option value="90">٩٠ يومًا</option></select></label></div>
-  <form id="source-form" class="source-toolbar">
-    <label class="field">نوع الرمز<select id="source-kind"><option value="table">طاولة</option><option value="counter">كاونتر</option><option value="other">مصدر آخر</option></select></label>
-    <label class="field">اسم الرمز<input id="source-name" maxlength="80" placeholder="طاولة ١٢" required></label>
-    <button type="submit" class="btn btn-primary">إنشاء رمز QR</button>
-  </form>
-  <div class="source-filters">
-    <label class="field">عرض الرموز<select id="source-kind-filter"><option value="">كل الرموز</option><option value="table">الطاولات</option><option value="counter">الكاونترات</option><option value="other">المصادر الأخرى</option></select></label>
-    <label class="field">حالة الرمز<select id="source-state"><option value="active">الرموز النشطة</option><option value="archived">الرموز المؤرشفة</option></select></label>
-  </div>
-  <p class="field-hint">تُحسب الزيارة مرة لكل متصفح ومصدر في اليوم. يُربط الطلب بالمصدر المستخدم في جلسة التصفح.</p>
-  <p id="sources-status" role="status"></p><div id="sources-list" class="admin-list"></div>
+  <div class="panel-title records-heading"><h1>رموز QR للمنيو</h1></div>
+  <p class="subtle">أنشئ رمزًا يفتح المنيو لكل مكان تعرضه فيه، مثل الطاولة أو الكاونتر. تقدر تتابع زيارات وطلبات كل رمز.</p>
+  <section class="qr-settings-block" aria-labelledby="qr-create-title">
+    <h2 id="qr-create-title">إنشاء رمز جديد</h2>
+    <form id="source-form" class="source-toolbar">
+      <label class="field">مكان عرض الرمز<select id="source-kind"><option value="table">طاولة</option><option value="counter">كاونتر</option><option value="other">مكان آخر</option></select></label>
+      <label class="field">اسم تتعرّف به على الرمز<input id="source-name" maxlength="80" placeholder="طاولة ١٢" required></label>
+      <button type="submit" class="btn btn-primary">إنشاء ومعاينة الرمز</button>
+    </form>
+    <p id="source-create-status" class="error" role="alert" hidden></p>
+  </section>
+  <section class="qr-settings-block" aria-labelledby="qr-list-title">
+    <h2 id="qr-list-title">الرموز والإحصائيات</h2>
+    <div class="source-filters">
+      <label class="field">مكان العرض<select id="source-kind-filter"><option value="">كل الأماكن</option><option value="table">الطاولات</option><option value="counter">الكاونترات</option><option value="other">أماكن أخرى</option></select></label>
+      <label class="field">حالة الرمز<select id="source-state"><option value="active">الرموز النشطة</option><option value="archived">الرموز المؤرشفة</option></select></label>
+      <label class="field">فترة الإحصائيات<select id="source-days"><option value="7">آخر ٧ أيام</option><option value="30">آخر ٣٠ يومًا</option><option value="90">آخر ٩٠ يومًا</option></select></label>
+    </div>
+    <p class="field-hint">تُحسب زيارة واحدة يوميًا لكل متصفح ولكل رمز. يُنسب الطلب للرمز الذي فتح منه الزبون المنيو خلال جلسة التصفح.</p>
+    <p id="sources-status" role="status"></p><div id="sources-list" class="admin-list"></div>
+  </section>
 </section>
 <section id="menu-weekly-panel" class="panel" hidden>
   <div class="panel-title"><h2>التقرير الأسبوعي</h2><div class="record-toolbar"><button type="button" id="weekly-older" class="btn btn-secondary">الأسبوع الأسبق</button><button type="button" id="weekly-newer" class="btn btn-secondary" disabled>الأسبوع الأحدث</button></div></div>
@@ -571,7 +588,7 @@ FLAVOR</span></div>
     </div>
   </form>
 </dialog>
-<dialog id="source-qr-dialog" class="dialog" aria-labelledby="source-qr-title"><div class="dialog-head"><h2 id="source-qr-title"></h2><button type="button" data-close="source-qr-dialog" aria-label="إغلاق">×</button></div><canvas id="source-qr-canvas" class="source-qr-canvas" aria-label="رمز QR للمصدر"></canvas><a id="source-qr-download" class="btn btn-primary" download>تنزيل QR</a></dialog>
+<dialog id="source-qr-dialog" class="dialog" aria-labelledby="source-qr-title"><div class="dialog-head"><h2 id="source-qr-title"></h2><button type="button" data-close="source-qr-dialog" aria-label="إغلاق">×</button></div><canvas id="source-qr-canvas" class="source-qr-canvas" aria-label="صورة رمز QR للمنيو"></canvas><p class="field-hint">امسح الرمز بكاميرا الجوال لفتح المنيو. نزّل الصورة لاستخدامها في الطباعة.</p><a id="source-qr-download" class="btn btn-primary" download>تنزيل صورة الرمز</a></dialog>
 <dialog id="owner-alert-dialog" class="dialog" aria-labelledby="owner-alert-title">
   <div class="dialog-head"><h2 id="owner-alert-title">تنبيهات المالك</h2><button type="button" data-close="owner-alert-dialog" aria-label="إغلاق">×</button></div>
   <div class="owner-alert-list">

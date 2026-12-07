@@ -83,10 +83,10 @@
     twitter_url: ["تويتر (X)", "https://x.com/", "x.com", "twitter.com"],
     telegram_url: ["تيليجرام", "https://t.me/", "t.me", "telegram.me"]
   };
-  const fields = ["whatsapp_phone", "contact_phone", "contact_email", "website_url", ...Object.keys(socials)];
+  const fields = ["whatsapp_phone", "contact_phone", "contact_email", "website_url", "google_maps_url", ...Object.keys(socials)];
   const contactColumns = [...fields, "google_review_url"].join(",");
 
-  function normalizeGoogleReview(value) {
+  function normalizeGoogleMaps(value, allowReview = false) {
     const text = String(value ?? "").trim();
     if (!text) return null;
     const url = new URL(text);
@@ -102,14 +102,14 @@
     const googleMap = /^(?:(?:www|maps)\.)?google\.(?:com|com\.sa)$/.test(host) &&
       (/^\/maps\/(?:place|search)\/.+/.test(path) ||
         (["/", "/maps", "/maps/"].includes(path) && ["cid", "query", "q"].some(key => url.searchParams.has(key))));
-    if (!shortMap && !legacyMap && !directReview && !placeReview && !googleMap) throw Error("Invalid Google Maps link");
+    if (!shortMap && !legacyMap && !googleMap && !(allowReview && (directReview || placeReview))) throw Error("Invalid Google Maps link");
     return url.href;
   }
 
   function normalizeContact(field, value) {
     const text = String(value ?? "").trim();
     if (!text) return null;
-    if (field === "google_review_url") return normalizeGoogleReview(text);
+    if (field === "google_review_url" || field === "google_maps_url") return normalizeGoogleMaps(text, field === "google_review_url");
     if (field === "whatsapp_phone" || field === "contact_phone") {
       const phone = CF.normalizePhone(text);
       const number = /^0[1-9][0-9]{8}$/.test(phone) ? "966" + phone.slice(1)
@@ -159,7 +159,7 @@
         if (error) throw error;
         value = data.google_review_url;
       }
-      try { return normalizeGoogleReview(value); }
+      try { return normalizeGoogleMaps(value, true); }
       catch { return null; }
     },
     async save(values) {
@@ -182,6 +182,7 @@
         else if (field === "contact_email") links.push({
           label: "البريد الإلكتروني", value, href: "mailto:" + encodeURIComponent(value).replace("%40", "@")
         });
+        else if (field === "google_maps_url") links.push({label: "موقع المقهى على خرائط Google", href: value, external: true});
         else links.push({label: socials[field]?.[0] ?? "الموقع الإلكتروني", href: value, external: true});
       }
       return links;

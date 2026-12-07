@@ -749,3 +749,20 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 .cart-coupon { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:8px; margin-block:14px; }
 .cart-coupon > div { display:flex; gap:6px; flex-wrap:wrap; }
 .cart-coupon > p { grid-column:1/-1; margin:0; }
+
+
+.loyalty-rate-comparison {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));
+  gap:.6rem;
+  margin:.7rem 0;
+}
+.loyalty-rate-comparison div { padding:.65rem .8rem; background:var(--bg); border:1px solid var(--line); border-radius:10px }
+.loyalty-rate-comparison dt { font-size:.85rem; color:var(--muted) }
+.loyalty-rate-comparison dd { margin:0; font-weight:700; color:var(--green) }
+.qr-settings-block { margin-block:1rem; padding:clamp(.8rem,2vw,1.2rem); background:var(--bg); border:1px solid var(--line); border-radius:14px }
+.qr-settings-block h2 { margin:0 0 .75rem; font-size:1.1rem }
+.qr-settings-block .source-filters,.qr-settings-block .source-toolbar { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.75rem; align-items:end }
+.qr-settings-block .field { margin:0; min-width:0 }
+.qr-settings-block .source-toolbar .btn { justify-self:start }
+.qr-settings-block .qr-source-card { background:var(--surface, white) }

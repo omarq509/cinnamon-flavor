@@ -105,10 +105,11 @@
     }
     return wallet;
   }
+  let openDialog;
+  function openAccount(prefill) { return openDialog?.(prefill); }
   function bindShopper() {
     const byId = id => document.getElementById(id);
     const entry = byId("loyalty-entry");
-    let openDialog;
     const activate = () => {
       if (!shopperEnabled() || openDialog) return;
       const template = byId("loyalty-dialog-template");
@@ -119,7 +120,7 @@
     activate();
     if (preview) CFOrders.watch(() => refreshWallet().catch(() => {}));
     watch(true);
-    return prefill => openDialog?.(prefill);
+    return openAccount;
   }
   function mountShopperDialog(entry, byId) {
     const dialog = byId("loyalty-dialog");
@@ -135,12 +136,17 @@
     function render() {
       entry.hidden = !shopperEnabled();
       if (!shopperEnabled() && dialog.open) dialog.close();
-      const label = wallet ? "رصيدك " + formatNumber.format(wallet.balance) + " نقطة" : "نقاطي";
+      const label = wallet ? "رصيدك " + formatNumber.format(wallet.balance) + " نقطة" : "حسابي · تحقق بالجوال";
       byId("loyalty-open").textContent = label;
       byId("loyalty-wallet-label").textContent = wallet ? label : "سجّل بجوالك لعرض رصيدك واستبدال نقاطك.";
       byId("loyalty-rate-display").textContent = "كل " + formatNumber.format(100) + " نقطة = " + money.format(current.rate / 100) + " ريال عند الاستبدال";
       signOut.hidden = !wallet;
       guestForm.hidden = !!wallet;
+      const favoritesSection = byId("loyalty-verified-favorites");
+      favoritesSection.hidden = !wallet || !current.favorites;
+      const favorites = favoritesSection.hidden ? [] : CFQuickLoyalty.favoriteProducts(wallet.phone, current.favoritesCount);
+      byId("loyalty-verified-favorites-empty").hidden = favorites.length > 0;
+      byId("loyalty-verified-favorites-list").replaceChildren(...favorites.map(product => CF.make("li", "", product.name)));
     }
     function open(prefill) {
       if (!shopperEnabled()) return;
@@ -188,7 +194,7 @@
         }
         resetCode();
         await refreshWallet();
-        if (wallet) dialog.close();
+        if (wallet) signOut.focus();
       } catch {
         report(pendingPhone ? "تعذّر تأكيد الرمز. تحقّق منه أو اطلب رمزًا جديدًا." : "تعذّر إرسال رمز التحقق. حاول مجددًا لاحقًا.");
       } finally { submit.disabled = false; }
@@ -227,7 +233,7 @@
     setInterval(refresh, 10000);
     refresh();
   }
-  window.CFLoyalty = {load, save, saveFavorites, watch, bindShopper, refreshWallet, shopperEnabled,
+  window.CFLoyalty = {load, save, saveFavorites, watch, bindShopper, refreshWallet, shopperEnabled, openAccount, shopperClient,
     settings: () => current, wallet: () => wallet,
     cost: (halalas, rate = current.rate) => Math.ceil(halalas * 100 / rate),
     earned: halalas => Math.floor(halalas / 10),

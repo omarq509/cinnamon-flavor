@@ -326,7 +326,11 @@
     function updateRedemptionSelection(lines) {
       const total = totalFor(lines) - (coupon?.discount || 0);
       const enabled = total > 0 && CFLoyalty.settings().enabled && Boolean(details?.phone);
-      const max = Math.min(total, Math.floor(Math.max(pointsBalance ?? 0, 0) * reviewedRate / 100));
+      const verify = enabled && CFLoyalty.shopperEnabled();
+      const wallet = CFLoyalty.wallet();
+      const availablePoints = verify ? (wallet?.phone === details.phone ? wallet.balance : null) : pointsBalance;
+      const needsVerification = verify && !Number.isFinite(availablePoints);
+      const max = Math.min(total, Math.floor(Math.max(availablePoints ?? 0, 0) * reviewedRate / 100));
       const eligible = enabled && max > 0;
       if (!enabled) usePoints.checked = false;
       pointsAmount.max = String(max / 100);
@@ -338,16 +342,18 @@
       byId("cart-loyalty").hidden = !eligible && !usePoints.checked;
       byId("cart-loyalty-toggle-label").hidden = !eligible && !usePoints.checked;
       byId("cart-loyalty-amount-label").hidden = !selected;
-      const hasBalance = enabled && Number.isFinite(pointsBalance);
-      const balanceText = hasBalance ? "رصيدك " + formatNumber.format(pointsBalance) + " نقطة" : "";
+      const hasBalance = enabled && Number.isFinite(availablePoints);
+      const balanceText = hasBalance ? "رصيدك " + formatNumber.format(availablePoints) + " نقطة" : "";
       const summary = !enabled ? ""
         : eligible ? balanceText + " · خصم متاح حتى " + CF.formatPrice.format(max / 100) + " ريال."
         : hasBalance ? balanceText + "."
+        : needsVerification ? "تحقق من رقم الجوال لعرض رصيدك واستخدام نقاطك."
         : !details.customer_name ? "أضف اسمك المستخدم في طلب سابق لعرض خصم النقاط."
         : "لم يظهر رصيد لهذا الاسم والجوال.";
       const summaryNode = byId("cart-loyalty-summary");
       if (summaryNode.textContent !== summary) summaryNode.textContent = summary;
       summaryNode.hidden = !summary;
+      byId("cart-loyalty-verify").hidden = !needsVerification;
       byId("cart-pickup-panel").hidden = !summary && details?.mode !== "car";
       byId("cart-pickup-panel").classList.toggle("has-loyalty-balance", hasBalance);
       report("cart-loyalty-quote", redemptionInvalid ? "عدّل قيمة الخصم أو ألغِ طلب الخصم." : valid
@@ -356,6 +362,7 @@
       byId("cart-total").replaceChildren(priceNode((total - (valid ? desired : 0)) / 100));
       send.disabled = sending || couponPending || !lines.length || redemptionInvalid;
     }
+    byId("cart-loyalty-verify").onclick = () => CFLoyalty.openAccount(details?.phone);
     usePoints.addEventListener("change", () => {
       if (usePoints.checked) pointsAmount.value = pointsAmount.max;
       updateRedemptionSelection(reviewLines);

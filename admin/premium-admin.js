@@ -9,6 +9,7 @@
   const bonusForm = byId("loyalty-bonus-form"), bonusFields = bonusForm.querySelector("fieldset");
   const pointsForm = byId("loyalty-product-form"), pointsFields = pointsForm.querySelector("fieldset");
   let pointsProducts = [], defaultPoints = 10;
+  const comparisonPercent = new Intl.NumberFormat("ar-SA", {style:"percent", maximumFractionDigits:2});
   const alertDialog = byId("owner-alert-dialog");
   let owner = false, generation = 0, feedbackRequest = 0, couponRequest = 0, page = 0;
   let timer;
@@ -225,9 +226,30 @@
     input.value = product ? product.loyalty_points_per_riyal ?? "" : defaultPoints;
     input.placeholder = product ? String(defaultPoints) : "";
     byId("loyalty-product-rate-hint").textContent = product
-      ? "اترك الحقل فارغًا لاستخدام المعدل العام: " + formatNumber.format(defaultPoints) + " نقطة لكل ريال."
-      : "يُطبق المعدل العام على الأصناف التي لم تحدد لها معدلًا خاصًا.";
+      ? "اترك الحقل فارغًا ليستخدم الصنف المعدل العام تلقائيًا."
+      : "ينطبق المعدل العام على كل صنف ما له معدل خاص.";
+    showPointsComparison();
   }
+  function showPointsComparison() {
+    const input = pointsForm.elements.points;
+    const hasProduct = Boolean(pointsForm.elements.target.value);
+    const inherits = hasProduct && !input.value && !input.validity.badInput;
+    const rate = inherits ? defaultPoints : input.valueAsNumber;
+    const valid = input.validity.valid && Number.isInteger(rate) && rate > 0;
+    byId("loyalty-product-comparison").hidden = !hasProduct || !valid;
+    byId("loyalty-rate-example").textContent = valid
+      ? "مثال على الاكتساب: دفع " + formatNumber.format(10) + " ريالات يكسب الزبون "
+        + formatNumber.format(rate * 10) + " نقطة قبل عروض مضاعفة النقاط."
+      : "";
+    if (!hasProduct || !valid) return;
+    byId("loyalty-general-rate").textContent = formatNumber.format(defaultPoints) + " نقطة لكل ريال";
+    byId("loyalty-selected-rate").textContent = formatNumber.format(rate) + " نقطة لكل ريال" + (inherits ? " · من المعدل العام" : "");
+    const difference = rate - defaultPoints;
+    byId("loyalty-rate-difference").textContent = !difference ? "نفس المعدل · " + comparisonPercent.format(0)
+      : formatNumber.format(Math.abs(difference)) + " نقطة لكل ريال " + (difference > 0 ? "زيادة" : "أقل")
+        + " · " + comparisonPercent.format(Math.abs(difference / defaultPoints));
+  }
+  pointsForm.elements.points.addEventListener("input", showPointsComparison);
   async function loadPoints() {
     if (!has("loyalty_settings")) return;
     const current = generation;
@@ -241,8 +263,12 @@
       pointsProducts = menu.products;
       defaultPoints = rate;
       const general = make("option","","المعدل العام"); general.value="";
-      target.replaceChildren(general,...pointsProducts.map(row=>{
-        const option = make("option","",row.name); option.value=row.id; return option;
+      const categories = new Map(menu.categories.map(category => [category.id, category.name]));
+      target.replaceChildren(general,...pointsProducts.map(row => {
+        const category = categories.get(row.category_id);
+        const option = make("option","",category ? row.name + " · " + category : row.name);
+        option.value = row.id;
+        return option;
       }));
       if (pointsProducts.some(row=>row.id===previous)) target.value=previous;
       drawPoints();

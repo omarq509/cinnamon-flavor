@@ -13,7 +13,7 @@
   const removeCancel = byId("source-remove-cancel");
   const removeError = byId("source-remove-error");
   let removingSource = null;
-  const sourceKinds = {table:"طاولة",counter:"كاونتر",other:"مصدر آخر"};
+  const sourceKinds = {table:"طاولة",counter:"كاونتر",other:"مكان آخر"};
   function status(id,text="") { byId(id).textContent=text; }
   function action(label,fn) {
     const b=make("button","btn btn-secondary",label); b.type="button"; b.onclick=fn; return b;
@@ -70,7 +70,7 @@
   async function refreshSources() {
     if (!owner) return;
     const request=++sourceRequest;
-    status("sources-status","جارٍ تحميل المصادر…");
+    status("sources-status","جارٍ تحميل رموز المنيو…");
     try {
       const rows=await service.sources(Number(byId("source-days").value));
       if (!owner||request!==sourceRequest) return;
@@ -81,7 +81,7 @@
         const card=make("article",archived?"admin-row qr-source-card is-archived":"admin-row qr-source-card");
         const content=make("div","row-main");
         const header=make("div","qr-source-heading");
-        header.append(make("h3","",row.name));
+        header.append(make("h3","",row.code ? row.name : "زيارات وطلبات دون رمز"));
         if (row.code) header.append(make("span","badge",sourceKinds[row.kind??"other"]));
         content.append(header);
         const stats=make("div","qr-source-stats");
@@ -111,14 +111,16 @@
             const remove=action(row.has_history ? "أرشفة الرمز" : "حذف الرمز",()=>confirmRemoval(row));
             if (row.has_history) remove.title="له سجل محفوظ، ويمكن أرشفته وإعادته لاحقًا.";
             else remove.className="btn btn-danger";
-            buttons.append(action("رمز QR",()=>showCode(row)),copy,link,remove);
+            const preview = action("معاينة الرمز",()=>showCode(row));
+            preview.className = "btn btn-primary";
+            buttons.append(preview,copy,link,remove);
           }
           card.append(buttons);
         }
         return card;
       }));
       status("sources-status",matching.length ? "" : "ما فيه رموز مطابقة.");
-    } catch { if (request===sourceRequest) status("sources-status","تعذّر تحميل المصادر."); }
+    } catch { if (request===sourceRequest) status("sources-status","تعذّر تحميل رموز المنيو."); }
   }
   byId("source-days").onchange=refreshSources;
   byId("source-kind-filter").onchange=refreshSources;
@@ -129,17 +131,20 @@
   };
   byId("source-form").onsubmit=async event=>{
     event.preventDefault(); if(!owner)return;
-    const save=event.target.querySelector("button[type=submit]");save.disabled=true;
+    const save=event.target.querySelector("button[type=submit]");
+    const error=byId("source-create-status");
+    save.disabled=true;
+    error.hidden=true;
     try {
       const kind=byId("source-kind").value, name=byId("source-name").value.trim();
-      if (!name) return status("sources-status","اكتب اسم الرمز.");
+      if (!name) { error.textContent="اكتب اسم الرمز."; error.hidden=false; return; }
       const code=await service.createSource(kind,name);
       if (!owner) return;
       byId("source-name").value="";
       await refreshSources();
       if (owner) showCode({code,name});
     }
-    catch { status("sources-status","تعذّر إنشاء الرمز. تحقق من الاسم وحاول مجددًا."); }
+    catch { error.textContent="تعذّر إنشاء الرمز. تحقق من الاسم وحاول مجددًا."; error.hidden=false; }
     finally { save.disabled=false; }
   };
 

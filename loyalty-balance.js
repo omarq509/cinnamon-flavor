@@ -63,9 +63,10 @@
     const hasBalance = balance !== null && remembered;
     const open = byId("quick-loyalty-open");
     const dialog = byId("quick-loyalty-dialog");
-    open.hidden = !settings.enabled;
-    if (!settings.enabled && dialog.open) dialog.close();
-    byId("quick-loyalty").hidden = !settings.enabled || !hasBalance;
+    const quickEnabled = settings.enabled && !settings.selfService;
+    open.hidden = !quickEnabled;
+    if (!quickEnabled && dialog.open) dialog.close();
+    byId("quick-loyalty").hidden = !quickEnabled || !hasBalance;
     byId("quick-loyalty-balance").textContent = hasBalance ? "رصيدك " + formatNumber.format(balance) + " نقطة" : "";
     byId("quick-loyalty-profile").hidden = !hasBalance || editing;
     byId("quick-loyalty-form").hidden = Boolean(hasBalance && !editing);
@@ -82,10 +83,10 @@
   }
 
   async function query(phone, name) {
-    if (!CFLoyalty.settings().enabled || !/^05[0-9]{8}$/.test(phone) || !name) return null;
+    if (!CFLoyalty.settings().enabled || CFLoyalty.shopperEnabled() || !/^05[0-9]{8}$/.test(phone) || !name) return null;
     const version = ++revision;
     const result = await lookup(phone, name);
-    if (revision !== version || !CFLoyalty.settings().enabled) return null;
+    if (revision !== version || !CFLoyalty.settings().enabled || CFLoyalty.shopperEnabled()) return null;
     checkedAt = Date.now();
     if (result !== null) {
       remembered = {phone, name};
@@ -99,7 +100,7 @@
   }
 
   async function refresh() {
-    if (!remembered || !CFLoyalty.settings().enabled || document.hidden || refreshPending || Date.now() - checkedAt < 15000) return;
+    if (!remembered || !CFLoyalty.settings().enabled || CFLoyalty.shopperEnabled() || document.hidden || refreshPending || Date.now() - checkedAt < 15000) return;
     refreshPending = true;
     try { await query(remembered.phone, remembered.name); }
     catch { /* Keep the last balance during temporary connection failures. */ }
@@ -184,7 +185,8 @@
     refresh();
   }
 
-  window.CFQuickLoyalty = {bind, recordOrder, remembered: () => remembered, lookupForOrder(phone, name) {
+  window.CFQuickLoyalty = {bind, recordOrder, favoriteProducts, remembered: () => remembered, lookupForOrder(phone, name) {
+    if (CFLoyalty.shopperEnabled()) return Promise.resolve(null);
     if (phone === remembered?.phone && name === remembered?.name && Date.now() - checkedAt < 15000) return Promise.resolve(balance);
     return query(phone, name).catch(() => null);
   }};

@@ -333,7 +333,8 @@
       p_plate: details.plate, p_car_model: details.car_model,
       p_items: orderItems(items), p_total_halalas: total, p_source:CFMenuGrowth.source()
     };
-    const {data, error} = await client.rpc("cf_place_premium_menu_order", {
+    const orderClient = redemption && CFLoyalty.shopperEnabled() ? CFLoyalty.shopperClient() : client;
+    const {data, error} = await orderClient.rpc("cf_place_premium_menu_order", {
       ...args, p_name:details.customer_name, p_coupon:coupon?.code || null, p_coupon_discount:coupon?.discount || 0,
       p_points_discount:redemption?.discount || 0, p_rate:redemption?.rate ?? null
     });
