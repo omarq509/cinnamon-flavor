@@ -1,516 +1,756 @@
 "use strict";
 (() => {
-  const byId = id => document.getElementById(id);
-  const login = byId("login-form");
-  const period = byId("period-form");
-  const editor = byId("store-form");
-  const dialog = byId("store-dialog");
-  const sms = byId("sms-form");
-  const params = new URLSearchParams(location.search);
-  const dateFormatter = new Intl.DateTimeFormat("sv-SE", {timeZone: "Asia/Riyadh"});
-  const numbers = new Intl.NumberFormat("ar-SA");
-  const money = new Intl.NumberFormat("ar-SA", {style: "currency", currency: "SAR"});
-  const plans = {menu: "المنيو", orders: "المنيو والطلبات", complete: "الباقة الكاملة"};
+  const $ = id => document.getElementById(id);
+  const fmt = new Intl.NumberFormat("ar-SA");
+  const sar = new Intl.NumberFormat("ar-SA", {style: "currency", currency: "SAR"});
+  const ymd = new Intl.DateTimeFormat("sv-SE", {timeZone: "Asia/Riyadh"});
+  const stamp = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {timeZone: "Asia/Riyadh", dateStyle: "medium", timeStyle: "short"});
+  const short = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {timeZone: "UTC", day: "numeric", month: "short"});
+  const names = {overview: "نظرة عامة", stores: "المنشآت", access: "الصلاحيات", history: "سجل النشاط"};
+  const plans = {custom: "تخصيص حر", menu: "المنيو", orders: "المنيو والطلبات", complete: "الباقة الكاملة"};
   const kinds = {cafe: "مقهى", restaurant: "مطعم"};
-  const authErrors = {
-    invalid_credentials: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
-    email_not_confirmed: "فعّل بريدك من رسالة Supabase قبل تسجيل الدخول.",
-    over_request_rate_limit: "محاولات كثيرة. انتظر قليلًا وحاول مرة أخرى.",
-    over_email_send_rate_limit: "تعذّر إرسال رسالة التفعيل الآن. حاول لاحقًا.",
-    weak_password: "اختر كلمة مرور أقوى."
+  const states = {draft: "مسودة", live: "منشور"};
+  const roles = {staff: "موظف", owner: "مالك"};
+  const rights = {
+    catalog: ["تعديل الأصناف", "إضافة الأصناف وتعديل الأسعار والخيارات."],
+    branding: ["الهوية والمعلومات", "تعديل الشعار والألوان وبيانات التواصل."],
+    reports: ["عرض التقارير", "عرض الطلبات والمبيعات واستهلاك الرسائل."],
+    activity: ["عرض سجل النشاط", "الاطلاع على سجل التغييرات لهذه المنشأة."]
   };
-  const storeErrors = {
-    ML_FORBIDDEN: "حسابك ما عنده صلاحية لهذا الإجراء.",
-    ML_OWNER_NOT_FOUND: "بريد المالك يحتاج حسابًا مفعّلًا أولًا.",
-    ML_INVALID_STORE: "راجع الاسم والمعرّف ورابط الشعار.",
-    ML_INVALID_CATALOG: "راجع بيانات الأصناف والأسعار.",
-    ML_SLUG_FIXED: "معرّف الرابط ثابت بعد إنشاء المنشأة.",
-    ML_INVALID_PERIOD: "اختر فترة صحيحة لا تتجاوز سنة.",
-    ML_INVALID_USAGE: "أدخل عددًا صحيحًا وتاريخًا لا يتجاوز اليوم."
+  const displayFeatures = {
+    prices: ["عرض الأسعار", "يظهر سعر الصنف في المنيو العام."],
+    options: ["عرض خيارات الأصناف", "تظهر الأحجام والإضافات المكتوبة لكل صنف."],
+    notes: ["عرض ملاحظات الأصناف", "تظهر ملاحظات الأصناف أسفل أسمائها."],
+    contact: ["عرض معلومات المنشأة", "تظهر المعلومات وبيانات التواصل أعلى المنيو."],
+    logo: ["عرض الشعار", "يظهر الشعار في رأس المنيو."]
   };
-  let client;
-  let overview = {stores: [], platform_admin: false};
-  let editing = null;
-  let reportRequest = 0;
-  let reporting = false;
-  let signingUp = false;
+  const liveFeatures = {
+    orders: ["استقبال الطلبات", "تشغيل طلبات المنيو الإلكتروني في سينامون فليفر."],
+    car: ["طلبات السيارة", "إتاحة الاستلام من السيارة حسب أهلية الزبون."],
+    loyalty: ["برنامج الولاء", "تشغيل برنامج نقاط سينامون فليفر."]
+  };
+  const events = {
+    created: "إنشاء منشأة", identity: "تحديث بيانات المنشأة أو النشر", branding: "تحديث الهوية والمعلومات",
+    catalog: "تحديث الأصناف", features: "تحديث خصائص المنشأة", grant_member: "منح أو تعديل صلاحيات مستخدم",
+    revoke_member: "إلغاء وصول مستخدم", sms: "تسجيل استهلاك الرسائل"
+  };
+  const errors = {
+    invalid_credentials: "البريد أو كلمة المرور غير صحيحة.", email_not_confirmed: "أكّد بريدك من رسالة التفعيل.",
+    over_email_send_rate_limit: "تعذّر إرسال التفعيل الآن. حاول لاحقًا.", weak_password: "اختر كلمة مرور أقوى.",
+    ML_FORBIDDEN: "حسابك لا يملك الصلاحية لهذا الإجراء.", ML_INVALID_PERIOD: "اختر فترة صحيحة لا تتجاوز ٣٦٦ يومًا.",
+    ML_INVALID_STORE: "راجع اسم المنشأة ومعرّفها والبيانات المدخلة.", ML_INVALID_CATALOG: "راجع بيانات الأصناف والأسعار.",
+    ML_OWNER_NOT_FOUND: "البريد غير مرتبط بحساب مفعّل. خلّ المستخدم ينشئ حسابه ويؤكد بريده أولًا.",
+    ML_INVALID_PERMISSIONS: "راجع الصلاحيات المختارة.", ML_INVALID_USAGE: "تأكد من العدد والتاريخ.",
+    ML_INVALID_FEATURES: "تعذّر التحقق من الخصائص المحددة.", ML_MEMBER_NOT_FOUND: "هذا الحساب لم يعد مرتبطًا بالمنشأة.",
+    ML_LEGACY_STORE: "نشر سينامون وتغيير نوعه يُدار من لوحة المقهى.", "23505": "معرّف الرابط مستخدم بالفعل."
+  };
+  let client, session, signingUp = false, busy = false, dataVersion = 0, accessStore = "";
+  let data = {admin: false, stores: [], activity: []};
+  let period = relativePeriod(30);
 
-  function node(tag, text, className) {
+  function n(tag, text = null, classes = "") {
     const element = document.createElement(tag);
-    if (text !== undefined) element.textContent = text;
-    if (className) element.className = className;
+    if (text !== null) element.textContent = text;
+    if (classes) element.className = classes;
     return element;
   }
-
-  function message(id, text = "", error = false) {
-    const element = byId(id);
+  function group(tag, classes, ...children) {
+    const element = n(tag, null, classes);
+    element.append(...children);
+    return element;
+  }
+  function button(text, action, classes = "", type = "button") {
+    const element = n("button", text, "button " + classes);
+    element.type = type;
+    if (action) element.addEventListener("click", action);
+    return element;
+  }
+  function link(text, url, classes = "") {
+    const element = n("a", text, "button " + classes);
+    element.href = url;
+    element.target = "_blank";
+    element.rel = "noopener";
+    return element;
+  }
+  function note(element, text = "", bad = false) {
     element.hidden = !text;
     element.textContent = text;
-    element.classList.toggle("error", error);
+    element.classList.toggle("error", bad);
   }
-
   function errorText(error) {
-    if (error.code === "23505") return "معرّف الرابط مستخدم لمنشأة ثانية.";
-    return storeErrors[error.message] || "تعذّر تنفيذ الإجراء. حاول مرة أخرى.";
+    return errors[error.code] || errors[error.message] || "تعذّر إتمام الإجراء. حاول مرة أخرى.";
   }
-
-  function httpsUrl(value) {
+  function safeUrl(text) {
     try {
-      const url = new URL(value);
-      if (url.protocol === "https:" && !url.username && !url.password) return url.href;
-    } catch {}
-    return null;
+      const url = new URL(text);
+      return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
+    } catch { return null; }
   }
+  function numeric(value) { return value == null ? "—" : fmt.format(value); }
+  function currency(halalas) { return halalas == null ? "—" : sar.format(halalas / 100); }
+  function dateLabel(day) { return short.format(new Date(day + "T00:00:00Z")); }
+  function relativePeriod(days) {
+    const now = new Date();
+    return {from: ymd.format(new Date(now.getTime() - (days - 1) * 86400000)), to: ymd.format(now)};
+  }
+  function openDialog(title, contents) {
+    $("dialog-title").textContent = title;
+    $("dialog-body").replaceChildren(contents);
+    if (!$("dialog").open) $("dialog").showModal();
+  }
+  function closeDialog() { if (!busy && $("dialog").open) $("dialog").close(); }
+  function exitDialog() { if ($("dialog").open) $("dialog").close(); }
 
-  async function rpc(name, args) {
-    const {data, error} = await client.rpc(name, args);
+  async function rpc(action, params) {
+    const {data: result, error} = await client.rpc(action, params);
     if (error) throw error;
-    return data;
+    return result;
   }
-
-  function dayCount(from, to) {
-    return (Date.parse(to) - Date.parse(from)) / 86400000 + 1;
+  async function reload() {
+    const version = ++dataVersion;
+    const next = await rpc("ml_console_snapshot", {p_from: period.from, p_to: period.to});
+    if (version === dataVersion) data = next;
   }
-
-  function formatCount(value) {
-    return value == null ? "—" : numbers.format(value);
+  async function refreshView() {
+    try {
+      await reload();
+      note($("status"));
+      render();
+    } catch (error) { note($("status"), errorText(error), true); }
   }
-
-  function metric(label, value, note) {
-    const card = node("div", undefined, "metric");
-    card.append(node("span", label), node("strong", value));
-    if (note) card.append(node("small", note));
-    return card;
+  function show(page, slug, tab) {
+    note($("status"));
+    const route = [page, slug, tab].filter(Boolean).join("/");
+    if (location.hash !== "#" + route) history.pushState(null, "", "#" + route);
+    render();
+    window.scrollTo({top: 0, behavior: "instant"});
   }
-
-  function renderedPeriod() {
-    const from = period.elements.from.value;
-    const to = period.elements.to.value;
-    return {from, to, days: dayCount(from, to)};
+  function route() {
+    const [page, slug, tab] = location.hash.slice(1).split("/");
+    return {page: names[page] ? page : "overview", slug, tab};
   }
-
-  function portalUrl(slug) {
+  function isAllowed(store, permission) { return store.permissions.includes(permission); }
+  function menuLink(store) {
+    const known = safeUrl(store.public_url);
+    if (known) return known;
     const url = new URL("./", location.href);
-    url.searchParams.set("store", slug);
+    url.searchParams.set("store", store.slug);
+    return url.href;
+  }
+  function adminLink(store) {
+    const known = safeUrl(store.admin_url);
+    if (known) return known;
+    const url = new URL("./", location.href);
+    url.hash = "stores/" + store.slug;
     return url.href;
   }
 
-  function storeUrl(store) {
-    return httpsUrl(store.public_url) || portalUrl(store.slug);
-  }
-
-  function smsNote(store, days) {
-    if (!store.sms_days) return "بانتظار بيانات المزود";
-    return "أيام مسجّلة " + formatCount(store.sms_days) + " من " + formatCount(days);
-  }
-
-  function drawTotals() {
-    const stores = overview.stores;
-    const orderStores = stores.filter(store => store.orders != null);
-    const smsStores = stores.filter(store => store.sms_used != null);
-    const sum = (rows, key) => rows.reduce((total, row) => total + Number(row[key]), 0);
-    byId("totals").replaceChildren(
-      metric("المنشآت", formatCount(stores.length), formatCount(stores.filter(store => store.status === "live").length) + " منشورة"),
-      metric("طلبات المنيو", orderStores.length ? formatCount(sum(orderStores, "orders")) : "—",
-        orderStores.length ? "المنشآت المرتبطة بالطلبات " + formatCount(orderStores.length) : "بانتظار الربط"),
-      metric("الطلبات المسلّمة", orderStores.length ? formatCount(sum(orderStores, "delivered")) : "—"),
-      metric("الرسائل المسجّلة", smsStores.length ? formatCount(sum(smsStores, "sms_used")) : "—",
-        smsStores.length ? "من الإدخالات المسجّلة في الفترة" : "بانتظار بيانات المزود")
-    );
-  }
-
-  function drawStores() {
-    const phrase = byId("search").value.trim().toLowerCase();
-    const stores = overview.stores.filter(store => [store.name, store.slug].some(value => value.toLowerCase().includes(phrase)));
-    const {days} = renderedPeriod();
-    byId("stores").replaceChildren(...stores.map(store => {
-      const card = node("article", undefined, "panel store-card");
-      const identity = node("div");
-      const description = kinds[store.kind] + " · " + plans[store.plan];
-      identity.append(node("h3", store.name), node("small", description),
-        node("span", store.status === "live" ? "منشور" : "مسودة", "badge " + store.status));
-      const order = node("div");
-      order.append(node("small", "طلبات المنيو"), node("strong", formatCount(store.orders)));
-      const usage = node("div");
-      usage.append(node("small", "الرسائل المسجّلة"), node("strong", formatCount(store.sms_used)),
-        node("small", smsNote(store, days)));
-      const open = node("button", "فتح المنشأة", "button secondary");
-      open.type = "button";
-      open.addEventListener("click", () => openStore(store));
-      card.append(identity, order, usage, open);
-      return card;
+  function table(headers, rows) {
+    const grid = n("table");
+    const titles = group("tr", "", ...headers.map(name => {
+      const cell = n("th", name);
+      cell.scope = "col";
+      return cell;
     }));
-    if (!stores.length) byId("stores").append(node("p", phrase ? "ما فيه منشآت مطابقة للبحث." : "ما فيه منشآت مرتبطة بحسابك.", "panel muted"));
+    grid.append(group("thead", "", titles), group("tbody", "", ...rows.map(row =>
+      group("tr", "", ...row.map(value => value instanceof Node ? group("td", "", value) : n("td", value))))));
+    return group("div", "table-wrap", grid);
+  }
+  function input(label, name, value = "", options = {}) {
+    const control = n(options.tag || "input");
+    control.name = name;
+    if (options.tag === "select") {
+      for (const [key, text] of Object.entries(options.choices)) {
+        const option = n("option", text);
+        option.value = key;
+        control.append(option);
+      }
+    }
+    for (const [key, attr] of Object.entries(options)) {
+      if (["tag", "choices"].includes(key)) continue;
+      if (typeof attr === "boolean") control[key] = attr;
+      else control.setAttribute(key, attr);
+    }
+    control.value = value;
+    return group("label", "", document.createTextNode(label), control);
+  }
+  function picker(label, name, value, choices, disabled = false) {
+    return input(label, name, value, {tag: "select", choices, disabled});
+  }
+  function formValue(form, name) { return form.elements.namedItem(name).value.trim(); }
+  function switches(definitions, values, readOnly = false) {
+    const list = n("div");
+    for (const [key, [name, description]] of Object.entries(definitions)) {
+      const control = n("input");
+      control.type = "checkbox";
+      control.name = key;
+      control.checked = values[key] === true;
+      control.disabled = readOnly;
+      control.setAttribute("role", "switch");
+      const title = group("span", "", n("strong", name), n("small", description));
+      list.append(group("label", "toggle-row", title, control));
+    }
+    return list;
+  }
+  function flags(form, definitions) {
+    return Object.fromEntries(Object.keys(definitions).map(key => [key, form.elements.namedItem(key).checked]));
+  }
+  function section(title, ...nodes) {
+    return group("section", "panel", group("div", "section-head", n("h2", title)), ...nodes);
+  }
+  function heading(title, description, actions = []) {
+    return group("div", "page-heading", group("div", "", n("h1", title),
+      ...(description ? [n("p", description, "subtle")] : [])), group("div", "head-actions", ...actions));
+  }
+  function empty(text) { return n("p", text, "empty"); }
+  function statusPill(store) { return n("span", states[store.status], "pill " + store.status); }
+
+  function dateControls() {
+    const form = group("form", "tools",
+      input("من", "from", period.from, {type: "date", required: true}),
+      input("إلى", "to", period.to, {type: "date", required: true}),
+      button("عرض الفترة", null, "", "submit"),
+      button("آخر ٧ أيام", () => changePeriod(relativePeriod(7))),
+      button("آخر ٣٠ يومًا", () => changePeriod(relativePeriod(30)))
+    );
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      changePeriod({from: formValue(form, "from"), to: formValue(form, "to")});
+    });
+    return form;
+  }
+  function changePeriod(next) {
+    const days = (Date.parse(next.to) - Date.parse(next.from)) / 86400000;
+    if (!Number.isFinite(days) || days < 0 || days > 365) return note($("status"), errors.ML_INVALID_PERIOD, true);
+    period = next;
+    refreshView();
   }
 
-  async function loadOverview() {
-    const request = ++reportRequest;
-    const {from, to, days} = renderedPeriod();
-    if (!Number.isFinite(days) || days < 1 || days > 367) {
-      message("dashboard-message", storeErrors.ML_INVALID_PERIOD, true);
-      return false;
+  function combinedSeries(stores) {
+    const days = new Map();
+    for (const store of stores) {
+      for (const row of store.series || []) {
+        const total = days.get(row.day) || {day: row.day, web: null, cashier: null, delivered: null, halalas: null, sms: null};
+        for (const field of ["web", "cashier", "delivered", "halalas", "sms"]) {
+          if (row[field] != null) total[field] = (total[field] || 0) + Number(row[field]);
+        }
+        if (store.legacy) {
+          for (const field of ["web", "cashier", "delivered", "halalas"]) total[field] ??= 0;
+        }
+        days.set(row.day, total);
+      }
     }
-    reporting = true;
-    message("dashboard-message", "جارٍ تحميل الأرقام…");
-    try {
-      const result = await rpc("ml_store_overview", {p_start: from, p_end: to});
-      if (request !== reportRequest) return false;
-      overview = result;
-      byId("add-store").hidden = !overview.platform_admin;
-      drawTotals();
-      drawStores();
-      message("dashboard-message");
-      return true;
-    } catch (error) {
-      if (request === reportRequest) message("dashboard-message", errorText(error), true);
-      return false;
-    } finally {
-      if (request === reportRequest) reporting = false;
-    }
+    return [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
   }
-
-  function appendProduct(product = {}) {
-    const row = byId("product-row").content.firstElementChild.cloneNode(true);
-    for (const key of ["name", "category", "price", "options", "note"]) {
-      row.querySelector('[name="product-' + key + '"]').value = product[key] ?? "";
-    }
-    row.querySelector(".remove-product").addEventListener("click", () => row.remove());
-    byId("products").append(row);
+  function stats(series) {
+    const sum = key => series.some(row => row[key] != null) ? series.reduce((total, row) => total + (row[key] || 0), 0) : null;
+    const web = sum("web"), cashier = sum("cashier");
+    return {web, cashier, orders: web == null ? null : web + cashier, delivered: sum("delivered"), sales: sum("halalas"),
+      sms: sum("sms"), smsDays: series.filter(row => row.sms != null).length, days: series.length};
   }
-
-  function drawStoreMetrics(store) {
-    const area = byId("store-metrics");
-    area.hidden = !store;
-    if (!store) return;
-    const {days} = renderedPeriod();
-    area.replaceChildren(
-      metric("طلبات المنيو", formatCount(store.orders), store.orders == null ? "بانتظار الربط" : ""),
-      metric("مسلّمة", formatCount(store.delivered)),
-      metric("مبيعات الطلبات المسلّمة", store.sales_halalas == null ? "—" : money.format(store.sales_halalas / 100)),
-      metric("جوالات مختلفة", formatCount(store.customers)),
-      metric("الرسائل المسجّلة", formatCount(store.sms_used), smsNote(store, days)),
-      metric("حسابات المنشأة", formatCount(store.members))
+  function metric(label, value, detail) {
+    return group("div", "panel metric", n("span", label, "metric-label"), n("strong", value), n("small", detail));
+  }
+  function metrics(series) {
+    const s = stats(series);
+    return group("div", "grid-metrics",
+      metric("إجمالي الطلبات", numeric(s.orders), s.orders == null ? "لا توجد قناة طلبات مرتبطة" : "الإلكتروني والكاشير"),
+      metric("الطلبات المسلّمة", numeric(s.delivered), "بحسب تاريخ إنشاء الطلب"),
+      metric("قيمة الطلبات المسلّمة", currency(s.sales), "خلال الفترة المحددة"),
+      metric("الرسائل المسجّلة", numeric(s.sms), s.smsDays
+        ? "أيام لها بيانات " + numeric(s.smsDays) + " من " + numeric(s.days)
+        : "تُسجّل من تقرير مزوّد الرسائل")
     );
   }
+  function orderChart(series) {
+    if (!series.some(row => row.web != null)) return section("حركة الطلبات", empty("ما فيه قناة طلبات مرتبطة لهذه المنشأة."));
+    const step = Math.max(1, Math.ceil(series.length / 18));
+    const buckets = [];
+    for (let i = 0; i < series.length; i += step) {
+      const slice = series.slice(i, i + step);
+      buckets.push({count: slice.reduce((total, row) => total + row.web + row.cashier, 0), day: slice[0].day,
+        last: slice[slice.length - 1].day});
+    }
+    const max = Math.max(1, ...buckets.map(bucket => bucket.count));
+    const chart = n("div", null, "chart");
+    chart.setAttribute("aria-hidden", "true");
+    for (const bucket of buckets) {
+      const bar = n("div", null, "chart-bar" + (bucket.count === max ? " highlight" : ""));
+      bar.style.setProperty("--value", (bucket.count / max * 100) + "%");
+      bar.title = dateLabel(bucket.day) + (bucket.day === bucket.last ? "" : " – " + dateLabel(bucket.last)) + " · " + numeric(bucket.count);
+      chart.append(bar);
+    }
+    const details = group("details", "chart-data", n("summary", "عرض الأرقام اليومية"),
+      table(["التاريخ", "المنيو", "الكاشير", "مسلّمة", "الرسائل المسجّلة"], [...series].reverse().map(row =>
+        [dateLabel(row.day), numeric(row.web), numeric(row.cashier), numeric(row.delivered), numeric(row.sms)])));
+    return section("حركة الطلبات", chart,
+      group("div", "chart-dates", n("span", dateLabel(period.from)), n("span", dateLabel(period.to))), details);
+  }
+  function orderSources(series) {
+    const s = stats(series);
+    return section("مصادر الطلبات",
+      group("div", "list-item", n("span", "المنيو الإلكتروني"), n("strong", numeric(s.web))),
+      group("div", "list-item", n("span", "الكاشير"), n("strong", numeric(s.cashier))),
+      group("div", "list-item", n("span", "الإجمالي"), n("strong", numeric(s.orders))));
+  }
 
-  function drawQr(url) {
-    const code = qrcode(0, "M");
-    code.addData(url);
-    code.make();
-    const canvas = byId("qr-code");
-    const count = code.getModuleCount();
-    const size = 8, border = 4;
-    canvas.width = canvas.height = (count + border * 2) * size;
-    const context = canvas.getContext("2d");
-    context.fillStyle = "#fff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = "#162d24";
+  function viewOverview() {
+    const series = combinedSeries(data.stores);
+    const live = data.stores.filter(store => store.status === "live").length;
+    const hero = group("div", "hero",
+      group("div", "", n("h1", "نظرة عامة"),
+        n("p", numeric(data.stores.length) + " منشأة · " + numeric(live) + " منشورة", "subtle")),
+      group("div", "head-actions", button("عرض المنشآت", () => show("stores"))));
+    const recent = data.stores.slice(-4).reverse().map(store => group("div", "list-item",
+      group("div", "", n("strong", store.name), n("p", kinds[store.kind], "subtle")),
+      group("div", "actions", statusPill(store), button("فتح", () => show("stores", store.slug)))));
+    return group("div", "", hero, dateControls(), metrics(series),
+      group("div", "dashboard-grid", orderChart(series), orderSources(series)),
+      section("المنشآت", ...(recent.length ? recent : [empty("ما فيه منشآت مرتبطة بالحساب.")])));
+  }
+
+  function viewStores() {
+    const results = n("div");
+    const search = input("ابحث باسم المنشأة", "search", "", {type: "search", placeholder: "اسم المنشأة أو معرّفها"});
+    search.classList.add("grow");
+    const kind = picker("نوع المنشأة", "kind", "", {"": "الكل", ...kinds});
+    const status = picker("حالة النشر", "status", "", {"": "الكل", ...states});
+    const tools = group("div", "tools", search, kind, status);
+    function list() {
+      const phrase = search.lastElementChild.value.trim().toLowerCase();
+      const filtered = data.stores.filter(store =>
+        (!kind.lastElementChild.value || store.kind === kind.lastElementChild.value) &&
+        (!status.lastElementChild.value || store.status === status.lastElementChild.value) &&
+        [store.name, store.slug].some(text => text.toLowerCase().includes(phrase)));
+      results.replaceChildren(filtered.length ? table(["المنشأة", "النوع", "النشر", "مرجع الباقة", "الطلبات", "الرسائل", ""],
+        filtered.map(store => {
+          const s = stats(combinedSeries([store]));
+          return [group("div", "", n("strong", store.name), n("small", store.slug)), kinds[store.kind], statusPill(store),
+            plans[store.plan], numeric(s.orders), numeric(s.sms), button("إدارة", () => show("stores", store.slug))];
+        })) : empty("ما فيه منشآت مطابقة."));
+    }
+    tools.addEventListener("input", list);
+    list();
+    return group("div", "", heading("المنشآت", "المقاهي والمطاعم وإعدادات المنيو."), group("div", "panel", tools, results));
+  }
+
+  function qrDialog(store) {
+    const qr = qrcode(0, "M");
+    qr.addData(menuLink(store));
+    qr.make();
+    const canvas = n("canvas", null, "qr");
+    canvas.setAttribute("aria-label", "رمز QR للمنيو");
+    const count = qr.getModuleCount(), size = 8, quiet = 4;
+    canvas.width = canvas.height = (count + quiet * 2) * size;
+    const ink = canvas.getContext("2d");
+    ink.fillStyle = "#fff";
+    ink.fillRect(0, 0, canvas.width, canvas.height);
+    ink.fillStyle = "#142d26";
     for (let row = 0; row < count; row++) {
-      for (let column = 0; column < count; column++) {
-        if (code.isDark(row, column)) context.fillRect((column + border) * size, (row + border) * size, size, size);
-      }
+      for (let col = 0; col < count; col++) if (qr.isDark(row, col)) ink.fillRect((col + quiet) * size, (row + quiet) * size, size, size);
     }
-    byId("download-qr").href = canvas.toDataURL("image/png");
+    const download = link("تحميل الرمز PNG", canvas.toDataURL(), "primary");
+    download.download = store.slug + "-qr.png";
+    download.removeAttribute("target");
+    openDialog("رمز منيو " + store.name, group("div", "", canvas, download));
   }
 
-  function displayLinks(store) {
-    byId("store-links").hidden = !store;
-    message("link-message");
-    if (!store) return;
-    const url = storeUrl(store);
-    byId("preview-link").href = url;
-    byId("preview-link").textContent = store.status === "draft" ? "معاينة المسودة" : "فتح المنيو";
-    const ownerLink = byId("store-admin-link");
-    const direct = new URL("./", location.href);
-    direct.searchParams.set("manage", store.slug);
-    const adminUrl = httpsUrl(store.admin_url) || direct.href;
-    ownerLink.hidden = !adminUrl;
-    if (adminUrl) ownerLink.href = adminUrl;
-    byId("copy-menu").hidden = store.status !== "live";
-    byId("qr-details").hidden = store.status !== "live";
-    byId("qr-details").open = false;
-  }
-
-  function populateStore(store) {
-    const isAdmin = overview.platform_admin;
-    const legacy = store?.legacy === true;
-    byId("store-title").textContent = store?.name || "إضافة منشأة";
-    for (const [name, initial] of Object.entries({name: "", slug: "", kind: "cafe", plan: "menu", status: "draft", contact: ""})) {
-      editor.elements[name].value = store?.[name] ?? initial;
-    }
-    editor.elements.slug.readOnly = Boolean(store);
-    editor.elements.name.readOnly = legacy && !isAdmin;
-    editor.elements.kind.disabled = legacy || !isAdmin;
-    editor.elements.plan.disabled = !isAdmin;
-    editor.elements.status.disabled = legacy || !isAdmin;
-    byId("assign-owner").hidden = !isAdmin || legacy;
-    editor.elements.owner.value = "";
-    editor.elements.owner.disabled = !isAdmin || legacy;
-    byId("owners-list").hidden = !store?.owners?.length;
-    byId("owners-list").textContent = store?.owners?.length ? "المالكون · " + store.owners.join("، ") : "";
-    byId("catalog-fields").hidden = byId("catalog-fields").disabled = legacy;
-    editor.elements.color.value = store?.appearance?.color || "#254234";
-    editor.elements.logo.value = store?.appearance?.logo || "";
-    byId("products").replaceChildren();
-    if (!legacy) (store?.catalog || []).forEach(appendProduct);
-    byId("save-store").hidden = legacy && !isAdmin;
-    const connection = byId("store-connections");
-    connection.hidden = !store;
-    connection.textContent = legacy
-      ? [["استقبال الطلبات", store.ordering_enabled], ["طلبات السيارة", store.car_orders_enabled], ["الولاء", store.loyalty_enabled]]
-        .map(([label, enabled]) => label + " " + (enabled ? "مفعّل" : "متوقف")).join(" · ")
-      : "المنيو متاح للعرض بعد النشر. استقبال الطلبات والولاء بانتظار الربط لهذه المنشأة.";
-    drawStoreMetrics(store);
-    displayLinks(store);
-    sms.hidden = !isAdmin || !store;
-    sms.elements.date.max = dateFormatter.format(new Date());
-    sms.elements.date.value = sms.elements.date.max;
-    sms.elements.used.value = "";
-    message("store-message");
-    message("sms-message");
-  }
-
-  function openStore(store = null) {
-    if (!store && !overview.platform_admin) return;
-    editing = store?.id ?? null;
-    populateStore(store);
-    dialog.showModal();
-  }
-
-  function collectCatalog() {
-    return [...byId("products").children].map(row => Object.fromEntries(
-      ["name", "category", "price", "options", "note"].map(key => [key, row.querySelector('[name="product-' + key + '"]').value.trim()])
-    ));
-  }
-
-  editor.addEventListener("submit", async event => {
-    event.preventDefault();
-    const save = byId("save-store");
-    if (save.disabled || save.hidden) return;
-    save.disabled = true;
-    message("store-message");
+  async function copy(url) {
     try {
-      const read = name => editor.elements[name].value.trim();
-      const logo = read("logo");
-      if (logo && !httpsUrl(logo)) throw Error("ML_INVALID_STORE");
-      const id = await rpc("ml_save_store", {
-        p_store: editing, p_name: read("name"), p_slug: read("slug"), p_kind: read("kind"),
-        p_plan: read("plan"), p_status: read("status"), p_owner: read("owner"),
-        p_appearance: {color: read("color"), logo}, p_contact: read("contact"), p_catalog: collectCatalog()
-      });
-      editing = id;
-      if (await loadOverview()) {
-        const saved = overview.stores.find(store => store.id === id);
-        if (saved) populateStore(saved);
-      }
-      message("store-message", "تم حفظ المنشأة.");
-    } catch (error) {
-      message("store-message", errorText(error), true);
-    } finally {
-      save.disabled = false;
-    }
-  });
-
-  sms.addEventListener("submit", async event => {
-    event.preventDefault();
-    const save = sms.querySelector('button[type="submit"],button:not([type])');
-    if (!editing || save.disabled || !overview.platform_admin) return;
-    save.disabled = true;
-    try {
-      await rpc("ml_record_sms_usage", {p_store: editing, p_date: sms.elements.date.value, p_used: sms.elements.used.valueAsNumber});
-      if (await loadOverview()) {
-        const store = overview.stores.find(row => row.id === editing);
-        if (store) drawStoreMetrics(store);
-      }
-      message("sms-message", "تم حفظ العدد لهذا اليوم.");
-    } catch (error) {
-      message("sms-message", errorText(error), true);
-    } finally {
-      save.disabled = false;
-    }
-  });
-
-  async function openDashboard() {
-    byId("login-panel").hidden = true;
-    byId("dashboard").hidden = false;
-    byId("sign-out").hidden = false;
-    if (await loadOverview() && params.has("manage")) {
-      const store = overview.stores.find(row => row.slug === params.get("manage"));
-      if (store) openStore(store);
-    }
-  }
-
-  function accountMode(signup) {
-    signingUp = signup;
-    byId("login-title").textContent = signup ? "إنشاء حساب مالك" : "دخول الإدارة";
-    byId("login-submit").textContent = signup ? "إنشاء الحساب" : "دخول";
-    byId("account-mode").textContent = signup ? "العودة للدخول" : "إنشاء حساب مالك";
-    login.elements.password.autocomplete = signup ? "new-password" : "current-password";
-    login.elements.password.minLength = signup ? 8 : 0;
-    login.elements.password.value = "";
-    message("login-message");
-  }
-
-  byId("account-mode").addEventListener("click", () => accountMode(!signingUp));
-  login.addEventListener("submit", async event => {
-    event.preventDefault();
-    const submit = byId("login-submit");
-    if (!client || submit.disabled) return;
-    submit.disabled = byId("account-mode").disabled = true;
-    message("login-message");
-    try {
-      const credentials = {email: login.elements.email.value.trim(), password: login.elements.password.value};
-      if (signingUp) {
-        const {error} = await client.auth.signUp(credentials);
-        if (error) throw error;
-        accountMode(false);
-        message("login-message", "أكّد بريدك من رسالة التفعيل. بعدها يقدر مدير المنصة يربط الحساب بمنشأتك.");
-        return;
-      }
-      const {error} = await client.auth.signInWithPassword(credentials);
-      if (error) throw error;
-      login.reset();
-      await openDashboard();
-    } catch (error) {
-      message("login-message", authErrors[error.code] || "تعذّر تسجيل الدخول. حاول مرة أخرى.", true);
-    } finally {
-      submit.disabled = byId("account-mode").disabled = false;
-    }
-  });
-
-  byId("sign-out").addEventListener("click", async () => {
-    const {error} = await client.auth.signOut({scope: "local"});
-    if (error) return message("dashboard-message", "تعذّر تسجيل الخروج.", true);
-    ++reportRequest;
-    if (dialog.open) dialog.close();
-    overview = {stores: [], platform_admin: false};
-    byId("stores").replaceChildren();
-    byId("totals").replaceChildren();
-    byId("dashboard").hidden = true;
-    byId("sign-out").hidden = true;
-    byId("login-panel").hidden = false;
-  });
-
-  period.addEventListener("submit", event => {
-    event.preventDefault();
-    if (!reporting) loadOverview();
-  });
-  byId("search").addEventListener("input", drawStores);
-  byId("add-store").addEventListener("click", () => openStore());
-  function savingStore() {
-    return byId("save-store").disabled || sms.querySelector("button").disabled;
-  }
-  byId("close-store").addEventListener("click", () => {
-    if (!savingStore()) dialog.close();
-  });
-  dialog.addEventListener("cancel", event => {
-    if (savingStore()) event.preventDefault();
-  });
-  byId("add-product").addEventListener("click", () => {
-    if (byId("products").children.length < 300) appendProduct();
-  });
-  byId("copy-menu").addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(byId("preview-link").href);
-      message("link-message", "تم نسخ رابط المنيو.");
+      await navigator.clipboard.writeText(url);
+      note($("status"), "تم نسخ الرابط.");
     } catch {
-      message("link-message", "تعذّر النسخ. افتح المنيو وانسخ الرابط من شريط المتصفح.", true);
+      const fallback = input("انسخ الرابط", "link", url, {dir: "ltr", readonly: true});
+      openDialog("رابط المنشأة", fallback);
+      fallback.lastElementChild.select();
     }
-  });
-  byId("qr-details").addEventListener("toggle", event => {
-    if (event.currentTarget.open) drawQr(byId("preview-link").href);
-  });
+  }
 
-  async function renderPublic(slug) {
-    byId("public-menu").hidden = false;
-    byId("site-label").textContent = "المنيو";
-    byId("public-brand").hidden = true;
+  function bindSave(form, label, send, message = "تم حفظ التغييرات.") {
+    const feedback = n("p", null, "notice");
+    feedback.setAttribute("role", "status");
+    feedback.hidden = true;
+    const submit = button(label, null, "primary", "submit");
+    form.append(feedback, group("div", "actions", submit));
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (busy) return;
+      busy = submit.disabled = true;
+      note(feedback);
+      let saved = false;
+      try {
+        const after = await send();
+        saved = true;
+        await reload();
+        exitDialog();
+        if (typeof after === "function") after();
+        else render();
+        note($("status"), message);
+      } catch (error) {
+        note(feedback, saved ? "تم الحفظ، وتعذّر تحديث العرض. أعد تحميل الصفحة لعرض التغييرات." : errorText(error), true);
+      } finally { busy = submit.disabled = false; }
+    });
+    return form;
+  }
+  function write(store, action, payload) {
+    return rpc("ml_console_write", {p_store: store?.id ?? null, p_action: action, p_data: payload});
+  }
+
+  function identityForm(store) {
+    const form = group("form", "form", group("div", "form-grid",
+      input("اسم المنشأة", "name", store?.name || "", {required: true, maxlength: "120"}),
+      input("معرّف الرابط", "slug", store?.slug || "", {required: true, readonly: Boolean(store), dir: "ltr",
+        maxlength: "63", pattern: "[a-z0-9]+(-[a-z0-9]+)*", placeholder: "cafe-name"}),
+      picker("النوع", "kind", store?.kind || "cafe", kinds, Boolean(store?.legacy)),
+      picker("مرجع الباقة", "plan", store?.plan || "custom", plans),
+      picker("حالة النشر", "status", store?.status || "draft", states, Boolean(store?.legacy))
+    ), n("p", "تختار الخصائص بشكل مستقل من تبويب الخصائص بعد الحفظ.", "subtle"));
+    return bindSave(form, store ? "حفظ البيانات" : "إنشاء المنشأة", async () => {
+      const payload = Object.fromEntries(["name", "slug", "kind", "plan", "status"].map(key => [key, formValue(form, key)]));
+      await write(store, "identity", payload);
+      if (!store) return () => show("stores", payload.slug);
+    }, store ? "تم حفظ بيانات المنشأة." : "تم إنشاء المنشأة.");
+  }
+
+  function brandForm(store) {
+    const form = group("form", "form",
+      group("div", "form-grid",
+        input("لون المنيو", "color", store.appearance?.color || "#254234", {type: "color"}),
+        input("رابط صورة الشعار", "logo", store.appearance?.logo || "", {type: "url", maxlength: "1500", dir: "ltr"})),
+      input("معلومات المنشأة وبيانات التواصل", "contact", store.contact || "", {tag: "textarea", maxlength: "500"}));
+    return bindSave(form, "حفظ الهوية", async () => {
+      const logo = formValue(form, "logo");
+      if (logo && !safeUrl(logo)) throw Error("ML_INVALID_STORE");
+      await write(store, "branding", {color: formValue(form, "color"), logo, contact: formValue(form, "contact")});
+    }, "تم حفظ الهوية والمعلومات.");
+  }
+
+  function productRow(product, refreshCount) {
+    const row = group("div", "catalog-item form",
+      group("div", "form-grid",
+        input("اسم الصنف", "name", product.name || "", {required: true, maxlength: "100"}),
+        input("القسم", "category", product.category || "", {required: true, maxlength: "70"}),
+        input("السعر بالريال", "price", product.price ?? "", {type: "number", required: true, min: "0", max: "99999.99", step: ".01"}),
+        input("الخيارات", "options", product.options || "", {maxlength: "300"})),
+      input("ملاحظة", "note", product.note || "", {maxlength: "250"}));
+    row.append(button("إزالة من القائمة", () => { row.remove(); refreshCount(); }));
+    return row;
+  }
+  function catalogForm(store) {
+    const items = n("div", null, "form");
+    const count = n("p", null, "subtle");
+    const add = button("+ إضافة صنف", () => {
+      items.append(productRow({}, refreshCount));
+      refreshCount();
+      items.lastElementChild.querySelector("input").focus();
+    });
+    function refreshCount() {
+      count.textContent = numeric(items.childElementCount) + " صنف";
+      add.disabled = items.childElementCount >= 300;
+    }
+    items.append(...(store.catalog || []).map(product => productRow(product, refreshCount)));
+    refreshCount();
+    const form = group("form", "form", group("div", "section-head", count, add), items);
+    return bindSave(form, "حفظ قائمة الأصناف", async () => {
+      const payload = [...items.children].map(row => Object.fromEntries(
+        [...row.querySelectorAll("input")].map(field => [field.name, field.value.trim()])));
+      await write(store, "catalog", {items: payload});
+    }, "تم تحديث الأصناف.");
+  }
+
+  function featureForm(store) {
+    const definitions = store.legacy ? liveFeatures : displayFeatures;
+    const options = store.legacy ? store.operations : store.features;
+    const form = group("form", "form", switches(definitions, options, !data.admin));
+    if (store.legacy) form.append(group("div", "list-item", n("span", "شرط تحقق الجوال"),
+      n("strong", store.operations.verification ? "مفعّل في المنيو" : "متوقف")));
+    if (!data.admin) return form;
+    return bindSave(form, "حفظ الخصائص", async () => {
+      await write(store, "features", flags(form, definitions));
+    }, "تم تحديث خصائص المنشأة.");
+  }
+
+  function smsForm(store) {
+    const form = group("form", "form",
+      n("p", "أدخل إجمالي الرسائل لليوم من تقرير توكيد. إعادة إدخال نفس اليوم تحدّث الرقم السابق.", "subtle"),
+      group("div", "form-grid", input("تاريخ الاستهلاك", "day", period.to, {type: "date", required: true, max: ymd.format(new Date())}),
+        input("عدد الرسائل", "used", "", {type: "number", required: true, min: "0", max: "1000000", step: "1"})));
+    return bindSave(form, "حفظ العدد", async () => {
+      await rpc("ml_record_sms_usage", {p_store: store.id, p_date: formValue(form, "day"),
+        p_used: form.elements.namedItem("used").valueAsNumber});
+    }, "تم حفظ استهلاك الرسائل لهذا اليوم.");
+  }
+
+  function activityList(items) {
+    if (!items.length) return empty("ما فيه تغييرات مسجّلة في الفترة المحددة.");
+    return group("div", "", ...items.map(item => group("article", "activity-item",
+      n("strong", events[item.event] || item.event),
+      n("p", [item.name, stamp.format(new Date(item.created_at)), item.actor].filter(Boolean).join(" · ")))));
+  }
+
+  function memberForm(store, member) {
+    const initialRole = member?.role || "staff";
+    const initial = Object.fromEntries(Object.keys(rights).map(key => [key, member ? member.permissions.includes(key) : key === "catalog"]));
+    const control = picker("نوع الحساب", "role", initialRole, roles);
+    const form = group("form", "form",
+      input("بريد المستخدم المؤكّد", "email", member?.email || "", {type: "email", required: true, readonly: Boolean(member), dir: "ltr"}),
+      control, switches(rights, initial));
+    return bindSave(form, member ? "حفظ الصلاحيات" : "منح الصلاحيات", async () => {
+      const selected = Object.entries(flags(form, rights)).filter(([, enabled]) => enabled).map(([permission]) => permission);
+      await write(store, "grant_member", {email: formValue(form, "email"), role: formValue(form, "role"), permissions: selected});
+    }, "تم حفظ الصلاحيات.");
+  }
+  function revokeDialog(store, member) {
+    const form = group("form", "form", n("p", "إلغاء وصول " + member.email + " إلى " + store.name + "؟"));
+    bindSave(form, "إلغاء وصول المستخدم", async () => {
+      await write(store, "revoke_member", {id: member.id});
+    }, "تم إلغاء وصول المستخدم.");
+    form.querySelector('button[type="submit"]').className = "button danger";
+    openDialog("إلغاء الوصول", form);
+  }
+  function accessPanel(store) {
+    if (store.legacy) return section("صلاحيات سينامون فليفر",
+      n("p", "حسابات موظفي هذا المقهى تُدار من قسم الموظفين في لوحة سينامون فليفر.", "subtle"),
+      group("div", "actions", link("فتح لوحة سينامون فليفر", adminLink(store))));
+    const list = store.members?.map(member => group("div", "member-row",
+      group("div", "", n("strong", member.email), n("p",
+        [roles[member.role], ...member.permissions.map(permission => rights[permission]?.[0]).filter(Boolean)].join(" · "), "subtle")),
+      group("div", "actions", button("تعديل", () => openDialog("تعديل صلاحيات المستخدم", memberForm(store, member))),
+        button("إلغاء الوصول", () => revokeDialog(store, member), "danger")))) || [];
+    return section("المستخدمون المرتبطون",
+      group("div", "actions", button("+ إضافة مستخدم", () => openDialog("إضافة مستخدم للمنشأة", memberForm(store)), "primary"),
+        button("نسخ رابط دخول المنشأة", () => copy(adminLink(store)))),
+      ...(list.length ? list : [empty("ما فيه مستخدمون مرتبطون.")]));
+  }
+
+  function viewAccess() {
+    if (!data.admin) return section("الصلاحيات", empty("تعديل صلاحيات الحسابات متاح لمدير المنصة."));
+    const store = data.stores.find(item => item.id === accessStore) || data.stores[0];
+    if (!store) return section("الصلاحيات", empty("أضف منشأة أولًا حتى تربط بها المستخدمين."));
+    const choices = Object.fromEntries(data.stores.map(item => [item.id, item.name]));
+    const field = picker("المنشأة", "scope", store.id, choices);
+    field.addEventListener("change", event => { accessStore = event.target.value; render(); });
+    return group("div", "", heading("الصلاحيات", "حدد وصول كل مستخدم بحسب مهامه داخل المنشأة."),
+      group("div", "panel tools", field), accessPanel(store));
+  }
+  function viewHistory() {
+    const output = n("div");
+    const field = picker("المنشأة", "scope", "", {"": "كل المنشآت", ...Object.fromEntries(data.stores.map(store => [store.id, store.name]))});
+    const kind = picker("نوع التغيير", "event", "", {"": "كل التغييرات", ...events});
+    const controls = group("div", "tools", field, kind);
+    function update() {
+      output.replaceChildren(activityList(data.activity.filter(item =>
+        (!field.lastElementChild.value || field.lastElementChild.value === item.store_id) &&
+        (!kind.lastElementChild.value || kind.lastElementChild.value === item.event))));
+    }
+    controls.addEventListener("change", update);
+    update();
+    return group("div", "", heading("سجل النشاط", "آخر ١٥٠ تغييرًا ضمن الفترة المحددة."),
+      section("التاريخ والفلاتر", dateControls(), controls), section("التغييرات المسجّلة", output));
+  }
+
+  function storeView(store, requested) {
+    const tabs = [["details", "البيانات"]];
+    if (data.admin || !store.legacy && isAllowed(store, "branding")) tabs.push(["features", "الخصائص والهوية"]);
+    if (!store.legacy && isAllowed(store, "catalog")) tabs.push(["catalog", "الأصناف"]);
+    if (isAllowed(store, "reports")) tabs.push(["reports", "التقارير"]);
+    if (data.admin) tabs.push(["members", "الصلاحيات"]);
+    if (isAllowed(store, "activity")) tabs.push(["activity", "السجل"]);
+    const active = tabs.some(([id]) => id === requested) ? requested : "details";
+    const nav = group("div", "tabs", ...tabs.map(([id, title]) => {
+      const tab = button(title, () => show("stores", store.slug, id));
+      tab.className = "tab";
+      tab.setAttribute("aria-selected", id === active);
+      tab.setAttribute("role", "tab");
+      return tab;
+    }));
+    nav.setAttribute("role", "tablist");
+    nav.setAttribute("aria-label", "تفاصيل المنشأة");
+    const actions = [button("كل المنشآت", () => show("stores"))];
+    if (store.status === "live" || isAllowed(store, "branding") || isAllowed(store, "catalog")) {
+      actions.push(link(store.status === "live" ? "فتح المنيو" : "معاينة المسودة", menuLink(store)));
+    }
+    if (store.status === "live") actions.push(button("نسخ رابط المنيو", () => copy(menuLink(store))), button("رمز QR", () => qrDialog(store)));
+    let content;
+    switch (active) {
+      case "features":
+        content = group("div", "detail-content", section("خصائص المنشأة", featureForm(store)));
+        if (!store.legacy && isAllowed(store, "branding")) content.append(section("الهوية والمعلومات", brandForm(store)));
+        break;
+      case "catalog":
+        content = section("إدارة الأصناف", catalogForm(store));
+        break;
+      case "reports": {
+        const series = combinedSeries([store]);
+        content = group("div", "detail-content", section("فترة التقرير", dateControls()), metrics(series),
+          group("div", "dashboard-grid", orderChart(series), orderSources(series)));
+        if (store.customers != null) content.append(section("الزبائن",
+          group("div", "list-item", n("span", "أرقام الجوال المختلفة"), n("strong", numeric(store.customers)))));
+        const smsDays = [...series].reverse().filter(row => row.sms != null);
+        content.append(section("استهلاك الرسائل",
+          ...(data.admin ? [smsForm(store)] : []),
+          smsDays.length ? table(["التاريخ", "الرسائل المسجّلة"], smsDays.map(row =>
+            [dateLabel(row.day), numeric(row.sms)])) : empty("ما فيه أعداد رسائل مسجّلة في الفترة.")));
+        break;
+      }
+      case "members": content = accessPanel(store); break;
+      case "activity": content = section("سجل المنشأة", dateControls(), activityList(data.activity.filter(item => item.store_id === store.id))); break;
+      default:
+        content = section("بيانات المنشأة",
+          group("div", "list-item", n("span", "حالة النشر"), statusPill(store)),
+          group("div", "list-item", n("span", "معرّف الرابط"), n("bdi", store.slug)),
+          group("div", "list-item", n("span", "مرجع الباقة"), n("strong", plans[store.plan])),
+          group("div", "list-item", n("span", "تاريخ الإضافة"), n("strong", stamp.format(new Date(store.created_at)))),
+          group("div", "actions", ...(data.admin ? [button("تعديل بيانات المنشأة", () => openDialog("تعديل المنشأة", identityForm(store)), "primary")] : []),
+            ...(store.legacy ? [link("لوحة المقهى", adminLink(store))] : [])));
+    }
+    return group("div", "", heading(store.name, kinds[store.kind], actions), nav, content);
+  }
+
+  function render() {
+    if (!session) return;
+    const {page, slug, tab} = route();
+    const store = data.stores.find(item => item.slug === slug);
+    for (const item of $("navigation").querySelectorAll("[data-page]")) {
+      if (item.dataset.page === page) item.setAttribute("aria-current", "page");
+      else item.removeAttribute("aria-current");
+    }
+    $("nav-access").hidden = !data.admin;
+    $("add-store").hidden = !data.admin;
+    $("account-role").textContent = data.admin ? "مدير المنصة" : "حساب منشأة";
+    $("account-email").textContent = session.user?.email || "";
+    $("breadcrumb").textContent = store ? "المنشآت / " + store.name : names[page];
+    const pages = {overview: viewOverview, stores: viewStores, access: viewAccess, history: viewHistory};
+    $("view").replaceChildren(page === "stores" && store ? storeView(store, tab) : pages[page]());
+  }
+
+  async function publicMenu(slug) {
+    $("public-menu").hidden = false;
     try {
-      const {data: {session}} = await client.auth.getSession();
-      if (session && session.expires_at * 1000 < Date.now()) await client.auth.refreshSession();
       const store = await rpc("ml_public_menu", {p_slug: slug});
-      if (!store) {
-        message("menu-status", "هذا المنيو غير منشور أو الرابط غير صحيح.");
-        return;
-      }
-      const legacy = httpsUrl(store.public_url);
-      if (legacy) {
-        location.replace(legacy);
-        return;
-      }
-      document.title = store.name + " · منيو لك";
-      byId("menu-name").textContent = store.name;
-      byId("menu-contact").textContent = store.contact;
-      byId("menu-contact").hidden = !store.contact;
+      if (!store) return note($("menu-status"), "هذا المنيو غير منشور أو الرابط غير صحيح.");
+      const published = safeUrl(store.public_url);
+      if (published) return location.replace(published);
+      document.title = store.name + " | منيو لك";
+      $("menu-brand").hidden = false;
+      $("menu-name").textContent = store.name;
+      $("menu-contact").textContent = store.contact;
+      $("menu-contact").hidden = !store.contact;
       const color = store.appearance?.color;
       if (/^#[0-9a-f]{6}$/i.test(color)) {
-        const brand = byId("public-brand");
+        const brand = $("menu-brand");
         brand.style.setProperty("--menu-color", color);
-        const [red, green, blue] = color.slice(1).match(/../g).map(component => parseInt(component, 16));
-        const luminance = [red, green, blue].map(channel => {
-          const value = channel / 255;
-          return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+        const rgb = color.slice(1).match(/../g).map(x => {
+          const c = parseInt(x, 16) / 255;
+          return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
         });
-        const brightness = luminance[0] * .2126 + luminance[1] * .7152 + luminance[2] * .0722;
-        brand.style.color = brightness >= .18 ? "#121b16" : "#fff";
+        brand.style.color = rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722 >= .18 ? "#111" : "#fff";
       }
-      const image = httpsUrl(store.appearance?.logo);
-      if (image) {
-        byId("public-logo").src = image;
-        byId("public-logo").hidden = false;
+      const logo = safeUrl(store.appearance?.logo);
+      if (logo) {
+        $("menu-logo").src = logo;
+        $("menu-logo").alt = "شعار " + store.name;
+        $("menu-logo").hidden = false;
       }
-      byId("public-brand").hidden = false;
       const categories = new Map();
       for (const product of store.catalog) {
         if (!categories.has(product.category)) categories.set(product.category, []);
-        categories.get(product.category).push(product);
+        const description = group("div", "", n("h3", product.name));
+        for (const key of ["note", "options"]) if (product[key]) description.append(n("p", product[key], "subtle"));
+        const row = group("article", "menu-product", description);
+        if (product.price != null) row.append(n("strong", sar.format(product.price)));
+        categories.get(product.category).push(row);
       }
-      byId("menu-catalog").replaceChildren(...[...categories].map(([category, products]) => {
-        const section = node("section", undefined, "panel menu-section");
-        section.append(node("h2", category));
-        for (const product of products) {
-          const item = node("article", undefined, "menu-item");
-          const description = node("div");
-          description.append(node("h3", product.name));
-          if (product.note) description.append(node("p", product.note, "muted"));
-          if (product.options) description.append(node("p", product.options, "muted"));
-          item.append(description, node("strong", money.format(product.price)));
-          section.append(item);
-        }
-        return section;
+      $("menu-catalog").replaceChildren(...[...categories].map(([title, products]) => {
+        const panel = section(title, ...products);
+        panel.classList.add("menu-section");
+        return panel;
       }));
-      if (!categories.size) message("menu-status", "لم تُضف الأصناف بعد.");
-    } catch {
-      message("menu-status", "تعذّر تحميل المنيو. حاول مرة أخرى.", true);
-    }
+      if (!categories.size) note($("menu-status"), "لم تُضف الأصناف بعد.");
+    } catch (error) { note($("menu-status"), errorText(error), true); }
   }
+
+  async function openWorkspace(userSession) {
+    session = userSession;
+    const query = new URLSearchParams(location.search);
+    if (query.has("manage") && !location.hash) history.replaceState(null, "", "#stores/" + encodeURIComponent(query.get("manage")));
+    $("auth").hidden = true;
+    $("app").hidden = false;
+    note($("status"), "جارٍ تحميل بيانات المنصة…");
+    await refreshView();
+  }
+  function authMode() {
+    signingUp = !signingUp;
+    $("login-title").textContent = signingUp ? "إنشاء حساب منشأة" : "تسجيل الدخول";
+    $("login-submit").textContent = signingUp ? "إنشاء الحساب" : "دخول";
+    $("auth-switch").textContent = signingUp ? "العودة لتسجيل الدخول" : "إنشاء حساب منشأة";
+    $("login").elements.password.autocomplete = signingUp ? "new-password" : "current-password";
+    $("login").elements.password.minLength = signingUp ? 8 : 0;
+    $("login").elements.password.value = "";
+    note($("login-message"));
+  }
+
+  $("close-dialog").addEventListener("click", closeDialog);
+  $("dialog").addEventListener("cancel", event => { if (busy) event.preventDefault(); });
+  $("navigation").addEventListener("click", event => {
+    const item = event.target.closest("[data-page]");
+    if (item) show(item.dataset.page);
+  });
+  $("add-store").addEventListener("click", () => { if (data.admin) openDialog("إضافة منشأة", identityForm(null)); });
+  window.addEventListener("popstate", render);
+  $("auth-switch").addEventListener("click", authMode);
+  $("login").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!client || $("login-submit").disabled) return;
+    const form = event.currentTarget;
+    $("login-submit").disabled = $("auth-switch").disabled = true;
+    note($("login-message"));
+    try {
+      const account = {email: formValue(form, "email"), password: form.elements.password.value};
+      if (signingUp) {
+        const {error} = await client.auth.signUp(account);
+        if (error) throw error;
+        authMode();
+        note($("login-message"), "أكّد البريد من رسالة التفعيل، وبعدها يربط مدير المنصة الحساب بمنشأتك.");
+      } else {
+        const {data: result, error} = await client.auth.signInWithPassword(account);
+        if (error) throw error;
+        form.reset();
+        await openWorkspace(result.session);
+      }
+    } catch (error) { note($("login-message"), errorText(error), true); }
+    finally { $("login-submit").disabled = $("auth-switch").disabled = false; }
+  });
+  $("sign-out").addEventListener("click", async () => {
+    const {error} = await client.auth.signOut({scope: "local"});
+    if (error) return note($("status"), errorText(error), true);
+    session = null;
+    ++dataVersion;
+    data = {admin: false, stores: [], activity: []};
+    exitDialog();
+    $("view").replaceChildren();
+    $("app").hidden = true;
+    $("auth").hidden = false;
+  });
 
   async function start() {
     const config = window.CF_CONFIG;
+    const slug = new URLSearchParams(location.search).get("store");
     if (!config?.supabaseUrl || !config?.supabaseKey || !window.supabase) {
-      byId("login-panel").hidden = false;
-      message("login-message", "الاتصال بخدمة المنصة غير متاح.", true);
+      $(slug ? "public-menu" : "auth").hidden = false;
+      note($(slug ? "menu-status" : "login-message"), "تعذّر الاتصال بالمنصة.", true);
       return;
     }
     client = window.supabase.createClient(config.supabaseUrl, config.supabaseKey, {
       auth: {storageKey: "ml-platform-auth", detectSessionInUrl: false}
     });
-    if (params.has("store")) {
-      await renderPublic(params.get("store"));
-      return;
-    }
-    const now = new Date();
-    period.elements.to.value = dateFormatter.format(now);
-    period.elements.from.value = dateFormatter.format(new Date(now.getTime() - 29 * 86400000));
-    try {
-      const {data: {session}} = await client.auth.getSession();
-      if (session) await openDashboard();
-      else byId("login-panel").hidden = false;
-    } catch {
-      byId("login-panel").hidden = false;
-      message("login-message", "تعذّر قراءة جلسة الدخول.", true);
-    }
+    if (slug) return publicMenu(slug);
+    const {data: result} = await client.auth.getSession();
+    if (result?.session) await openWorkspace(result.session);
+    else $("auth").hidden = false;
   }
-
-  start();
+  start().catch(() => {
+    $("auth").hidden = false;
+    note($("login-message"), "تعذّر تحميل جلسة المنصة.", true);
+  });
 })();
