@@ -114,7 +114,10 @@
     total.append(make("span", "", "إجمالي الطلبات"), priceNode(summary.total_halalas / 100));
     target.append(total);
   }
-  function pickup(order) { return order.mode === "car" ? order.car_model + " · " + order.plate : "داخل المقهى"; }
+  function pickup(order) {
+    if (order.mode !== "car") return "داخل المقهى";
+    return [order.car_model, order.plate].filter(Boolean).join(" · ") || "من السيارة";
+  }
   function units(order) { return order.items.reduce((sum, item) => sum + item.quantity, 0); }
   function valueNode(order, column) {
     if (column === "total") return priceNode(order.total_halalas / 100);
@@ -390,7 +393,9 @@
     if (order.loyalty_requested_points > 0 && !order.loyalty_spent) entries.push(["طلب خصم النقاط",
       order.status === "delivered" ? "تم التسليم دون تطبيق الخصم" : "بانتظار التأكيد · " + money(order.loyalty_requested_discount_halalas) + " ريال"]);
     if (cashier) entries.push(["طريقة الدفع", paymentLabels[order.payment_method]]);
-    if (order.mode === "car") entries.push(["رقم اللوحة", order.plate], ["نوع السيارة", order.car_model]);
+    if (order.mode === "car" && order.plate && order.car_model) {
+      entries.push(["رقم اللوحة", order.plate], ["نوع السيارة", order.car_model]);
+    }
     if (order.table_number) entries.push(["رقم الطاولة المسجل", formatNumber.format(order.table_number)]);
     byId("invoice-info").replaceChildren(...entries.map(([label, text]) => {
       const box = make("div"), dd = make("dd", "", text); if (label === "رقم الجوال") dd.dir = "ltr";

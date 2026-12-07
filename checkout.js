@@ -18,6 +18,12 @@
     const optionsDialog = byId("options-dialog");
     const cartDialog = byId("order-cart");
     const receipt = byId("order-receipt");
+    const verification = byId("order-verification");
+    const verificationForm = byId("order-verification-form");
+    const verificationCode = byId("order-verification-code");
+    const verificationConfirm = byId("order-verification-confirm");
+    const verificationResend = byId("order-verification-resend");
+    const verificationClose = byId("order-verification-close");
     const form = byId("order-method-form");
     const phone = byId("order-phone");
     const customerName = byId("order-name");
@@ -52,6 +58,8 @@
     let sending = false;
     let requestId = null;
     let requestSignature = "";
+    let verificationPending = false;
+    let codeRequested = false;
 
     function report(id, message = "") {
       const target = byId(id);
@@ -461,7 +469,79 @@
       for (const control of couponForm.elements) control.disabled = pending;
     }
 
-    send.addEventListener("click", async () => {
+    function setVerificationBusy(pending) {
+      verificationPending = pending;
+      verificationConfirm.disabled = pending || !codeRequested;
+      verificationCode.disabled = pending || !codeRequested;
+      verificationResend.disabled = pending;
+      verificationClose.disabled = pending;
+    }
+
+    async function requestCode() {
+      if (verificationPending || !details) return;
+      setVerificationBusy(true);
+      report("order-verification-error");
+      report("order-verification-status", "جارٍ طلب رمز التحقق…");
+      try {
+        await CFLoyalty.requestPhoneCode(details.phone);
+        if (!verification.open) return;
+        codeRequested = true;
+        verificationCode.value = "";
+        verificationResend.textContent = "إعادة إرسال الرمز";
+        report("order-verification-status", CF.preview ? "الرمز في المعاينة 123456." : "أرسلنا الرمز إلى جوالك.");
+      } catch (error) {
+        if (!verification.open) return;
+        report("order-verification-status");
+        const limited = error.status === 429 || /rate_limit/.test(error.code || "");
+        report("order-verification-error", limited
+          ? "انتظر دقيقة قبل طلب رمز آخر."
+          : "تعذّر إرسال الرمز. حاول مجددًا. طلبك لم يُرسل بعد.");
+      } finally {
+        setVerificationBusy(false);
+        if (verification.open && codeRequested) verificationCode.focus();
+      }
+    }
+
+    function openVerification() {
+      if (!details || verification.open) return;
+      codeRequested = false;
+      verificationCode.value = "";
+      verificationResend.textContent = "إرسال الرمز";
+      byId("order-verification-phone").textContent = details.phone;
+      verification.showModal();
+      requestCode();
+    }
+
+    verificationResend.onclick = requestCode;
+    verificationClose.onclick = () => verification.close();
+    verification.addEventListener("cancel", event => {
+      if (verificationPending) event.preventDefault();
+    });
+    verificationForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (verificationPending || !codeRequested || !details) return;
+      const token = normalizePhone(verificationCode.value);
+      if (!/^[0-9]{6}$/.test(token)) {
+        report("order-verification-error", "أدخل رمز التحقق المكوّن من ستة أرقام.");
+        return;
+      }
+      const phone = details.phone;
+      setVerificationBusy(true);
+      report("order-verification-error");
+      try {
+        await CFLoyalty.verifyPhoneCode(phone, token);
+      } catch {
+        report("order-verification-error", "الرمز غير صحيح أو انتهت صلاحيته. حاول مجددًا أو اطلب رمزًا جديدًا.");
+        return;
+      } finally {
+        setVerificationBusy(false);
+      }
+      if (!verification.open || details?.phone !== phone) return;
+      verification.close();
+      await submitOrder();
+    });
+
+    async function submitOrder() {
       if (sending || couponPending || !details || !enabled || redemptionInvalid) return;
       const {lines, missing} = currentLines();
       if (missing.length || JSON.stringify(lines) !== JSON.stringify(reviewLines)) {
@@ -474,6 +554,11 @@
       try {
         await CFSettings.load().catch(() => {});
         if (!CFSettings.enabled()) throw Error("CF_ORDER_DISABLED");
+        const verify = await CFSettings.checkoutVerification.load();
+        if (verify && await CFLoyalty.verifiedPhone() !== details.phone) {
+          openVerification();
+          return;
+        }
         const selection = redemption;
         const appliedCoupon = coupon;
         const signature = JSON.stringify([details, lines, selection, appliedCoupon]);
@@ -481,7 +566,7 @@
           requestId = crypto.randomUUID();
           requestSignature = signature;
         }
-        const order = await CFOrders.place(details, lines, totalFor(lines), requestId, selection, appliedCoupon);
+        const order = await CFOrders.place(details, lines, totalFor(lines), requestId, selection, appliedCoupon, verify);
         const receiptNumber = byId("order-receipt-number");
         receiptNumber.dataset.number = order.number;
         receiptNumber.textContent = "رقم الطلب " + formatNumber.format(order.number);
@@ -512,6 +597,8 @@
           const notice = byId("menu-message");
           notice.hidden = false; notice.textContent = "استقبال الطلبات متوقف حاليًا. يمكنك تصفح المنيو ومتابعة طلبك السابق.";
           CFSettings.load().catch(() => {});
+        } else if (message.includes("CF_ORDER_PHONE_VERIFICATION")) {
+          openVerification();
         } else if (/CF_ORDER_(PRICE_CHANGED|UNAVAILABLE|SOLD_OUT)/.test(message)) {
           try { await refreshMenu(); } catch {}
           openCart("تغيّرت الأسعار أو الخيارات المتاحة. راجع الطلب قبل إعادة الإرسال.");
@@ -543,12 +630,13 @@
       } finally {
         setSending(false);
       }
-    });
+    }
+    send.addEventListener("click", submitOrder);
 
     function setEnabled(value) {
       enabled = value;
       if (!enabled) {
-        for (const dialog of [methodDialog, optionsDialog, cartDialog]) if (dialog.open) dialog.close();
+        for (const dialog of [methodDialog, optionsDialog, cartDialog, verification]) if (dialog.open) dialog.close();
         cart.clear();
         clearPoints();
         CFLoyalty.refreshWallet().catch(() => {}); details = null; requestId = null; requestSignature = ""; reviewLines = [];

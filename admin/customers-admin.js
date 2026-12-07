@@ -9,6 +9,9 @@
   });
   const dialog = byId("customer-dialog"), history = byId("customer-history-dialog");
   const form = byId("customer-form"), phoneInput = byId("customer-phone");
+  const deleteDialog = byId("customer-delete-dialog"), deleteForm = byId("customer-delete-form");
+  const deleteCancel = byId("customer-delete-cancel"), deleteConfirm = byId("customer-delete-confirm");
+  let deletePhone = null;
   const save = form.querySelector("button[type=submit]");
   const pointsDialog = byId("customer-points-dialog"), pointsForm = byId("customer-points-form");
   const pointsFields = byId("customer-points-fields"), amountInput = pointsForm.elements.points;
@@ -78,11 +81,56 @@
     }
     const actions = make("div", "row-buttons");
     if (has("orders") || has("invoices")) actions.append(button("سجل الطلبات",()=>openHistory(customer.phone)));
-    if (has("customer_admin")) actions.append(button("تعديل الأهلية",()=>openEditor(customer)));
+    if (has("customer_admin")) {
+      const remove = button("حذف الزبون", () => openDelete(customer));
+      remove.classList.replace("btn-secondary", "btn-danger");
+      actions.append(button("تعديل الأهلية", () => openEditor(customer)), remove);
+    }
     if (has("loyalty_adjust")) actions.append(button("خصم النقاط",()=>openPoints(customer)));
     row.append(details, actions);
     return row;
   }
+
+  function openDelete(customer) {
+    if (!owner || !has("customer_admin")) return;
+    deletePhone = customer.phone;
+    const phone = make("bdi", "", customer.phone);
+    phone.dir = "ltr";
+    byId("customer-delete-person").replaceChildren(...(customer.name
+      ? [make("bdi", "", customer.name), " · ", phone] : [phone]));
+    message("customer-delete-error");
+    deleteConfirm.disabled = deleteCancel.disabled = false;
+    deleteDialog.showModal();
+  }
+
+  deleteCancel.onclick = () => deleteDialog.close();
+  deleteDialog.addEventListener("cancel", event => {
+    if (deleteConfirm.disabled) event.preventDefault();
+  });
+  deleteForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!owner || !has("customer_admin") || !deletePhone || deleteConfirm.disabled) return;
+    const current = session;
+    deleteConfirm.disabled = deleteCancel.disabled = true;
+    message("customer-delete-error");
+    try {
+      await CFOrders.deleteCustomer(deletePhone);
+      if (current !== session) return;
+      deleteDialog.close();
+      deletePhone = null;
+      message("customers-notice", "تم حذف الزبون نهائيًا.");
+      await refresh();
+    } catch (error) {
+      if (current !== session) return;
+      message("customer-delete-error", error.message?.includes("CF_CUSTOMER_ACTIVE_ORDERS")
+        ? "لهذا الزبون طلبات قيد التنفيذ. سلّمها قبل الحذف."
+        : error.message?.includes("CF_CUSTOMER_BUSY") || error.code === "55P03"
+          ? "يجري تحديث بيانات الزبون. حاول مرة أخرى بعد لحظات."
+          : "تعذّر حذف الزبون. حاول مجددًا.");
+    } finally {
+      if (current === session) deleteConfirm.disabled = deleteCancel.disabled = false;
+    }
+  });
 
   function drawPoints() {
     const balance = pointsCustomer.balance, points = amountInput.valueAsNumber;
@@ -200,6 +248,10 @@
       const result = await CFOrders.searchCustomers(query, page, byId("customer-sort").value);
       if (current !== lookup) return;
       pages = Math.max(1, Math.ceil(result.count / 25));
+      if (page > pages) {
+        page = pages;
+        return refresh();
+      }
       byId("customer-results").replaceChildren(...(result.rows.length ? result.rows.map(customerCard)
         : [make("p", "empty", "ما فيه زبائن مطابقون.")]));
       const total = formatNumber.format(result.count);
@@ -335,7 +387,8 @@
       session++; lookup++; historyLookup++;
       query = byId("customer-query").value = "";
       page = 1; pages = 1;
-      for (const modal of [dialog, history, pointsDialog]) if (modal.open) modal.close();
+      deletePhone = null;
+      for (const modal of [dialog, history, pointsDialog, deleteDialog]) if (modal.open) modal.close();
       for (const id of ["customer-results", "customer-history-results"]) byId(id).replaceChildren();
       for (const id of ["customers-error","customers-notice","customer-save-error","customer-history-error"]) message(id);
       byId("customer-history-phone").textContent = "";

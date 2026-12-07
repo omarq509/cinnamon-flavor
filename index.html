@@ -15,17 +15,17 @@
 <script defer src="menu-data.js"></script>
 <script defer src="shared.js?build=dashboard-expansion-1"></script>
 <script defer src="branding.js?build=menu-branding-1"></script>
-<script defer src="site-settings.js?build=maps-qr-loyalty-1"></script>
+<script defer src="site-settings.js?build=checkout-verify-customers-1"></script>
 <script defer src="options.js?build=dashboard-expansion-1"></script>
 <script defer src="orders-core.js?build=customer-pickup-1"></script>
-<script defer src="orders-api.js?build=maps-qr-loyalty-1"></script>
-<script defer src="loyalty.js?build=maps-qr-loyalty-1"></script>
+<script defer src="orders-api.js?build=checkout-verify-customers-1"></script>
+<script defer src="loyalty.js?build=checkout-verify-customers-1"></script>
 <script defer src="loyalty-balance.js?build=maps-qr-loyalty-1"></script>
 <script defer src="menu-growth.js?build=menu-loyalty-rates-1"></script>
 <script defer src="menu-management.js?build=statistics-reset-1"></script>
-<script defer src="premium.js?build=menu-loyalty-rates-1"></script>
+<script defer src="premium.js?build=checkout-verify-customers-1"></script>
 <script defer src="feedback.js?build=menu-loyalty-rates-1"></script>
-<script defer src="checkout.js?build=maps-qr-loyalty-1"></script>
+<script defer src="checkout.js?build=checkout-verify-customers-1"></script>
 <script defer src="menu.js?build=menu-premium-1"></script>
 </head>
 <body class="guest" data-public-branding>
@@ -155,6 +155,20 @@ FLAVOR</span></a><div class="account-header">
   <div class="order-total"><strong id="cart-total-label">المبلغ المطلوب</strong><span id="cart-total"></span></div>
   <p id="cart-error" class="error" role="alert" hidden></p>
   <button type="button" id="send-order" class="btn btn-primary btn-block">إرسال الطلب</button>
+</dialog>
+<dialog id="order-verification" class="dialog order-dialog" aria-labelledby="order-verification-title">
+  <form id="order-verification-form">
+    <div class="dialog-head"><h2 id="order-verification-title">تحقّق من رقم جوالك</h2></div>
+    <p>أدخل رمز التحقق للرقم <bdi id="order-verification-phone" dir="ltr"></bdi> لإرسال طلبك.</p>
+    <p id="order-verification-status" class="field-hint" role="status" hidden></p>
+    <label class="field">رمز التحقق<input id="order-verification-code" inputmode="numeric" autocomplete="one-time-code" dir="ltr" maxlength="6" required></label>
+    <p id="order-verification-error" class="error" role="alert" hidden></p>
+    <button type="button" id="order-verification-resend" class="btn btn-secondary">إرسال الرمز</button>
+    <div class="dialog-actions">
+      <button type="button" id="order-verification-close" class="btn btn-secondary">العودة للسلة</button>
+      <button type="submit" id="order-verification-confirm" class="btn btn-primary">تأكيد الرمز وإرسال الطلب</button>
+    </div>
+  </form>
 </dialog>
 <dialog id="order-receipt" class="dialog order-dialog" aria-labelledby="order-receipt-title">
   <div class="dialog-head"><h2 id="order-receipt-title">وصل طلبك</h2><button type="button" data-order-close="order-receipt" aria-label="إغلاق">×</button></div>

@@ -53,6 +53,30 @@
     if (error) throw error;
   }
 
+  async function deleteCustomer(phone) {
+    if (!preview) {
+      const {error} = await client.rpc("cf_delete_customer", {p_phone: phone});
+      if (error) throw error;
+      return;
+    }
+    return lockedWrite(() => {
+      if (identity.role !== "owner") throw Error("CF_FORBIDDEN");
+      const orders = localOrders();
+      if (orders.some(order => order.phone === phone && order.status !== "delivered")) {
+        throw Error("CF_CUSTOMER_ACTIVE_ORDERS");
+      }
+      const customers = previewCustomers().filter(row => row.phone !== phone);
+      const deductions = previewDeductions().filter(row => row.phone !== phone);
+      const erasedAt = new Date().toISOString();
+      localStorage.setItem(customerKey, JSON.stringify(customers));
+      localStorage.setItem(deductionsKey, JSON.stringify(deductions));
+      CFPremium.deletePreviewFeedback(phone);
+      saveOrders(orders.map(order => order.phone === phone
+        ? {...order, phone: null, customer_name: null, plate: null, car_model: null, customer_erased_at: erasedAt}
+        : order));
+    });
+  }
+
   async function searchCustomers(query, page, sort = "first") {
     if (preview) {
       const rows = new Map();
@@ -321,7 +345,7 @@
     }));
   }
 
-  async function place(details, items, total, requestId, redemption, coupon) {
+  async function place(details, items, total, requestId, redemption, coupon, verified = false) {
     if (!details.customer_name?.trim()) throw Error("CF_ORDER_DETAILS");
     if (preview) {
       if (!CFSettings.enabled()) throw Error("CF_ORDER_DISABLED");
@@ -333,7 +357,7 @@
       p_plate: details.plate, p_car_model: details.car_model,
       p_items: orderItems(items), p_total_halalas: total, p_source:CFMenuGrowth.source()
     };
-    const orderClient = redemption && CFLoyalty.shopperEnabled() ? CFLoyalty.shopperClient() : client;
+    const orderClient = verified || (redemption && CFLoyalty.shopperEnabled()) ? CFLoyalty.shopperClient() : client;
     const {data, error} = await orderClient.rpc("cf_place_premium_menu_order", {
       ...args, p_name:details.customer_name, p_coupon:coupon?.code || null, p_coupon_discount:coupon?.discount || 0,
       p_points_discount:redemption?.discount || 0, p_rate:redemption?.rate ?? null
@@ -519,6 +543,6 @@
     };
   }
 
-  window.CFOrders = {awardLoyalty, deductCustomerPoints, customerPointDeductions, loyaltyBalances, previewLoyaltyBalance, previewNamedLoyaltyBalance, cashierShifts, openCashierShift, closeCashierShift, placeCashier, canOrderFromCar, searchCustomers, saveCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl,
+  window.CFOrders = {awardLoyalty, deductCustomerPoints, customerPointDeductions, loyaltyBalances, previewLoyaltyBalance, previewNamedLoyaltyBalance, cashierShifts, openCashierShift, closeCashierShift, placeCashier, canOrderFromCar, searchCustomers, saveCustomer, deleteCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl,
     previewOrders: localOrders, previewIdentity: () => identity, validTrackingToken, statusLabels, transitions};
 })();

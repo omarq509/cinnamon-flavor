@@ -14,6 +14,10 @@
     write("feedback", [{...row,status:"new",created_at:new Date().toISOString()}, ...rows]);
   }
 
+  function deletePreviewFeedback(phone) {
+    write("feedback", read("feedback", []).filter(row => row.phone !== phone));
+  }
+
   async function feedback(kind, status, page) {
     if (preview) {
       const rows = read("feedback",[]).filter(row => (!kind || row.kind===kind) && (!status || row.status===status));
@@ -135,5 +139,5 @@
     return Math.min(2147483647,Math.floor(paidWeight*order.total_halalas/subtotal/100)*(order.loyalty_multiplier || 1));
   }
 
-  window.CFPremium = {today, submitFeedback, feedback, updateFeedback, counts, coupons, saveCoupon, toggleCoupon, quoteCoupon, bonus, saveBonus, pointsPerRiyal, savePointsPerRiyal, previewBonus, previewMultiplier, previewEarned};
+  window.CFPremium = {today, submitFeedback, deletePreviewFeedback, feedback, updateFeedback, counts, coupons, saveCoupon, toggleCoupon, quoteCoupon, bonus, saveBonus, pointsPerRiyal, savePointsPerRiyal, previewBonus, previewMultiplier, previewEarned};
 })();

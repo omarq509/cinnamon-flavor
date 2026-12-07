@@ -22,6 +22,31 @@
     }
     return shopper;
   }
+  async function verifiedPhone() {
+    if (preview) return localStorage.getItem(phoneKey);
+    const {data, error} = await shopperClient().auth.getSession();
+    if (error) throw error;
+    const user = data.session?.user;
+    return user?.phone_confirmed_at ? normalizePhone(user.phone || "") : null;
+  }
+
+  async function requestPhoneCode(phone) {
+    if (preview) return;
+    const {error} = await shopperClient().auth.signInWithOtp({phone: "+966" + phone.slice(1)});
+    if (error) throw error;
+  }
+
+  async function verifyPhoneCode(phone, token) {
+    if (preview) {
+      if (token !== "123456") throw Error("CF_PHONE_CODE_INVALID");
+      localStorage.setItem(phoneKey, phone);
+      return;
+    }
+    const {data, error} = await shopperClient().auth.verifyOtp({phone: "+966" + phone.slice(1), token, type: "sms"});
+    if (error) throw error;
+    if (!data.session || normalizePhone(data.user?.phone || "") !== phone) throw Error("CF_PHONE_CODE_INVALID");
+  }
+
   function notify() {
     for (const listener of listeners) listener();
   }
@@ -177,13 +202,10 @@
       try {
         if (preview) localStorage.setItem(phoneKey, phone);
         else if (pendingPhone) {
-          const {error} = await shopperClient().auth.verifyOtp({phone: pendingPhone, token: normalizePhone(code.value.trim()), type: "sms"});
-          if (error) throw error;
+          await verifyPhoneCode(pendingPhone, normalizePhone(code.value.trim()));
         } else {
-          const international = "+966" + phone.slice(1);
-          const {error} = await shopperClient().auth.signInWithOtp({phone: international});
-          if (error) throw error;
-          pendingPhone = international;
+          await requestPhoneCode(phone);
+          pendingPhone = phone;
           byId("loyalty-code-label").hidden = false;
           byId("loyalty-edit-phone").hidden = false;
           phoneInput.readOnly = true;
@@ -234,7 +256,7 @@
     refresh();
   }
   window.CFLoyalty = {load, save, saveFavorites, watch, bindShopper, refreshWallet, shopperEnabled, openAccount, shopperClient,
-    settings: () => current, wallet: () => wallet,
+    verifiedPhone, requestPhoneCode, verifyPhoneCode, settings: () => current, wallet: () => wallet,
     cost: (halalas, rate = current.rate) => Math.ceil(halalas * 100 / rate),
     earned: halalas => Math.floor(halalas / 10),
     subscribe: listener => listeners.add(listener)};

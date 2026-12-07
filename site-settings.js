@@ -218,6 +218,7 @@
   const englishNumbers = setting("menu_english_numbers", "cf-menu-english-numbers-preview", false);
   englishNumbers.subscribe(CF.setEnglishNumbers);
   window.CFSettings = {
+    checkoutVerification: setting("checkout_phone_verification_enabled", "cf-checkout-verification-preview", true),
     englishNumbers,
     contacts,
     statistics,
