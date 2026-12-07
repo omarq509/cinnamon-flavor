@@ -11,6 +11,24 @@
   const kinds = {cafe: "مقهى", restaurant: "مطعم"};
   const states = {draft: "مسودة", live: "منشور"};
   const roles = {staff: "موظف", owner: "مالك"};
+  const demoCatalog = [
+    {"name":"إسبريسو","category":"قهوة ساخنة","price":"9","options":"سنقل أو دبل","note":"قهوة مركّزة بطعم غني."},
+    {"name":"أمريكانو","category":"قهوة ساخنة","price":"11","options":"صغير أو كبير","note":""},
+    {"name":"فلات وايت","category":"قهوة ساخنة","price":"15","options":"حليب كامل أو شوفان","note":""},
+    {"name":"كابتشينو","category":"قهوة ساخنة","price":"14","options":"حليب كامل أو شوفان","note":""},
+    {"name":"لاتيه ساخن","category":"قهوة ساخنة","price":"15","options":"فانيلا أو كراميل","note":""},
+    {"name":"آيس سبانش لاتيه","category":"مشروبات باردة","price":"19","options":"حلاوة عادية أو خفيفة","note":"إسبريسو بارد مع الحليب المكثف."},
+    {"name":"آيس أمريكانو","category":"مشروبات باردة","price":"13","options":"صغير أو كبير","note":""},
+    {"name":"آيس ماتشا","category":"مشروبات باردة","price":"22","options":"حليب كامل أو شوفان","note":""},
+    {"name":"كولد برو","category":"مشروبات باردة","price":"18","options":"","note":"قهوة منقوعة على البارد."},
+    {"name":"V60 ساخن","category":"قهوة مقطّرة","price":"18","options":"محصول برازيلي أو إثيوبي","note":""},
+    {"name":"كيكة التمر","category":"حلى","price":"17","options":"","note":"تُقدّم مع صوص التوفي."},
+    {"name":"كوكيز الشوكولاتة","category":"حلى","price":"10","options":"","note":""},
+    {"name":"كيكة الليمون","category":"حلى","price":"16","options":"","note":""}
+  ];
+  const logoTypes = ["image/png", "image/jpeg", "image/webp"];
+  const maximumLogoSourceSize = 10 * 1024 * 1024;
+  const maximumLogoLength = 72000;
   const rights = {
     catalog: ["تعديل الأصناف", "إضافة الأصناف وتعديل الأسعار والخيارات."],
     branding: ["الهوية والمعلومات", "تعديل الشعار والألوان وبيانات التواصل."],
@@ -32,7 +50,7 @@
   const events = {
     created: "إنشاء منشأة", identity: "تحديث بيانات المنشأة أو النشر", branding: "تحديث الهوية والمعلومات",
     catalog: "تحديث الأصناف", features: "تحديث خصائص المنشأة", grant_member: "منح أو تعديل صلاحيات مستخدم",
-    revoke_member: "إلغاء وصول مستخدم", sms: "تسجيل استهلاك الرسائل"
+    revoke_member: "إلغاء وصول مستخدم", sms: "تسجيل استهلاك الرسائل", delete_store: "حذف منشأة"
   };
   const errors = {
     invalid_credentials: "البريد أو كلمة المرور غير صحيحة.", email_not_confirmed: "أكّد بريدك من رسالة التفعيل.",
@@ -42,6 +60,9 @@
     ML_OWNER_NOT_FOUND: "البريد غير مرتبط بحساب مفعّل. خلّ المستخدم ينشئ حسابه ويؤكد بريده أولًا.",
     ML_INVALID_PERMISSIONS: "راجع الصلاحيات المختارة.", ML_INVALID_USAGE: "تأكد من العدد والتاريخ.",
     ML_INVALID_FEATURES: "تعذّر التحقق من الخصائص المحددة.", ML_MEMBER_NOT_FOUND: "هذا الحساب لم يعد مرتبطًا بالمنشأة.",
+    ML_DELETE_CONFIRM: "اكتب معرّف المنشأة كما هو لتأكيد الحذف.",
+    ML_LOGO_INVALID: "تعذّر فتح الصورة. اختر ملف PNG أو JPG أو WebP صالحًا.",
+    ML_LOGO_SIZE: "الحد الأقصى لحجم الصورة ١٠ ميغابايت.",
     ML_LEGACY_STORE: "نشر سينامون وتغيير نوعه يُدار من لوحة المقهى.", "23505": "معرّف الرابط مستخدم بالفعل."
   };
   let client, session, signingUp = false, busy = false, dataVersion = 0, accessStore = "";
@@ -85,6 +106,37 @@
       const url = new URL(text);
       return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
     } catch { return null; }
+  }
+  function uploadedLogo(value) {
+    return typeof value === "string" && value.length <= maximumLogoLength &&
+      /^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
+  }
+  function logoSource(value) { return uploadedLogo(value) ? value : safeUrl(value); }
+
+  async function compressLogo(file) {
+    if (file.size > maximumLogoSourceSize) throw Error("ML_LOGO_SIZE");
+    if (file.type && !logoTypes.includes(file.type)) throw Error("ML_LOGO_INVALID");
+    const handle = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = handle;
+      await image.decode();
+      if (!image.naturalWidth || !image.naturalHeight) throw Error("ML_LOGO_INVALID");
+      for (const [edge, quality] of [[512, .83], [384, .77], [256, .73], [192, .7]]) {
+        const scale = Math.min(1, edge / Math.max(image.naturalWidth, image.naturalHeight));
+        const canvas = n("canvas");
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+        const logo = canvas.toDataURL("image/webp", quality);
+        if (uploadedLogo(logo)) return logo;
+      }
+      throw Error("ML_LOGO_INVALID");
+    } catch {
+      throw Error("ML_LOGO_INVALID");
+    } finally {
+      URL.revokeObjectURL(handle);
+    }
   }
   function numeric(value) { return value == null ? "—" : fmt.format(value); }
   function currency(halalas) { return halalas == null ? "—" : sar.format(halalas / 100); }
@@ -412,15 +464,91 @@
     }, store ? "تم حفظ بيانات المنشأة." : "تم إنشاء المنشأة.");
   }
 
+  function logoUpload(initial) {
+    let value = logoSource(initial) || "", selection = 0, pending = Promise.resolve(), failure = null;
+    const field = n("input");
+    field.type = "file";
+    field.accept = logoTypes.join(",");
+    field.hidden = true;
+    const preview = n("img", null, "logo-preview");
+    preview.alt = "معاينة شعار المنشأة";
+    const feedback = n("p", null, "notice");
+    feedback.setAttribute("role", "status");
+    feedback.hidden = true;
+    const choose = button("اختيار صورة", () => field.click());
+    const remove = button("إزالة الشعار", () => {
+      selection++;
+      value = "";
+      failure = null;
+      pending = Promise.resolve();
+      note(feedback);
+      display();
+    });
+    const area = group("div", "logo-drop",
+      preview,
+      group("div", "logo-drop-info", n("strong", "شعار المنشأة"),
+        n("p", "اسحب الصورة هنا أو اختر ملفًا من جهازك. PNG أو JPG أو WebP.", "subtle"),
+        group("div", "actions", choose, remove)),
+      field);
+    const wrapper = group("div", "form", area, feedback);
+    function display() {
+      preview.hidden = !value;
+      remove.hidden = !value;
+      if (value) preview.src = value;
+      else preview.removeAttribute("src");
+    }
+    function load(file) {
+      if (!file) return;
+      const current = ++selection;
+      failure = null;
+      note(feedback, "جارٍ تجهيز الصورة…");
+      pending = compressLogo(file).then(logo => {
+        if (current !== selection) return;
+        value = logo;
+        display();
+        note(feedback, "الصورة جاهزة. اضغط حفظ الهوية لتطبيقها.");
+      }).catch(error => {
+        if (current !== selection) return;
+        failure = error;
+        note(feedback, errorText(error), true);
+      });
+    }
+    field.addEventListener("change", () => {
+      load(field.files[0]);
+      field.value = "";
+    });
+    for (const name of ["dragover", "dragenter"]) area.addEventListener(name, event => {
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+      area.classList.add("dragging");
+    });
+    area.addEventListener("dragleave", event => {
+      if (!(event.relatedTarget instanceof Node) || !area.contains(event.relatedTarget)) area.classList.remove("dragging");
+    });
+    area.addEventListener("drop", event => {
+      event.preventDefault();
+      area.classList.remove("dragging");
+      load(event.dataTransfer?.files[0]);
+    });
+    display();
+    return {wrapper, async current() {
+      let selected;
+      do {
+        selected = pending;
+        await selected;
+      } while (selected !== pending);
+      if (failure) throw failure;
+      return value;
+    }};
+  }
+
   function brandForm(store) {
-    const form = group("form", "form",
-      group("div", "form-grid",
-        input("لون المنيو", "color", store.appearance?.color || "#254234", {type: "color"}),
-        input("رابط صورة الشعار", "logo", store.appearance?.logo || "", {type: "url", maxlength: "1500", dir: "ltr"})),
+    const upload = logoUpload(store.appearance?.logo);
+    const form = group("form", "form", upload.wrapper,
+      input("لون المنيو", "color", store.appearance?.color || "#254234", {type: "color"}),
       input("معلومات المنشأة وبيانات التواصل", "contact", store.contact || "", {tag: "textarea", maxlength: "500"}));
     return bindSave(form, "حفظ الهوية", async () => {
-      const logo = formValue(form, "logo");
-      if (logo && !safeUrl(logo)) throw Error("ML_INVALID_STORE");
+      const logo = await upload.current();
       await write(store, "branding", {color: formValue(form, "color"), logo, contact: formValue(form, "contact")});
     }, "تم حفظ الهوية والمعلومات.");
   }
@@ -444,13 +572,26 @@
       refreshCount();
       items.lastElementChild.querySelector("input").focus();
     });
+    const preset = button("تعبئة منيو تجريبي", () => {
+      const current = new Set([...items.querySelectorAll('input[name="name"]')].map(field => field.value.trim()));
+      const available = demoCatalog.filter(product => !current.has(product.name));
+      const rows = available.slice(0, Math.max(0, demoCatalog.length - items.childElementCount));
+      items.append(...rows.map(product => productRow(product, refreshCount)));
+      refreshCount();
+      note(presetFeedback, "أضيفت الأصناف إلى القائمة. اضغط حفظ قائمة الأصناف لتطبيقها.");
+    });
+    const presetFeedback = n("p", null, "notice");
+    presetFeedback.hidden = true;
+    presetFeedback.setAttribute("role", "status");
     function refreshCount() {
       count.textContent = numeric(items.childElementCount) + " صنف";
       add.disabled = items.childElementCount >= 300;
+      preset.disabled = items.childElementCount >= demoCatalog.length;
     }
     items.append(...(store.catalog || []).map(product => productRow(product, refreshCount)));
     refreshCount();
-    const form = group("form", "form", group("div", "section-head", count, add), items);
+    const form = group("form", "form", group("div", "section-head", count, group("div", "actions", preset, add)),
+      presetFeedback, items);
     return bindSave(form, "حفظ قائمة الأصناف", async () => {
       const payload = [...items.children].map(row => Object.fromEntries(
         [...row.querySelectorAll("input")].map(field => [field.name, field.value.trim()])));
@@ -507,6 +648,25 @@
     }, "تم إلغاء وصول المستخدم.");
     form.querySelector('button[type="submit"]').className = "button danger";
     openDialog("إلغاء الوصول", form);
+  }
+  function deleteStoreDialog(store) {
+    const confirmation = input("معرّف المنشأة للتأكيد", "slug", "", {required: true, dir: "ltr", autocomplete: "off"});
+    const form = group("form", "form",
+      n("p", "سيُحذف «" + store.name + "» نهائيًا مع منيوه وشعاره وصلاحياته واستهلاك الرسائل المسجّل له، ويتوقف رابط المنيو."),
+      group("p", "subtle", document.createTextNode("للتأكيد، اكتب "), n("bdi", store.slug)),
+      confirmation);
+    bindSave(form, "حذف المنشأة نهائيًا", async () => {
+      const slug = formValue(form, "slug");
+      if (slug !== store.slug) throw Error("ML_DELETE_CONFIRM");
+      await write(store, "delete_store", {slug});
+      return () => show("stores");
+    }, "تم حذف المنشأة نهائيًا.");
+    const confirm = form.querySelector('button[type="submit"]');
+    confirm.className = "button danger";
+    confirm.disabled = true;
+    confirmation.addEventListener("input", () => { confirm.disabled = formValue(form, "slug") !== store.slug; });
+    openDialog("تأكيد حذف المنشأة", form);
+    confirmation.lastElementChild.focus();
   }
   function accessPanel(store) {
     if (store.legacy) return section("صلاحيات سينامون فليفر",
@@ -603,6 +763,10 @@
           group("div", "list-item", n("span", "تاريخ الإضافة"), n("strong", stamp.format(new Date(store.created_at)))),
           group("div", "actions", ...(data.admin ? [button("تعديل بيانات المنشأة", () => openDialog("تعديل المنشأة", identityForm(store)), "primary")] : []),
             ...(store.legacy ? [link("لوحة المقهى", adminLink(store))] : [])));
+        if (data.admin && !store.legacy) {
+          content.append(group("div", "danger-actions",
+            button("حذف المنشأة", () => deleteStoreDialog(store), "danger")));
+        }
     }
     return group("div", "", heading(store.name, kinds[store.kind], actions), nav, content);
   }
@@ -646,7 +810,7 @@
         });
         brand.style.color = rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722 >= .18 ? "#111" : "#fff";
       }
-      const logo = safeUrl(store.appearance?.logo);
+      const logo = logoSource(store.appearance?.logo);
       if (logo) {
         $("menu-logo").src = logo;
         $("menu-logo").alt = "شعار " + store.name;

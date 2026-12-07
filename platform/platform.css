@@ -163,3 +163,17 @@ tbody tr:last-child td { border-bottom: 0; }
   .panel { padding: .8rem; }
   .page-heading h1 { font-size: 2rem; }
 }
+.logo-drop {
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  min-height: 102px;
+  padding: .95rem;
+  border: 2px dashed #a8bdb0;
+  border-radius: 14px;
+  background: #f6faf6;
+}
+.logo-drop.dragging { border-color: var(--green); background: var(--mint); }
+.logo-drop-info { display: grid; gap: .35rem; min-width: 0; }
+.logo-preview { width: 68px; height: 68px; flex-shrink: 0; object-fit: contain; border: 1px solid var(--line); background: white; border-radius: 12px; }
+.danger-actions { margin-top: 1.15rem; padding-top: .9rem; border-top: 1px solid var(--line); }
