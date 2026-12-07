@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#193e32">
+  <meta name="robots" content="noindex">
+  <title>إدارة منيو لك</title>
+  <link rel="stylesheet" href="platform.css?v=1">
+  <script defer src="../config.js"></script>
+  <script defer src="../vendor/supabase.js"></script>
+  <script defer src="../vendor/qrcode-generator.js"></script>
+  <script defer src="platform.js?v=1"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="mast-inner">
+      <a href="./" class="wordmark"><span class="mark" aria-hidden="true">م</span><span>منيو لك<small id="site-label">إدارة المنشآت</small></span></a>
+      <button id="sign-out" class="button button-light" type="button" hidden>تسجيل الخروج</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section id="login-panel" class="login panel" hidden>
+      <h1 id="login-title">دخول الإدارة</h1>
+      <form id="login-form" class="stack">
+        <label>البريد الإلكتروني<input name="email" type="email" autocomplete="username" dir="ltr" required></label>
+        <label>كلمة المرور<input name="password" type="password" autocomplete="current-password" dir="ltr" required></label>
+        <button type="submit" id="login-submit" class="button primary">دخول</button>
+        <button type="button" id="account-mode" class="button secondary">إنشاء حساب مالك</button>
+        <p id="login-message" class="message" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <section id="dashboard" hidden>
+      <div class="heading">
+        <div><h1>المنشآت</h1><p class="muted">إدارة المقاهي والمطاعم ومتابعة الطلبات واستهلاك الرسائل.</p></div>
+        <button type="button" class="button primary" id="add-store" hidden>+ إضافة منشأة</button>
+      </div>
+      <form id="period-form" class="panel toolbar">
+        <label>من<input type="date" name="from" required></label>
+        <label>إلى<input type="date" name="to" required></label>
+        <button class="button secondary">عرض الفترة</button>
+      </form>
+      <div id="totals" class="metrics"></div>
+      <div class="list-head">
+        <h2>المقاهي والمطاعم</h2>
+        <label class="search"><span class="visually-hidden">بحث المنشآت</span><input id="search" type="search" placeholder="ابحث باسم المنشأة"></label>
+      </div>
+      <p id="dashboard-message" class="message" role="status" hidden></p>
+      <div id="stores" class="store-list"></div>
+    </section>
+
+    <section id="public-menu" hidden>
+      <div id="public-brand" class="public-brand">
+        <img id="public-logo" alt="" hidden>
+        <h1 id="menu-name"></h1>
+        <p id="menu-contact" hidden></p>
+      </div>
+      <p id="menu-status" class="message" role="status" hidden></p>
+      <div id="menu-catalog" class="menu-sections"></div>
+    </section>
+  </main>
+
+  <dialog id="store-dialog" class="store-dialog" aria-labelledby="store-title">
+    <div class="dialog-header"><h2 id="store-title">بيانات المنشأة</h2><button id="close-store" type="button" class="button secondary">إغلاق</button></div>
+    <div id="store-metrics" class="metrics"></div>
+    <p id="store-connections" class="muted" hidden></p>
+    <div id="store-links" class="panel links" hidden>
+      <div class="actions">
+        <a id="preview-link" class="button secondary" target="_blank" rel="noopener">فتح المنيو</a>
+        <a id="store-admin-link" class="button secondary" target="_blank" rel="noopener" hidden>لوحة المنشأة</a>
+        <button id="copy-menu" class="button secondary" type="button">نسخ الرابط</button>
+      </div>
+      <details id="qr-details"><summary>رمز QR للمنيو</summary><canvas id="qr-code" aria-label="رمز المنيو"></canvas><a id="download-qr" class="button secondary" download="menu-qr.png">تحميل QR</a></details>
+      <p id="link-message" class="message" role="status" hidden></p>
+    </div>
+    <form id="store-form" class="stack">
+      <div class="form-grid">
+        <label>اسم المنشأة<input name="name" maxlength="120" required></label>
+        <label>معرّف الرابط<input name="slug" dir="ltr" maxlength="63" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="coffee-name" required></label>
+        <label>النوع<select name="kind"><option value="cafe">مقهى</option><option value="restaurant">مطعم</option></select></label>
+        <label>الباقة<select name="plan"><option value="menu">المنيو</option><option value="orders">المنيو والطلبات</option><option value="complete">الباقة الكاملة</option></select></label>
+        <label>حالة النشر<select name="status"><option value="draft">مسودة</option><option value="live">منشور</option></select></label>
+        <label id="assign-owner">بريد المالك<input name="owner" type="email" dir="ltr" placeholder="بريد حساب مؤكد"></label>
+      </div>
+      <p id="owners-list" class="muted" hidden></p>
+      <fieldset id="catalog-fields" class="panel stack">
+        <legend>مظهر المنيو ومحتواه</legend>
+        <div class="form-grid">
+          <label>اللون الرئيسي<input type="color" name="color" value="#254234"></label>
+          <label>رابط الشعار<input type="url" name="logo" dir="ltr" maxlength="1500"></label>
+        </div>
+        <label>معلومات المنشأة<textarea name="contact" rows="3" maxlength="500"></textarea></label>
+        <div class="list-head"><h3>الأصناف</h3><button type="button" id="add-product" class="button secondary">+ إضافة صنف</button></div>
+        <div id="products" class="stack"></div>
+      </fieldset>
+      <p id="store-message" class="message" role="alert" hidden></p>
+      <button class="button primary" id="save-store" type="submit">حفظ المنشأة</button>
+    </form>
+    <form id="sms-form" class="panel stack" hidden>
+      <h3>تسجيل استهلاك الرسائل</h3>
+      <p class="muted">سجّل إجمالي الرسائل المستخدمة في اليوم حسب تقرير المزود. الحفظ يستبدل رقم ذلك اليوم.</p>
+      <div class="form-grid">
+        <label>تاريخ الاستهلاك<input type="date" name="date" required></label>
+        <label>عدد الرسائل<input type="number" name="used" min="0" max="1000000" step="1" required></label>
+      </div>
+      <button class="button secondary">حفظ العدد</button>
+      <p id="sms-message" class="message" role="status" hidden></p>
+    </form>
+  </dialog>
+
+  <template id="product-row">
+    <div class="product-row panel stack">
+      <div class="form-grid">
+        <label>اسم الصنف<input name="product-name" maxlength="100" required></label>
+        <label>القسم<input name="product-category" maxlength="70" required></label>
+        <label>السعر بالريال<input name="product-price" type="number" min="0" max="99999.99" step="0.01" required></label>
+        <label>الخيارات<input name="product-options" maxlength="300" placeholder="مثل حجم صغير أو كبير"></label>
+      </div>
+      <label>ملاحظة<input name="product-note" maxlength="250"></label>
+      <button type="button" class="button secondary remove-product">إزالة الصنف</button>
+    </div>
+  </template>
+</body>
+</html>
