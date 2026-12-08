@@ -63,6 +63,7 @@ export function createWorker({files, assetOrigin, fetchImpl = fetch}) {
         const headers = {"Content-Type": contentTypes.html, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"};
         if (request.method === "HEAD") return new Response(null, {headers});
         if (Object.hasOwn(files, shell)) return new Response(files[shell], {headers});
+        if (!assetOrigin) return reply("تعذّر تحميل واجهة المنيو.", 502);
         try {
           const source = await fetchImpl(assetOrigin + shell, {redirect: "error"});
           if (!source.ok) return reply("تعذّر تحميل واجهة المنيو.", 502);
@@ -76,7 +77,12 @@ export function createWorker({files, assetOrigin, fetchImpl = fetch}) {
       }
       const headers = {"Content-Type": contentTypes[extension], "Cache-Control": "public, max-age=300",
         "X-Content-Type-Options": "nosniff"};
-      if (Object.hasOwn(files, path)) return new Response(request.method === "HEAD" ? null : files[path], {headers});
+      if (Object.hasOwn(files, path)) {
+        const value = files[path];
+        const body = typeof value === "string" ? value : Uint8Array.from(atob(value.base64), c => c.charCodeAt(0));
+        return new Response(request.method === "HEAD" ? null : body, {headers});
+      }
+      if (!assetOrigin) return reply("الملف غير متاح.", 404);
       try {
         const asset = await fetchImpl(assetOrigin + path, {method: request.method, redirect: "error"});
         if (!asset.ok) return reply("الملف غير متاح.", asset.status === 404 ? 404 : 502);

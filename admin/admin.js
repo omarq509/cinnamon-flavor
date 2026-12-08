@@ -727,6 +727,7 @@
     } finally { setBusy(ownerPasswordForm,false); ownerPasswordButton.disabled = false; }
   };
   const staffForm = $("staff-form");
+  if (CF.tenant && !CF.tenant.canProvisionStaff) staffForm.hidden = true;
   const staffPassword = $("staff-password");
   const staffSubmit = $("staff-submit");
   let staffListRequest = 0;
@@ -863,7 +864,7 @@
   }
   staffForm.onsubmit = async event => {
     event.preventDefault();
-    if (currentUser?.role!=="owner" || staffSubmit.disabled) return;
+    if (currentUser?.role!=="owner" || staffSubmit.disabled || (CF.tenant && !CF.tenant.canProvisionStaff)) return;
     const user = currentUser;
     const email = $("staff-email").value.trim().toLowerCase();
     const password = staffPassword.value;

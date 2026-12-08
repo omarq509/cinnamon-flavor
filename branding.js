@@ -9,7 +9,7 @@
   };
   if (CF.tenant) {
     defaults.headerName = CF.tenant.name;
-    defaults.caption = "منيو " + CF.tenant.name;
+    defaults.caption = CF.tenant.name.startsWith("منيو ") ? CF.tenant.name : "منيو " + CF.tenant.name;
     const isAdmin = location.pathname.startsWith("/admin/");
     document.title = CF.tenant.name + (isAdmin ? " | لوحة الإدارة" : " | قائمة الطعام");
     const ownerHeading = document.querySelector(".admin-brand > span:last-child");
