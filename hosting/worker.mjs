@@ -57,6 +57,12 @@ export function createWorker({files, assetOrigin, fetchImpl = fetch}) {
           return new Response(request.method === "HEAD" ? null : "window.CF_CONFIG = " + JSON.stringify(config) + ";",
             {headers: {"Content-Type": contentTypes.js, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}});
         }
+        if (shell === "/index.html" && tenant.closed && url.searchParams.get("preview") !== "1") {
+          const closedPage = '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>المنيو مغلق</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f4ed;color:#184437;font:16px Tahoma,Arial,sans-serif}main{width:min(480px,calc(100% - 42px));text-align:center}h1{font-size:clamp(1.7rem,6vw,2.4rem)}</style><main><h1>المنيو مغلق حاليًا</h1></main></html>';
+          return new Response(request.method === "HEAD" ? null : closedPage, {
+            status:410,headers:{"Content-Type":contentTypes.html,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
+          });
+        }
         if (shell !== "/admin/index.html" && !tenant.published && url.searchParams.get("preview") !== "1") {
           return reply("هذا المنيو مسودة.", 404);
         }

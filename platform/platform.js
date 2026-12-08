@@ -11,6 +11,7 @@
   const kinds = {cafe: "مقهى", restaurant: "مطعم"};
   const states = {draft: "مسودة", live: "منشور"};
   const roles = {staff: "موظف", owner: "مالك"};
+  const autoDomainsAvailable = document.querySelector('meta[name="menulak-auto-domains"]')?.content === "true";
   const domainRequests = new Set();
   const domainFailures = new Map();
   const domainMessages = {
@@ -202,7 +203,7 @@
     const known = safeUrl(store.public_url);
     if (known) return known;
     if (usesSharedMenu(store)) return "https://" + store.slug + ".menulak.site/" +
-      (store.status === "live" ? "" : "?preview=1");
+      (store.status === "live" && !isMenuClosed(store) ? "" : "?preview=1");
     const url = new URL("./", location.href);
     url.searchParams.set("store", store.slug);
     return url.href;
@@ -274,7 +275,12 @@
       ...(description ? [n("p", description, "subtle")] : [])), group("div", "head-actions", ...actions));
   }
   function empty(text) { return n("p", text, "empty"); }
-  function statusPill(store) { return n("span", states[store.status], "pill " + store.status); }
+  function isMenuClosed(store) {
+    return store.status === "live" && data.closing_schedules?.[store.id]?.closed === true;
+  }
+  function statusPill(store) {
+    return isMenuClosed(store) ? n("span","مغلق تلقائيًا","pill draft") : n("span",states[store.status],"pill "+store.status);
+  }
 
   function dateControls() {
     const form = group("form", "tools",
@@ -503,7 +509,7 @@
   }
 
   function menuDomainJob(store) {
-    if (!data.admin || !store || usesSharedMenu(store)) return null;
+    if (!autoDomainsAvailable || !data.admin || !store || usesSharedMenu(store)) return null;
     if (domainRequests.has(store.id)) return {state:"working"};
     if (domainFailures.has(store.id)) return {state:"failed",error:domainFailures.get(store.id)};
     return data.domain_jobs?.[store.id] ?? null;
@@ -529,15 +535,18 @@
   }
 
   function identityForm(store) {
-    const awaitingDomain = store?.status === "draft" && data.domain_jobs?.[store.id] && !usesSharedMenu(store);
+    const awaitingDomain = autoDomainsAvailable && store?.status === "draft" && data.domain_jobs?.[store.id] && !usesSharedMenu(store);
     const form = group("form", "form", group("div", "form-grid",
       input("اسم المنشأة", "name", store?.name || "", {required: true, maxlength: "120"}),
       input("معرّف الرابط", "slug", store?.slug || "", {required: true, readonly: Boolean(store), dir: "ltr",
         maxlength: "63", pattern: "[a-z0-9]+(-[a-z0-9]+)*", placeholder: "cafe-name"}),
       picker("النوع", "kind", store?.kind || "cafe", kinds, Boolean(store?.legacy)),
       picker("مرجع الباقة", "plan", store?.plan || "custom", plans),
+      ...(!store?.legacy ? [input("تاريخ إيقاف المنيو","menu_closes_on",
+        data.closing_schedules?.[store?.id]?.date || "",{type:"date"})] : []),
       ...(store ? [picker("حالة النشر", "status", store.status, states, Boolean(store.legacy || awaitingDomain))] : [])
     ), n("p", "تختار الخصائص بشكل مستقل من تبويب الخصائص بعد الحفظ.", "subtle"));
+    if (!store?.legacy) form.append(n("p","يقفل المنيو مع بداية التاريخ المحدد بتوقيت السعودية. اترك الخانة فارغة للإتاحة دون موعد إيقاف.","subtle"));
     if (!store) {
       const slugField = form.elements.namedItem("slug");
       const example = n("bdi", "cafe-name.menulak.site");
@@ -547,16 +556,19 @@
         slugField.setCustomValidity(["admin","www","cinnamon-flavor"].includes(slug) ? "هذا المعرّف محجوز للمنصة." : "");
         example.textContent = (slugField.validity.valid ? slug : "cafe-name") + ".menulak.site";
       });
-      form.append(n("p","تُحفظ المنشأة كمسودة ويبدأ تجهيز رابطها تلقائيًا.","subtle"));
+      form.append(n("p",autoDomainsAvailable ? "تُحفظ المنشأة كمسودة ويبدأ تجهيز رابطها تلقائيًا." : "تُحفظ المنشأة كمسودة.","subtle"));
     }
     if (awaitingDomain) form.append(n("p","يتاح النشر بعد تجهيز رابط المنشأة.","subtle"));
     return bindSave(form, store ? "حفظ البيانات" : "إنشاء المنشأة", async showProgress => {
       const payload = Object.fromEntries(["name", "slug", "kind", "plan"].map(key => [key, formValue(form, key)]));
       payload.status=store ? formValue(form,"status") : "draft";
+      if (!store?.legacy) payload.menu_closes_on=formValue(form,"menu_closes_on");
       const storeId = await write(store, "identity", payload);
       if (!store) {
-        showProgress("جارٍ تجهيز رابط المنشأة…");
-        await requestMenuDomain(storeId);
+        if (autoDomainsAvailable) {
+          showProgress("جارٍ تجهيز رابط المنشأة…");
+          await requestMenuDomain(storeId);
+        }
         return () => show("stores", payload.slug);
       }
     }, store ? "تم حفظ بيانات المنشأة." : "تم إنشاء المنشأة.");
@@ -809,6 +821,8 @@
 
   function storeView(store, requested) {
     const domainJob = menuDomainJob(store);
+    const schedule = data.closing_schedules?.[store.id];
+    const closed = isMenuClosed(store);
     const tabs = [["details", "البيانات"]];
     if (data.admin || !store.legacy && isAllowed(store, "branding")) tabs.push(["features", "الخصائص والهوية"]);
     if (!store.legacy && isAllowed(store, "catalog")) tabs.push(["catalog", "الأصناف"]);
@@ -828,9 +842,9 @@
     const actions = [button("كل المنشآت", () => show("stores"))];
     if (store.legacy || usesSharedMenu(store)) actions.push(cafeDashboardLink(store));
     if (!domainJob && (store.status === "live" || isAllowed(store, "branding") || isAllowed(store, "catalog"))) {
-      actions.push(link(store.status === "live" ? "فتح المنيو" : "معاينة المسودة", menuLink(store)));
+      actions.push(link(closed ? "معاينة المنيو المغلق" : store.status === "live" ? "فتح المنيو" : "معاينة المسودة", menuLink(store)));
     }
-    if (!domainJob && store.status === "live") actions.push(button("نسخ رابط المنيو", () => copy(menuLink(store))), button("رمز QR", () => qrDialog(store)));
+    if (!domainJob && !closed && store.status === "live") actions.push(button("نسخ رابط المنيو", () => copy(menuLink(store))), button("رمز QR", () => qrDialog(store)));
     let content;
     switch (active) {
       case "features":
@@ -861,6 +875,7 @@
         const domainPanel = menuDomainPanel(store,domainJob);
         content = section("بيانات المنشأة",
           group("div", "list-item", n("span", "حالة النشر"), statusPill(store)),
+          ...(!store.legacy ? [group("div","list-item",n("span","تاريخ إيقاف المنيو"),n("bdi",schedule?.date || "غير محدد"))] : []),
           group("div", "list-item", n("span", "معرّف الرابط"), n("bdi", store.slug)),
           ...(domainPanel ? [domainPanel] : []),
           ...(usesSharedMenu(store) ? [group("div", "list-item", n("span", "اسم النطاق"), n("bdi", new URL(menuLink(store)).hostname))] : []),
