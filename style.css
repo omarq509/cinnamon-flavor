@@ -766,3 +766,6 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 .qr-settings-block .field { margin:0; min-width:0 }
 .qr-settings-block .source-toolbar .btn { justify-self:start }
 .qr-settings-block .qr-source-card { background:var(--surface, white) }
+
+.menulak-credit{text-align:center;margin-block:0;padding-block:0 28px;font-size:.875rem;color:var(--muted)}
+.menulak-credit a{color:inherit;text-underline-offset:.26em}
