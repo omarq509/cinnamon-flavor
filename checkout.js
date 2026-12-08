@@ -477,18 +477,25 @@
       verificationClose.disabled = pending;
     }
 
-    async function requestCode() {
+    async function requestCode(resend = false) {
       if (verificationPending || !details) return;
+      const phone = details.phone;
       setVerificationBusy(true);
       report("order-verification-error");
       report("order-verification-status", "جارٍ طلب رمز التحقق…");
       try {
-        await CFLoyalty.requestPhoneCode(details.phone);
-        if (!verification.open) return;
+        const outcome = await CFLoyalty.requestPhoneCode(phone, {resend});
+        if (!verification.open || details?.phone !== phone) return;
+        if (outcome === "verified") {
+          verification.close();
+          report("cart-error", "رقم جوالك مؤكّد. اضغط إرسال الطلب للمتابعة.");
+          return;
+        }
         codeRequested = true;
         verificationCode.value = "";
         verificationResend.textContent = "إعادة إرسال الرمز";
-        report("order-verification-status", CF.preview ? "الرمز في المعاينة 123456." : "أرسلنا الرمز إلى جوالك.");
+        report("order-verification-status", CF.preview ? "الرمز في المعاينة 123456."
+          : outcome === "pending" ? "استخدم آخر رمز أُرسل إلى جوالك." : "أرسلنا الرمز إلى جوالك.");
       } catch (error) {
         if (!verification.open) return;
         report("order-verification-status");
@@ -512,7 +519,7 @@
       requestCode();
     }
 
-    verificationResend.onclick = requestCode;
+    verificationResend.onclick = () => requestCode(codeRequested);
     verificationClose.onclick = () => verification.close();
     verification.addEventListener("cancel", event => {
       if (verificationPending) event.preventDefault();

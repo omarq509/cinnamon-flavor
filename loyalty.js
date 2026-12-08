@@ -12,6 +12,10 @@
   let walletRevision = 0;
   let watching = false;
   let pendingSave = Promise.resolve();
+  const phoneCodeRequests = new Map();
+  const requestedAt = new Map();
+  const resendDelay = 60000;
+  const pendingCodeDuration = 300000;
 
   function shopperClient() {
     if (!shopper && client) {
@@ -24,27 +28,69 @@
   }
   async function verifiedPhone() {
     if (preview) return localStorage.getItem(phoneKey);
-    const {data, error} = await shopperClient().auth.getSession();
+    const auth = shopperClient().auth;
+    const {data, error} = await auth.getSession();
     if (error) throw error;
-    const user = data.session?.user;
-    return user?.phone_confirmed_at ? normalizePhone(user.phone || "") : null;
+    const session = data.session;
+    if (!session?.user?.phone_confirmed_at) return null;
+    const verified = await auth.getClaims(session.access_token);
+    if (verified.error) throw verified.error;
+    const claims = verified.data?.claims;
+    const phone = normalizePhone(claims?.phone || "");
+    return claims?.amr?.some(entry => entry.method === "otp") && /^05[0-9]{8}$/.test(phone) ? phone : null;
   }
 
-  async function requestPhoneCode(phone) {
-    if (preview) return;
-    const {error} = await shopperClient().auth.signInWithOtp({phone: "+966" + phone.slice(1)});
+  async function sendPhoneCode(phone) {
+    const internationalPhone = "+966" + phone.slice(1);
+    if (location.hostname.endsWith(".menulak.site")) {
+      const {supabaseUrl, supabaseKey} = window.CF_CONFIG;
+      const response = await fetch(supabaseUrl.replace(/\/$/, "") + "/functions/v1/ml-send-phone-code", {
+        method: "POST",
+        headers: {apikey: supabaseKey, "Content-Type": "application/json"},
+        body: JSON.stringify({phone: internationalPhone})
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null);
+        throw Object.assign(Error(payload?.code || "CF_PHONE_SEND_FAILED"), {status: response.status});
+      }
+      return;
+    }
+    const {error} = await shopperClient().auth.signInWithOtp({phone: internationalPhone});
     if (error) throw error;
+  }
+
+  function requestPhoneCode(input, {resend = false} = {}) {
+    const phone = normalizePhone(input);
+    if (!/^05[0-9]{8}$/.test(phone)) return Promise.reject(Error("CF_PHONE_INVALID"));
+    if (phoneCodeRequests.has(phone)) return phoneCodeRequests.get(phone);
+    const request = (async () => {
+      if (await verifiedPhone() === phone) return "verified";
+      const now = Date.now();
+      const lastSent = requestedAt.get(phone);
+      const age = lastSent === undefined ? Infinity : now - lastSent;
+      if (age < resendDelay || (!resend && age < pendingCodeDuration)) return "pending";
+      for (const [number, time] of requestedAt) {
+        if (now - time >= pendingCodeDuration) requestedAt.delete(number);
+      }
+      if (!preview) await sendPhoneCode(phone);
+      requestedAt.set(phone, Date.now());
+      return "sent";
+    })().finally(() => phoneCodeRequests.delete(phone));
+    phoneCodeRequests.set(phone, request);
+    return request;
   }
 
   async function verifyPhoneCode(phone, token) {
     if (preview) {
       if (token !== "123456") throw Error("CF_PHONE_CODE_INVALID");
       localStorage.setItem(phoneKey, phone);
+      requestedAt.delete(phone);
       return;
     }
     const {data, error} = await shopperClient().auth.verifyOtp({phone: "+966" + phone.slice(1), token, type: "sms"});
     if (error) throw error;
     if (!data.session || normalizePhone(data.user?.phone || "") !== phone) throw Error("CF_PHONE_CODE_INVALID");
+    requestedAt.delete(phone);
   }
 
   function notify() {
@@ -154,6 +200,7 @@
     const guestForm = byId("loyalty-auth-form"), status = byId("loyalty-status");
     const money = CF.formatPrice;
     let pendingPhone = null;
+    let resendPhone = null;
     function report(message = "") {
       status.textContent = message;
       status.hidden = !message;
@@ -161,9 +208,9 @@
     function render() {
       entry.hidden = !shopperEnabled();
       if (!shopperEnabled() && dialog.open) dialog.close();
-      const label = wallet ? "رصيدك " + formatNumber.format(wallet.balance) + " نقطة" : "حسابي · تحقق بالجوال";
+      const label = wallet ? "رصيدك " + formatNumber.format(wallet.balance) + " نقطة" : "حسابي";
       byId("loyalty-open").textContent = label;
-      byId("loyalty-wallet-label").textContent = wallet ? label : "سجّل بجوالك لعرض رصيدك واستبدال نقاطك.";
+      byId("loyalty-wallet-label").textContent = wallet ? label : "أكّد رقم جوالك لعرض رصيدك واستخدام نقاطك.";
       byId("loyalty-rate-display").textContent = "كل " + formatNumber.format(100) + " نقطة = " + money.format(current.rate / 100) + " ريال عند الاستبدال";
       signOut.hidden = !wallet;
       guestForm.hidden = !!wallet;
@@ -191,7 +238,12 @@
     }
     byId("loyalty-open").addEventListener("click", open);
     byId("loyalty-close").addEventListener("click", () => dialog.close());
-    byId("loyalty-edit-phone").addEventListener("click", () => { resetCode(); report(); phoneInput.focus(); });
+    byId("loyalty-edit-phone").addEventListener("click", () => {
+      resendPhone = pendingPhone;
+      resetCode();
+      report();
+      phoneInput.focus();
+    });
     guestForm.addEventListener("submit", async event => {
       event.preventDefault();
       if (submit.disabled || !shopperEnabled()) return;
@@ -204,15 +256,19 @@
         else if (pendingPhone) {
           await verifyPhoneCode(pendingPhone, normalizePhone(code.value.trim()));
         } else {
-          await requestPhoneCode(phone);
-          pendingPhone = phone;
-          byId("loyalty-code-label").hidden = false;
-          byId("loyalty-edit-phone").hidden = false;
-          phoneInput.readOnly = true;
-          code.required = true;
-          submit.textContent = "تأكيد الرمز";
-          code.focus();
-          return;
+          const outcome = await requestPhoneCode(phone, {resend: phone === resendPhone});
+          resendPhone = null;
+          if (outcome !== "verified") {
+            pendingPhone = phone;
+            byId("loyalty-code-label").hidden = false;
+            byId("loyalty-edit-phone").hidden = false;
+            phoneInput.readOnly = true;
+            code.required = true;
+            submit.textContent = "تأكيد الرمز";
+            report(outcome === "pending" ? "استخدم آخر رمز أُرسل إلى جوالك." : "أرسلنا الرمز إلى جوالك.");
+            code.focus();
+            return;
+          }
         }
         resetCode();
         await refreshWallet();
@@ -231,6 +287,7 @@
           if (error) throw error;
         }
         phoneInput.value = "";
+        resendPhone = null;
         resetCode();
         await refreshWallet();
       } catch { report("تعذّر تسجيل الخروج. حاول مجددًا."); }
