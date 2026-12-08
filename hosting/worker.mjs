@@ -8,6 +8,25 @@ const contentTypes = {
   css: "text/css; charset=utf-8", svg: "image/svg+xml", webp: "image/webp",
   png: "image/png", woff: "font/woff", woff2: "font/woff2", jpg: "image/jpeg", jpeg: "image/jpeg"
 };
+const securityHeaders = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "Strict-Transport-Security": "max-age=15552000",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "X-Frame-Options": "DENY"
+};
+
+function htmlHeaders(env) {
+  const backend = new URL(env.SUPABASE_URL).origin;
+  return {
+    ...securityHeaders, "Content-Type": contentTypes.html, "Cache-Control": "no-store",
+    "Content-Security-Policy": [
+      "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: " + backend, "connect-src 'self' " + backend + " " + backend.replace(/^https:/, "wss:"),
+      "object-src 'none'", "frame-src 'none'", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'self'"
+    ].join("; ")
+  };
+}
 
 export function storeFromHost(hostname) {
   if (!hostname.endsWith(suffix)) return null;
@@ -16,7 +35,7 @@ export function storeFromHost(hostname) {
 }
 
 function reply(message, status) {
-  return new Response(message, {status, headers: {"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store"}});
+  return new Response(message, {status, headers: {...securityHeaders, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store"}});
 }
 
 export function prepareShell(content) {
@@ -44,6 +63,10 @@ export function createWorker({files, assetOrigin, fetchImpl = fetch}) {
       const url = new URL(request.url);
       const slug = storeFromHost(url.hostname);
       if (!slug || !["GET", "HEAD"].includes(request.method)) return reply("الرابط غير متاح.", 404);
+      if (url.protocol === "http:") {
+        url.protocol = "https:";
+        return Response.redirect(url, 308);
+      }
       const path = url.pathname;
       if (path === "/admin") return Response.redirect(new URL("/admin/", url), 308);
       const shell = shellPaths.get(path);
@@ -55,18 +78,18 @@ export function createWorker({files, assetOrigin, fetchImpl = fetch}) {
         if (path === "/config.js") {
           const config = {supabaseUrl: env.SUPABASE_URL, supabaseKey: env.SUPABASE_PUBLISHABLE_KEY, tenant};
           return new Response(request.method === "HEAD" ? null : "window.CF_CONFIG = " + JSON.stringify(config) + ";",
-            {headers: {"Content-Type": contentTypes.js, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}});
+            {headers: {...securityHeaders, "Content-Type": contentTypes.js, "Cache-Control": "no-store"}});
         }
         if (shell === "/index.html" && tenant.closed && url.searchParams.get("preview") !== "1") {
           const closedPage = '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>المنيو مغلق</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f4ed;color:#184437;font:16px Tahoma,Arial,sans-serif}main{width:min(480px,calc(100% - 42px));text-align:center}h1{font-size:clamp(1.7rem,6vw,2.4rem)}</style><main><h1>المنيو مغلق حاليًا</h1></main></html>';
           return new Response(request.method === "HEAD" ? null : closedPage, {
-            status:410,headers:{"Content-Type":contentTypes.html,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
+            status: 410, headers: htmlHeaders(env)
           });
         }
         if (shell !== "/admin/index.html" && !tenant.published && url.searchParams.get("preview") !== "1") {
           return reply("هذا المنيو مسودة.", 404);
         }
-        const headers = {"Content-Type": contentTypes.html, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"};
+        const headers = htmlHeaders(env);
         if (request.method === "HEAD") return new Response(null, {headers});
         if (Object.hasOwn(files, shell)) return new Response(files[shell], {headers});
         if (!assetOrigin) return reply("تعذّر تحميل واجهة المنيو.", 502);
@@ -81,8 +104,7 @@ export function createWorker({files, assetOrigin, fetchImpl = fetch}) {
       if (!permitted.test(path) || !contentTypes[extension] || path.split("/").some(part => part === "." || part === "..")) {
         return reply("الملف غير متاح.", 404);
       }
-      const headers = {"Content-Type": contentTypes[extension], "Cache-Control": "public, max-age=300",
-        "X-Content-Type-Options": "nosniff"};
+      const headers = {...securityHeaders, "Content-Type": contentTypes[extension], "Cache-Control": "public, max-age=300"};
       if (Object.hasOwn(files, path)) {
         const value = files[path];
         const body = typeof value === "string" ? value : Uint8Array.from(atob(value.base64), c => c.charCodeAt(0));

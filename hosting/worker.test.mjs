@@ -52,3 +52,18 @@ test("draft storefront is closed while its admin sign-in remains available", asy
   assert.equal((await config("draft-menu")).tenant.published, false);
   assert.equal((await get("draft-menu", "/?preview=1")).status, 200);
 });
+
+test("menu documents require HTTPS and block frame embedding and external scripts", async () => {
+  const legacyLink = new Request("http://menu-01.menulak.site/admin/");
+  const redirected = await worker.fetch(legacyLink, env);
+  assert.equal(redirected.status, 308);
+  assert.equal(redirected.headers.get("location"), "https://menu-01.menulak.site/admin/");
+
+  const page = await get("menu-01", "/admin/");
+  const policy = page.headers.get("content-security-policy");
+  assert.match(policy, /frame-ancestors 'none'/);
+  assert.match(policy, /script-src 'self';/);
+  assert.match(policy, /connect-src 'self' https:\/\/example\.supabase\.co wss:\/\/example\.supabase\.co;/);
+  assert.equal(page.headers.get("referrer-policy"), "no-referrer");
+  assert.equal(page.headers.get("x-frame-options"), "DENY");
+});
