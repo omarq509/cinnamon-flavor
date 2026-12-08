@@ -28,13 +28,13 @@
 <script defer src="../menu-management.js?build=menu-premium-1"></script>
 <script defer src="management-admin.js?build=menu-premium-1"></script>
 <script defer src="staff-permissions.js?build=employee-access-1"></script>
-<script defer src="orders-admin.js?build=checkout-verify-customers-1"></script>
+<script defer src="orders-admin.js?build=staff-accounts-2"></script>
 <script defer src="options-admin.js?build=menu-loyalty-rates-1"></script>
 <script defer src="customers-admin.js?build=checkout-verify-customers-1"></script>
 <script defer src="branding-admin.js?build=menu-premium-1"></script>
 <script defer src="../premium.js?build=checkout-verify-customers-1"></script>
 <script defer src="premium-admin.js?build=maps-qr-loyalty-1"></script>
-<script defer src="admin.js?build=employee-access-1"></script>
+<script defer src="admin.js?build=staff-accounts-2"></script>
 </head>
 <body class="admin-bg">
 <header class="admin-top">
@@ -283,19 +283,19 @@ FLAVOR</span></div>
   </div>
   <p id="staff-password-error" class="error" role="alert" hidden></p>
   <p id="staff-password-notice" class="success" role="status" hidden></p>
-  <form id="staff-form" class="staff-form">
+  <form id="staff-form" class="staff-form" data-staff-admin-only>
     <label class="field">البريد الإلكتروني<input id="staff-email" type="email" autocomplete="off" maxlength="254" required dir="ltr"></label>
-    <label class="field">كلمة مرور الموظف<input id="staff-password" type="password" autocomplete="new-password" required dir="ltr"></label>
+    <label class="field">كلمة مرور الموظف<input id="staff-password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required dir="ltr"></label>
     <button id="staff-submit" type="submit" class="btn btn-primary">إضافة موظف</button>
   </form>
   <p id="staff-error" class="error" role="alert" hidden></p>
   <p id="staff-notice" class="success" role="status" hidden></p>
-  <section class="dashboard-group" aria-labelledby="staff-list-title">
+  <section class="dashboard-group" aria-labelledby="staff-list-title" data-staff-admin-only>
     <div class="panel-title"><h2 id="staff-list-title">قائمة الموظفين</h2></div>
     <p id="staff-list-status" class="subtle" role="status"></p>
     <div id="staff-list" class="admin-list"></div>
   </section>
-  <section class="dashboard-group" aria-labelledby="staff-permission-title">
+  <section class="dashboard-group" aria-labelledby="staff-permission-title" data-staff-admin-only>
     <div class="panel-title"><h2 id="staff-permission-title">صلاحيات الموظفين</h2></div>
     <ul class="staff-permissions">
       <li>حدد صلاحيات كل موظف من زر «تعديل الصلاحيات».</li>

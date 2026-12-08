@@ -69,6 +69,8 @@
       error("staff-password-notice","");
     }
     for (const tab of document.querySelectorAll("[data-owner-tab]")) tab.hidden = identity.role !== "owner";
+    for (const section of document.querySelectorAll("[data-staff-admin-only]")) section.hidden = identity.role !== "owner";
+    $("staff-owner-title").textContent = identity.role === "owner" ? "الحساب الأساسي للمالك" : "حساب الموظف";
     for (const tab of document.querySelectorAll("[data-staff-tab]")) tab.hidden = identity.role !== "staff";
     for (const tab of document.querySelectorAll("[data-manager-view]:not([data-owner-tab])")) {
       if (["orders-panel","invoices-panel","availability-panel","products-panel","categories-panel","options-panel",
@@ -704,7 +706,7 @@
   ownerPasswordForm.onsubmit = async event => {
     event.preventDefault();
     const user = currentUser;
-    if (user?.role!=="owner") return;
+    if (!["owner","staff"].includes(user?.role)) return;
     setBusy(ownerPasswordForm,true);
     ownerPasswordButton.disabled = true;
     error("staff-password-error","");
@@ -713,29 +715,28 @@
       const password = $("new-password").value;
       if (password!==$("confirm-password").value) throw Error("كلمتا المرور الجديدتان غير متطابقتين.");
       if (preview) throw Error("تغيير كلمة المرور متاح في لوحة الإدارة المنشورة.");
-      const owner = await requireOwner();
-      if (currentUser!==user || owner.id!==user.id) return;
-      const result = await client.auth.signInWithPassword({email:owner.email,password:$("current-password").value});
-      if (result.error || result.data.user?.id!==owner.id) throw Error("كلمة المرور الحالية غير صحيحة.");
+      const currentPassword = $("current-password").value;
+      const result = await client.auth.signInWithPassword({email:user.email,password:currentPassword});
+      if (result.error || result.data.user?.id!==user.id) throw Error("كلمة المرور الحالية غير صحيحة.");
       if (currentUser!==user) return;
-      const updated = await client.auth.updateUser({password});
+      const updated = await client.auth.updateUser({password,current_password:currentPassword});
       if (updated.error) throw Error("تعذّر تغيير كلمة المرور. اختر كلمة يقبلها نظام الدخول وحاول مجددًا.");
       closeOwnerPassword();
-      error("staff-password-notice","تم تغيير كلمة مرور المالك.");
+      error("staff-password-notice","تم تغيير كلمة مرور حسابك.");
     } catch (failure) {
       if (currentUser===user) error("staff-password-error",textError(failure));
     } finally { setBusy(ownerPasswordForm,false); ownerPasswordButton.disabled = false; }
   };
   const staffForm = $("staff-form");
-  if (CF.tenant && !CF.tenant.canProvisionStaff) staffForm.hidden = true;
   const staffPassword = $("staff-password");
   const staffSubmit = $("staff-submit");
   let staffListRequest = 0;
 
   async function renderStaff() {
     const user = currentUser;
-    if (user?.role!=="owner") return;
+    if (!user) return;
     $("staff-owner-email").textContent = user.email || (preview ? "حساب المالك في المعاينة" : "");
+    if (user.role!=="owner") return;
     const request = ++staffListRequest;
     const status = $("staff-list-status");
     status.textContent = "جارٍ تحميل الموظفين…";
@@ -864,7 +865,7 @@
   }
   staffForm.onsubmit = async event => {
     event.preventDefault();
-    if (currentUser?.role!=="owner" || staffSubmit.disabled || (CF.tenant && !CF.tenant.canProvisionStaff)) return;
+    if (currentUser?.role!=="owner" || staffSubmit.disabled) return;
     const user = currentUser;
     const email = $("staff-email").value.trim().toLowerCase();
     const password = staffPassword.value;
@@ -876,7 +877,7 @@
       if (preview) {
         const rows = previewStaff();
         created = !rows.some(row=>row.email===email);
-        if (created) rows.push({email,enabled:false,permissions:["orders"]});
+        if (created) rows.push({email,enabled:true,permissions:["orders"]});
         localStorage.setItem("cf-staff-preview",JSON.stringify(rows));
       } else {
         const functionName = CF.tenant ? "ml-create-staff" : "cf-create-staff";
@@ -887,12 +888,16 @@
           throw Error(response?.code ?? (error.context?.status===401 ? "SIGN_IN_REQUIRED" : "CREATE_FAILED"));
         }
         if (typeof data?.created!=="boolean") throw Error("CREATE_FAILED");
+        if (!CF.tenant) {
+          const granted = await client.rpc("cf_change_staff_directory",{p_email:email,p_action:"grant"});
+          if (granted.error) throw granted.error;
+        }
         created = data.created;
       }
       if (currentUser!==user) return;
       staffForm.reset();
-      error("staff-notice",created ? "تم إنشاء الحساب. اضغط «إعطاء صلاحية» لتفعيل دخوله."
-        : "البريد مسجّل وظهر في القائمة. يستخدم الموظف كلمة مروره الحالية.");
+      error("staff-notice",created ? "تم إنشاء حساب الموظف وتفعيل دخوله."
+        : "تم تفعيل الموظف. يدخل بكلمة مروره الحالية.");
       await renderStaff();
     } catch (failure) {
       if (currentUser===user) error("staff-error",staffErrors[failure.message] ?? "تعذّر حفظ حساب الموظف. حاول مجددًا.");

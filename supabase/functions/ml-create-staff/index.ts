@@ -20,7 +20,7 @@ Deno.serve(async (request: Request) => {
   const password = typeof body?.password === "string" ? body.password : "";
   if (body?.store !== slug) return respond(403, "OWNER_REQUIRED");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return respond(400, "INVALID_EMAIL");
-  if (!password) return respond(400, "INVALID_PASSWORD");
+  if (password.length < 8 || password.length > 72) return respond(400, "INVALID_PASSWORD");
 
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
@@ -54,7 +54,7 @@ Deno.serve(async (request: Request) => {
       if (create.status === 429) return respond(429, "RATE_LIMITED");
       if (!["email_exists", "user_already_exists"].includes(code)) return respond(503, "CREATE_FAILED");
     }
-    const registered = await rpc("cf_change_staff_directory", {p_email: email, p_action: "register"}, schema);
+    const registered = await rpc("ml_enable_cafe_staff", {p_slug: slug, p_email: email});
     if (registered.ok) return respond(create.ok ? 201 : 200, {created: create.ok});
     const failure = await registered.json().catch(() => null);
     if (create.ok && typeof newAccount?.id === "string" && /^[a-f0-9-]{36}$/.test(newAccount.id)) {

@@ -70,6 +70,7 @@
     over_email_send_rate_limit: "تعذّر إرسال التفعيل الآن. حاول لاحقًا.", weak_password: "اختر كلمة مرور أقوى.",
     ML_FORBIDDEN: "حسابك لا يملك الصلاحية لهذا الإجراء.", ML_INVALID_PERIOD: "اختر فترة صحيحة لا تتجاوز ٣٦٦ يومًا.",
     ML_INVALID_STORE: "راجع اسم المنشأة ومعرّفها والبيانات المدخلة.", ML_INVALID_CATALOG: "راجع بيانات الأصناف والأسعار.",
+    ML_PRIMARY_OWNER: "عيّن مالكًا جديدًا قبل إزالة المالك الحالي.",
     ML_OWNER_NOT_FOUND: "البريد غير مرتبط بحساب مفعّل. خلّ المستخدم ينشئ حسابه ويؤكد بريده أولًا.",
     ML_INVALID_PERMISSIONS: "راجع الصلاحيات المختارة.", ML_INVALID_USAGE: "تأكد من العدد والتاريخ.",
     ML_INVALID_FEATURES: "تعذّر التحقق من الخصائص المحددة.", ML_MEMBER_NOT_FOUND: "هذا الحساب لم يعد مرتبطًا بالمنشأة.",
@@ -546,6 +547,8 @@
     ), n("p", "تختار الخصائص بشكل مستقل من تبويب الخصائص بعد الحفظ.", "subtle"));
     if (!store?.legacy) form.append(n("p","يقفل المنيو مع بداية التاريخ المحدد بتوقيت السعودية. اترك الخانة فارغة للإتاحة دون موعد إيقاف.","subtle"));
     if (!store) {
+      form.firstElementChild.append(input("بريد مالك المنشأة", "owner_email", session?.user?.email || "",
+        {type:"email",required:true,dir:"ltr"}));
       const slugField = form.elements.namedItem("slug");
       const example = n("bdi", "cafe-name.menulak.site");
       slugField.closest("label").after(group("p", "subtle", document.createTextNode("اسم النطاق بعد تفعيله "), example));
@@ -561,6 +564,7 @@
       const payload = Object.fromEntries(["name", "slug", "kind", "plan"].map(key => [key, formValue(form, key)]));
       payload.status=store ? formValue(form,"status") : "draft";
       if (!store?.legacy) payload.menu_closes_on=formValue(form,"menu_closes_on");
+      if (!store) payload.owner_email = formValue(form, "owner_email");
       const storeId = await write(store, "identity", payload);
       if (!store) {
         if (autoDomainsAvailable) {
@@ -755,15 +759,13 @@
   }
 
   function memberForm(store, member) {
-    const initialRole = member?.role || "staff";
     const initial = Object.fromEntries(Object.keys(rights).map(key => [key, member ? member.permissions.includes(key) : key === "catalog"]));
-    const control = picker("نوع الحساب", "role", initialRole, roles);
     const form = group("form", "form",
       input("بريد المستخدم المؤكّد", "email", member?.email || "", {type: "email", required: true, readonly: Boolean(member), dir: "ltr"}),
-      control, switches(rights, initial));
+      switches(rights, initial));
     return bindSave(form, member ? "حفظ الصلاحيات" : "منح الصلاحيات", async () => {
       const selected = Object.entries(flags(form, rights)).filter(([, enabled]) => enabled).map(([permission]) => permission);
-      await write(store, "grant_member", {email: formValue(form, "email"), role: formValue(form, "role"), permissions: selected});
+      await write(store, "grant_member", {email: formValue(form, "email"), role: "staff", permissions: selected});
     }, "تم حفظ الصلاحيات.");
   }
   function revokeDialog(store, member) {
@@ -800,10 +802,18 @@
     const list = store.members?.map(member => group("div", "member-row",
       group("div", "", n("strong", member.email), n("p",
         [roles[member.role], ...member.permissions.map(permission => rights[permission]?.[0]).filter(Boolean)].join(" · "), "subtle")),
-      group("div", "actions", button("تعديل", () => openDialog("تعديل صلاحيات المستخدم", memberForm(store, member))),
-        button("إلغاء الوصول", () => revokeDialog(store, member), "danger")))) || [];
+      ...(member.role==="owner" ? [] : [group("div", "actions", button("تعديل", () => openDialog("تعديل صلاحيات المستخدم", memberForm(store, member))),
+        button("إلغاء الوصول", () => revokeDialog(store, member), "danger"))]))) || [];
     return section("المستخدمون المرتبطون",
-      group("div", "actions", button("+ إضافة مستخدم", () => openDialog("إضافة مستخدم للمنشأة", memberForm(store)), "primary"),
+      group("div", "actions", button("تعيين المالك", () => {
+          const form=group("form","form",
+            n("p","لكل منشأة مالك واحد. تغيير المالك ينقل إدارة المنيو للحساب الجديد.", "subtle"),
+            input("بريد المالك المؤكّد","email",store.members?.find(member=>member.role==="owner")?.email || "",
+              {type:"email",required:true,dir:"ltr"}));
+          bindSave(form,"حفظ المالك",async () => write(store,"set_owner",{email:formValue(form,"email")}),"تم حفظ مالك المنشأة.");
+          openDialog("تعيين مالك المنشأة",form);
+        }),
+        button("+ إضافة مستخدم", () => openDialog("إضافة مستخدم للمنشأة", memberForm(store)), "primary"),
         button("نسخ رابط دخول المنشأة", () => copy(adminLink(store)))),
       ...(list.length ? list : [empty("ما فيه مستخدمون مرتبطون.")]));
   }
