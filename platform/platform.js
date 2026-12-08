@@ -183,6 +183,9 @@
   }
   function isAllowed(store, permission) { return store.permissions.includes(permission); }
   function usesSharedMenu(store) { return (data.web_stores || []).includes(store.id); }
+  function cafeDashboardLink(store) {
+    return link("لوحة تحكم المقهى", adminLink(store));
+  }
   function menuLink(store) {
     const known = safeUrl(store.public_url);
     if (known) return known;
@@ -381,8 +384,10 @@
       results.replaceChildren(filtered.length ? table(["المنشأة", "النوع", "النشر", "مرجع الباقة", "الطلبات", "الرسائل", ""],
         filtered.map(store => {
           const s = stats(combinedSeries([store]));
+          const actions = group("div", "actions", button("إدارة المنشأة", () => show("stores", store.slug)));
+          if (store.legacy || usesSharedMenu(store)) actions.append(cafeDashboardLink(store));
           return [group("div", "", n("strong", store.name), n("small", store.slug)), kinds[store.kind], statusPill(store),
-            plans[store.plan], numeric(s.orders), numeric(s.sms), button("إدارة", () => show("stores", store.slug))];
+            plans[store.plan], numeric(s.orders), numeric(s.sms), actions];
         })) : empty("ما فيه منشآت مطابقة."));
     }
     tools.addEventListener("input", list);
@@ -461,6 +466,15 @@
       picker("مرجع الباقة", "plan", store?.plan || "custom", plans),
       picker("حالة النشر", "status", store?.status || "draft", states, Boolean(store?.legacy))
     ), n("p", "تختار الخصائص بشكل مستقل من تبويب الخصائص بعد الحفظ.", "subtle"));
+    if (!store) {
+      const slugField = form.elements.namedItem("slug");
+      const example = n("bdi", "cafe-name.menulak.site");
+      slugField.closest("label").after(group("p", "subtle", document.createTextNode("اسم النطاق بعد تفعيله "), example));
+      slugField.addEventListener("input", () => {
+        const slug = slugField.value.trim();
+        example.textContent = (slugField.validity.valid ? slug : "cafe-name") + ".menulak.site";
+      });
+    }
     return bindSave(form, store ? "حفظ البيانات" : "إنشاء المنشأة", async () => {
       const payload = Object.fromEntries(["name", "slug", "kind", "plan", "status"].map(key => [key, formValue(form, key)]));
       await write(store, "identity", payload);
@@ -731,7 +745,7 @@
     nav.setAttribute("role", "tablist");
     nav.setAttribute("aria-label", "تفاصيل المنشأة");
     const actions = [button("كل المنشآت", () => show("stores"))];
-    if (usesSharedMenu(store)) actions.push(link("فتح لوحة المقهى", adminLink(store)));
+    if (store.legacy || usesSharedMenu(store)) actions.push(cafeDashboardLink(store));
     if (store.status === "live" || isAllowed(store, "branding") || isAllowed(store, "catalog")) {
       actions.push(link(store.status === "live" ? "فتح المنيو" : "معاينة المسودة", menuLink(store)));
     }
@@ -766,10 +780,11 @@
         content = section("بيانات المنشأة",
           group("div", "list-item", n("span", "حالة النشر"), statusPill(store)),
           group("div", "list-item", n("span", "معرّف الرابط"), n("bdi", store.slug)),
+          ...(usesSharedMenu(store) ? [group("div", "list-item", n("span", "اسم النطاق"), n("bdi", new URL(menuLink(store)).hostname))] : []),
           group("div", "list-item", n("span", "مرجع الباقة"), n("strong", plans[store.plan])),
           group("div", "list-item", n("span", "تاريخ الإضافة"), n("strong", stamp.format(new Date(store.created_at)))),
           group("div", "actions", ...(data.admin ? [button("تعديل بيانات المنشأة", () => openDialog("تعديل المنشأة", identityForm(store)), "primary")] : []),
-            ...(store.legacy ? [link("لوحة المقهى", adminLink(store))] : [])));
+            ...(usesSharedMenu(store) ? [button("نسخ رابط لوحة التحكم", () => copy(adminLink(store)))] : [])));
         if (data.admin && !store.legacy) {
           content.append(group("div", "danger-actions",
             button("حذف المنشأة", () => deleteStoreDialog(store), "danger")));
