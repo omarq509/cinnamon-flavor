@@ -1,0 +1,87 @@
+const suffix = ".menulak.site";
+const reservedHosts = new Set(["admin", "cinnamon-flavor", "www"]);
+const storePattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const shellPaths = new Map([["/", "/index.html"], ["/index.html", "/index.html"],
+  ["/admin/", "/admin/index.html"], ["/admin/index.html", "/admin/index.html"], ["/track.html", "/track.html"]]);
+const contentTypes = {
+  html: "text/html; charset=utf-8", js: "application/javascript; charset=utf-8",
+  css: "text/css; charset=utf-8", svg: "image/svg+xml", webp: "image/webp",
+  png: "image/png", woff: "font/woff", woff2: "font/woff2", jpg: "image/jpeg", jpeg: "image/jpeg"
+};
+
+export function storeFromHost(hostname) {
+  if (!hostname.endsWith(suffix)) return null;
+  const slug = hostname.slice(0, -suffix.length);
+  return slug.length <= 63 && storePattern.test(slug) && !reservedHosts.has(slug) ? slug : null;
+}
+
+function reply(message, status) {
+  return new Response(message, {status, headers: {"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store"}});
+}
+
+export function prepareShell(content) {
+  return content.replace(/\s+src="(?:\.\.\/)?assets\/images\/(?:logo\.png|hero\.webp)"/g, "")
+    .replace(/(?:CINNAMON\s*FLAVOR|سينامون فليفر)/g, "منيو لك");
+}
+
+async function getTenant(slug, env, fetchImpl) {
+  const result = await fetchImpl(env.SUPABASE_URL + "/rest/v1/rpc/ml_menu_runtime", {
+    method: "POST",
+    headers: {apikey: env.SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json",
+      ...(/^eyJ/.test(env.SUPABASE_PUBLISHABLE_KEY) ? {Authorization: "Bearer " + env.SUPABASE_PUBLISHABLE_KEY} : {})},
+    body: JSON.stringify({p_slug: slug})
+  });
+  if (!result.ok) throw Error("The menu registry could not be reached");
+  const tenant = await result.json();
+  if (!tenant || tenant.slug !== slug || !/^(?:ml_menu_[0-9]+|mlm_[a-f0-9]{32})$/.test(tenant.schema)) return null;
+  if (tenant.imageBucket !== tenant.schema + "-images" || typeof tenant.name !== "string") return null;
+  return tenant;
+}
+
+export function createWorker({files, assetOrigin, fetchImpl = fetch}) {
+  return {
+    async fetch(request, env) {
+      const url = new URL(request.url);
+      const slug = storeFromHost(url.hostname);
+      if (!slug || !["GET", "HEAD"].includes(request.method)) return reply("الرابط غير متاح.", 404);
+      const path = url.pathname;
+      if (path === "/admin") return Response.redirect(new URL("/admin/", url), 308);
+      const shell = shellPaths.get(path);
+      if (path === "/config.js" || shell) {
+        let tenant;
+        try { tenant = await getTenant(slug, env, fetchImpl); }
+        catch { return reply("تعذّر تحميل إعدادات المنيو.", 503); }
+        if (!tenant) return reply("المنيو غير متاح.", 404);
+        if (path === "/config.js") {
+          const config = {supabaseUrl: env.SUPABASE_URL, supabaseKey: env.SUPABASE_PUBLISHABLE_KEY, tenant};
+          return new Response(request.method === "HEAD" ? null : "window.CF_CONFIG = " + JSON.stringify(config) + ";",
+            {headers: {"Content-Type": contentTypes.js, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}});
+        }
+        if (shell !== "/admin/index.html" && !tenant.published && url.searchParams.get("preview") !== "1") {
+          return reply("هذا المنيو مسودة.", 404);
+        }
+        const headers = {"Content-Type": contentTypes.html, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"};
+        if (request.method === "HEAD") return new Response(null, {headers});
+        if (Object.hasOwn(files, shell)) return new Response(files[shell], {headers});
+        try {
+          const source = await fetchImpl(assetOrigin + shell, {redirect: "error"});
+          if (!source.ok) return reply("تعذّر تحميل واجهة المنيو.", 502);
+          return new Response(prepareShell(await source.text()), {headers});
+        } catch { return reply("تعذّر تحميل واجهة المنيو.", 502); }
+      }
+      const extension = path.split(".").at(-1);
+      const permitted = /^\/(?:assets\/[a-z0-9/_.-]+|vendor\/[a-z0-9_.-]+|(?:admin\/)?[a-z0-9_-]+\.(?:js|css))$/i;
+      if (!permitted.test(path) || !contentTypes[extension] || path.split("/").some(part => part === "." || part === "..")) {
+        return reply("الملف غير متاح.", 404);
+      }
+      const headers = {"Content-Type": contentTypes[extension], "Cache-Control": "public, max-age=300",
+        "X-Content-Type-Options": "nosniff"};
+      if (Object.hasOwn(files, path)) return new Response(request.method === "HEAD" ? null : files[path], {headers});
+      try {
+        const asset = await fetchImpl(assetOrigin + path, {method: request.method, redirect: "error"});
+        if (!asset.ok) return reply("الملف غير متاح.", asset.status === 404 ? 404 : 502);
+        return new Response(asset.body, {headers});
+      } catch { return reply("تعذّر تحميل ملفات المنيو.", 502); }
+    }
+  };
+}

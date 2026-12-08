@@ -1,6 +1,8 @@
 "use strict";
 (async () => {
   const {make,imageUrl,productPriceNode,offerPrice,loadMenu,initialMenu,formatNumber,client}=CF;
+  const cacheKey = CF.storageKey("cf-menu-cache");
+  const fallbackMenu = () => CF.tenant ? {categories: [], products: [], groups: []} : initialMenu();
   const tabs=document.querySelector("#tabs"), grid=document.querySelector("#products"), heading=document.querySelector("#category-title"), count=document.querySelector("#count"), message=document.querySelector("#menu-message");
   const offerSection = document.querySelector("#offers-section");
   const offerGrid = document.querySelector("#offer-products");
@@ -205,10 +207,10 @@
   }
   try {
     if(CF.preview) data = await loadMenu(false);
-    else if(client){data=await loadMenu(false);try{localStorage.setItem("cf-menu-cache",JSON.stringify(data));}catch{}}
-    else{data=initialMenu(); if(CF.connected)throw Error("تعذر تحميل الاتصال");}
+    else if(client){data=await loadMenu(false);try{localStorage.setItem(cacheKey,JSON.stringify(data));}catch{}}
+    else{data=fallbackMenu(); if(CF.connected || CF.tenant)throw Error("تعذر تحميل الاتصال");}
   }catch{
-    try{data=JSON.parse(localStorage.getItem("cf-menu-cache"))||initialMenu();}catch{data=initialMenu();}
+    try{data=JSON.parse(localStorage.getItem(cacheKey))||fallbackMenu();}catch{data=fallbackMenu();}
     message.hidden=false;message.textContent="تعذّر تحديث القائمة حاليًا. الأسعار المعروضة من النسخة المتاحة على هذا الجهاز.";
   }
   try{selected=decodeURIComponent(location.hash.slice(1));}catch{}
@@ -239,7 +241,7 @@
   if(client){
     async function refresh(){
       if(document.hidden)return;
-      try{const next=await loadMenu(false);if(JSON.stringify(next)!==JSON.stringify(data)){data=next;display();}try{localStorage.setItem("cf-menu-cache",JSON.stringify(data));}catch{}message.hidden=true;}
+      try{const next=await loadMenu(false);if(JSON.stringify(next)!==JSON.stringify(data)){data=next;display();}try{localStorage.setItem(cacheKey,JSON.stringify(data));}catch{}message.hidden=true;}
       catch{message.hidden=false;message.textContent="تعذّر تحديث القائمة حاليًا. الأسعار المعروضة من النسخة المتاحة على هذا الجهاز.";}
     }
     document.addEventListener("visibilitychange",refresh);

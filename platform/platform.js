@@ -182,9 +182,12 @@
     return {page: names[page] ? page : "overview", slug, tab};
   }
   function isAllowed(store, permission) { return store.permissions.includes(permission); }
+  function usesSharedMenu(store) { return (data.web_stores || []).includes(store.id); }
   function menuLink(store) {
     const known = safeUrl(store.public_url);
     if (known) return known;
+    if (usesSharedMenu(store)) return "https://" + store.slug + ".menulak.site/" +
+      (store.status === "live" ? "" : "?preview=1");
     const url = new URL("./", location.href);
     url.searchParams.set("store", store.slug);
     return url.href;
@@ -192,6 +195,7 @@
   function adminLink(store) {
     const known = safeUrl(store.admin_url);
     if (known) return known;
+    if (usesSharedMenu(store)) return "https://" + store.slug + ".menulak.site/admin/";
     const url = new URL("./", location.href);
     url.hash = "stores/" + store.slug;
     return url.href;
@@ -727,6 +731,7 @@
     nav.setAttribute("role", "tablist");
     nav.setAttribute("aria-label", "تفاصيل المنشأة");
     const actions = [button("كل المنشآت", () => show("stores"))];
+    if (usesSharedMenu(store)) actions.push(link("فتح لوحة المقهى", adminLink(store)));
     if (store.status === "live" || isAllowed(store, "branding") || isAllowed(store, "catalog")) {
       actions.push(link(store.status === "live" ? "فتح المنيو" : "معاينة المسودة", menuLink(store)));
     }
@@ -738,7 +743,9 @@
         if (!store.legacy && isAllowed(store, "branding")) content.append(section("الهوية والمعلومات", brandForm(store)));
         break;
       case "catalog":
-        content = section("إدارة الأصناف", catalogForm(store));
+        content = section("إدارة الأصناف", usesSharedMenu(store)
+          ? link("إدارة الأصناف من لوحة المقهى", adminLink(store))
+          : catalogForm(store));
         break;
       case "reports": {
         const series = combinedSeries([store]);

@@ -2,8 +2,8 @@
 (() => {
   const {client, preview, formatNumber, normalizePhone} = CF;
   const byId = id => document.getElementById(id);
-  const storageKey = "cinnamon-loyalty-lookup-v1";
-  const ordersKey = "cinnamon-account-menu-orders-v1";
+  const storageKey = CF.storageKey("cinnamon-loyalty-lookup-v1");
+  const ordersKey = CF.storageKey("cinnamon-account-menu-orders-v1");
   let remembered = null;
   let balance = null;
   let revision = 0;

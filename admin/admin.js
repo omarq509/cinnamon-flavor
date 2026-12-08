@@ -644,7 +644,7 @@
         if (preview) image = await previewImage(blob);
         else {
           const path = crypto.randomUUID() + ".webp";
-          const up = await client.storage.from("cf-menu-images").upload(path, blob, {contentType:"image/webp",upsert:false,cacheControl:"31536000"});
+          const up = await client.storage.from(CF.imageBucket).upload(path, blob, {contentType:"image/webp",upsert:false,cacheControl:"31536000"});
           if (up.error) throw up.error;
           uploaded = path;
           image = "storage:" + path;
@@ -670,7 +670,7 @@
       if (has("options")) values.option_group_ids=option_group_ids;
       await saveEntry("products",editingProduct?.id,values);committed=true;
       $("product-dialog").close();await reload("تم حفظ المنتج.");
-    }catch(err){if(uploaded&&!committed)await client.storage.from("cf-menu-images").remove([uploaded]);error("product-error",textError(err));if(committed)notice("تم الحفظ، لكن تعذّر تحديث العرض. أعد تحميل الصفحة.",true);}
+    }catch(err){if(uploaded&&!committed)await client.storage.from(CF.imageBucket).remove([uploaded]);error("product-error",textError(err));if(committed)notice("تم الحفظ، لكن تعذّر تحديث العرض. أعد تحميل الصفحة.",true);}
     finally{setBusy(e.target,false);}
   };
   function openCategory(c){
@@ -878,7 +878,9 @@
         if (created) rows.push({email,enabled:false,permissions:["orders"]});
         localStorage.setItem("cf-staff-preview",JSON.stringify(rows));
       } else {
-        const {data,error} = await client.functions.invoke("cf-create-staff",{body:{email,password}});
+        const functionName = CF.tenant ? "ml-create-staff" : "cf-create-staff";
+        const body = CF.tenant ? {email,password,store:CF.tenant.slug} : {email,password};
+        const {data,error} = await client.functions.invoke(functionName,{body});
         if (error) {
           const response = await error.context?.json?.().catch(() => null);
           throw Error(response?.code ?? (error.context?.status===401 ? "SIGN_IN_REQUIRED" : "CREATE_FAILED"));

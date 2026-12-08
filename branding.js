@@ -7,6 +7,18 @@
     tagline: "قهوة وحلى، على ذوقك.",
     caption: "منيو سينامون فليفر"
   };
+  if (CF.tenant) {
+    defaults.headerName = CF.tenant.name;
+    defaults.caption = "منيو " + CF.tenant.name;
+    const isAdmin = location.pathname.startsWith("/admin/");
+    document.title = CF.tenant.name + (isAdmin ? " | لوحة الإدارة" : " | قائمة الطعام");
+    const ownerHeading = document.querySelector(".admin-brand > span:last-child");
+    if (ownerHeading) ownerHeading.firstChild.nodeValue = CF.tenant.name;
+    const loginLogo = document.querySelector(".login-card > img.logo");
+    if (loginLogo) { loginLogo.removeAttribute("src"); loginLogo.hidden = true; }
+    const publicMenuLink = document.querySelector(".admin-actions a[href='../']");
+    if (publicMenuLink && !CF.tenant.published) publicMenuLink.href = "/?preview=1";
+  }
   const imageFields = ["headerLogo", "heroLogo", "heroPhoto", "footerLogo"];
   const limits = {headerName: 50, tagline: 120, caption: 60};
 
@@ -36,8 +48,12 @@
     }
     for (const name of imageFields) {
       const node = root.querySelector(`[data-brand-image="${name}"]`);
-      const url = localImages[name] || imageUrl(values[name]) || node.dataset.defaultSrc;
+      const url = localImages[name] || imageUrl(values[name]) || (CF.tenant ? null : node.dataset.defaultSrc);
       if (url && node.getAttribute("src") !== url) node.src = url;
+      if (CF.tenant) {
+        if (!url) node.removeAttribute("src");
+        node.hidden = !url;
+      }
       if (name === "headerLogo") {
         node.hidden = !url;
         root.querySelector("[data-brand-emblem]").hidden = !!url;
@@ -48,11 +64,12 @@
     for (const field of ["heroLogo", "footerLogo"]) {
       root.querySelector(`[data-brand-image="${field}"]`).alt = name || "شعار المقهى";
     }
-    root.querySelector('[data-brand-image="heroPhoto"]').alt = values.heroPhoto || localImages.heroPhoto ? "صورة واجهة المنيو" : "سينابون من سينامون فليفر";
+    root.querySelector('[data-brand-image="heroPhoto"]').alt = CF.tenant || values.heroPhoto || localImages.heroPhoto ? "صورة واجهة المنيو" : "سينابون من سينامون فليفر";
   }
 
   window.CFBranding = {defaults, imageFields, load, save, render};
   if (!document.body.hasAttribute("data-public-branding")) return;
+  if (CF.tenant) render(document);
   let loading = false;
   async function refresh() {
     if (loading || document.hidden) return;
