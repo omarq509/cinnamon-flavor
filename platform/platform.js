@@ -713,17 +713,25 @@
     const definitions = store.legacy ? liveFeatures : displayFeatures;
     const options = store.legacy ? store.operations : store.features;
     const form = group("form", "form", switches(definitions, options, !data.admin));
-    if (store.legacy) form.append(group("div", "list-item", n("span", "شرط تحقق الجوال"),
-      n("strong", store.operations.verification ? "مفعّل في المنيو" : "متوقف")));
     if (!data.admin) return form;
     return bindSave(form, "حفظ الخصائص", async () => {
       await write(store, "features", flags(form, definitions));
     }, "تم تحديث خصائص المنشأة.");
   }
 
+  function checkoutVerificationForm(store, enabled) {
+    const controls = {verify: ["تأكيد رقم الجوال عند الطلب", "إذا سبق تأكيد الرقم في نفس الجلسة، يكمل الزبون الطلب بدون رمز جديد."]};
+    const form = group("form", "form", switches(controls, {verify: enabled}));
+    return bindSave(form, "حفظ إعداد تأكيد الجوال", async () => {
+      const verify = flags(form, controls).verify;
+      const saved = await rpc("ml_set_checkout_phone_verification", {p_store: store.id, p_enabled: verify});
+      if (saved !== verify) throw Error("ML_INVALID_FEATURES");
+    }, "تم حفظ إعداد تأكيد الجوال.");
+  }
+
   function smsForm(store) {
     const form = group("form", "form",
-      n("p", "أدخل إجمالي الرسائل لليوم من تقرير توكيد. إعادة إدخال نفس اليوم تحدّث الرقم السابق.", "subtle"),
+      n("p", "تُسجّل الرسائل الجديدة تلقائيًا. يمكنك تصحيح إجمالي يوم سابق من تقرير توكيد.", "subtle"),
       group("div", "form-grid", input("تاريخ الاستهلاك", "day", period.to, {type: "date", required: true, max: ymd.format(new Date())}),
         input("عدد الرسائل", "used", "", {type: "number", required: true, min: "0", max: "1000000", step: "1"})));
     return bindSave(form, "حفظ العدد", async () => {
@@ -849,6 +857,9 @@
     switch (active) {
       case "features":
         content = group("div", "detail-content", section("خصائص المنشأة", featureForm(store)));
+        if (data.admin && typeof data.checkout_phone_verification?.[store.id] === "boolean") {
+          content.append(section("تأكيد الجوال", checkoutVerificationForm(store, data.checkout_phone_verification[store.id])));
+        }
         if (!store.legacy && isAllowed(store, "branding")) content.append(section("الهوية والمعلومات", brandForm(store)));
         break;
       case "catalog":
