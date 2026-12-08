@@ -20,8 +20,9 @@
   function shopperClient() {
     if (!shopper && client) {
       const {supabaseUrl, supabaseKey} = window.CF_CONFIG;
-      shopper = window.supabase.createClient(supabaseUrl, supabaseKey, {db: {schema: CF.schema}, auth: {
-        storageKey: CF.storageKey("cf-loyalty-auth"), persistSession: true, autoRefreshToken: true, detectSessionInUrl: false
+      const storageKey = CF.storageKey?.("cf-loyalty-auth") ?? "cf-loyalty-auth";
+      shopper = window.supabase.createClient(supabaseUrl, supabaseKey, {db: {schema: CF.schema || "public"}, auth: {
+        storageKey, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false
       }});
     }
     return shopper;
