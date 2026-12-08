@@ -10,12 +10,7 @@
   function setBusy(form,yes){for(const b of form.querySelectorAll("button[type=submit]"))b.disabled=yes;}
   function textError(e){return e?.message||"تعذر إتمام العملية. حاول مجددًا.";}
   async function requireOwner(){
-    const r=await client.auth.getUser();
-    if(r.error||!r.data.user) throw Error("يرجى تسجيل الدخول من جديد.");
-    const u=r.data.user;
-    const owner=await client.from("cf_menu_owners").select("user_id").eq("user_id",u.id).maybeSingle();
-    if(owner.error||!owner.data)throw Error("هذا الحساب لا يملك صلاحية إدارة المنيو.");
-    return u;
+    if (!has("menu_settings")) throw Error("ما عندك صلاحية تعديل هوية المنيو.");
   }
   function showLogin(){
     currentUser=null;
@@ -72,30 +67,29 @@
     for (const section of document.querySelectorAll("[data-staff-admin-only]")) section.hidden = identity.role !== "owner";
     $("staff-owner-title").textContent = identity.role === "owner" ? "الحساب الأساسي للمالك" : "حساب الموظف";
     for (const tab of document.querySelectorAll("[data-staff-tab]")) tab.hidden = identity.role !== "staff";
-    for (const tab of document.querySelectorAll("[data-manager-view]:not([data-owner-tab])")) {
-      if (["orders-panel","invoices-panel","availability-panel","products-panel","categories-panel","options-panel",
-        "showcase-panel","customers-panel","loyalty-panel"].includes(tab.dataset.managerView))
-        tab.hidden = !CFStaffAccess.openPanel(tab.dataset.managerView);
+    for (const tab of document.querySelectorAll("[data-manager-view]")) {
+      if (tab.hasAttribute("data-owner-tab") && !CFStaffAccess.panelIsDelegated(tab.dataset.managerView)) continue;
+      if (CFStaffAccess.panelIsDelegated(tab.dataset.managerView)) tab.hidden = !CFStaffAccess.openPanel(tab.dataset.managerView);
     }
     CFManagementAdmin.setRole(identity.role);
-    branding.setOwner(identity.role === "owner");
-    CFAdminPremium.setOwner(identity.role === "owner");
-    CFAdminGrowth.setOwner(identity.role === "owner");
+    branding.setOwner(has("menu_settings"));
+    CFAdminPremium.setOwner(has("feedback"));
+    CFAdminGrowth.setOwner(has("menu_sources"));
     CFAdminCampaigns.setOwner(has("offers"));
-    CFCustomersAdmin.setOwner(identity.role === "owner" || has("loyalty_view") || has("loyalty_adjust"));
+    CFCustomersAdmin.setOwner(has("customer_admin") || has("loyalty_view") || has("loyalty_adjust"));
     $("preview-role-label").hidden = !preview;
     $("preview-sample-orders").hidden = identity.role !== "owner";
     $("login").hidden = true;
     $("dashboard").hidden = false;
     $("logout").hidden = preview;
-    $("statistics-reset-open").disabled = identity.role !== "owner";
+    $("statistics-reset-open").disabled = !has("statistics_reset");
     CFOrdersAdmin.start(currentUser);
     try {
       if (["products","categories","options","offers"].some(has)) {
         data = await loadMenu(true);
         render();
       }
-      if (identity.role==="owner") await loadWebsiteSettings();
+      if (has("menu_settings") || has("statistics_reset")) await loadWebsiteSettings();
     } catch (err) {
       notice(textError(err), true);
     }
@@ -113,7 +107,7 @@
     }catch(err){error("login-error",textError(err));}
     finally{setBusy(e.target,false);}
   });
-  function bindWebsiteSetting(setting, inputId, quickId, prefix, enabledText, disabledText, allowed = () => currentUser?.role==="owner") {
+  function bindWebsiteSetting(setting, inputId, quickId, prefix, enabledText, disabledText, allowed = () => has("menu_settings")) {
     const toggles = quickId ? [$(inputId), $(quickId)] : [$(inputId)];
     const status = $(prefix + "-status");
     let saving = false;
@@ -170,7 +164,7 @@
   const minimumOrders = $("car-min-local-orders");
   let readingMinimum = false;
   async function loadCarMinimum() {
-    if (readingMinimum || !eligibilityFields.disabled) return;
+    if (!has("menu_settings") || readingMinimum || !eligibilityFields.disabled) return;
     const user = currentUser;
     readingMinimum = true;
     error("car-eligibility-error", "");
@@ -185,7 +179,7 @@
   }
   $("car-eligibility-form").addEventListener("submit", async event => {
     event.preventDefault();
-    if (eligibilityFields.disabled || currentUser?.role !== "owner") return;
+    if (eligibilityFields.disabled || !has("menu_settings")) return;
     const user = currentUser;
     eligibilityFields.disabled = true;
     error("car-eligibility-error", "");
@@ -214,7 +208,7 @@
   }
   async function loadContacts() {
     const user = currentUser;
-    if (user?.role !== "owner" || !contactFields.disabled || contactRequest === user) return;
+    if (!has("cafe_contacts") || !contactFields.disabled || contactRequest === user) return;
     contactRequest = user;
     error("cafe-contacts-error", "");
     try {
@@ -231,7 +225,7 @@
   contactForm.addEventListener("submit", async event => {
     event.preventDefault();
     const user = currentUser;
-    if (contactFields.disabled || user?.role !== "owner") return;
+    if (contactFields.disabled || !has("cafe_contacts")) return;
     error("cafe-contacts-error", "");
     error("cafe-contacts-notice", "");
     const values = {};
@@ -372,7 +366,7 @@
     } catch {}
   }
   $("statistics-reset-open").addEventListener("click", () => {
-    if (currentUser?.role !== "owner" || resetDialog.open) return;
+    if (!has("statistics_reset") || resetDialog.open) return;
     error("statistics-reset-error", "");
     resetDialog.showModal();
   });
@@ -383,7 +377,7 @@
   $("statistics-reset-form").addEventListener("submit", async event => {
     event.preventDefault();
     const user = currentUser;
-    if (user?.role !== "owner" || resetConfirm.disabled) return;
+    if (!has("statistics_reset") || resetConfirm.disabled) return;
     resetConfirm.disabled = resetCancel.disabled = true;
     error("statistics-reset-error", "");
     try {
@@ -399,7 +393,10 @@
   });
 
   function loadWebsiteSettings() {
-    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadCarOrders(), loadMenuNumbers(), loadCarMinimum(), loadStatisticsReset(), branding.open()]);
+    const tasks = [];
+    if (has("menu_settings")) tasks.push(loadOrdering(),loadCarOrders(),loadMenuNumbers(),loadCarMinimum(),branding.open());
+    if (has("statistics_reset")) tasks.push(loadStatisticsReset());
+    return Promise.all(tasks);
   }
   document.querySelectorAll('[data-manager-view="website-settings-panel"]').forEach(tab => tab.addEventListener("click", loadWebsiteSettings));
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});

@@ -46,7 +46,7 @@
     } catch { if (request === versions.availability) status.textContent = "تعذّر تحميل الأصناف. اضغط تحديث."; }
   }
   async function refreshPerformance() {
-    if (role !== "owner") return;
+    if (!CFStaffAccess.has("product_performance")) return;
     const request = ++versions.performance;
     const status = byId("menu-performance-status");
     status.textContent = "جارٍ تحميل أداء الأصناف…";
@@ -93,7 +93,7 @@
     return row;
   }
   async function refreshAudit(append = false) {
-    if (role !== "owner") return;
+    if (!CFStaffAccess.has("menu_audit")) return;
     const request = ++versions.audit;
     const status = byId("menu-audit-status"), more = byId("more-menu-audit");
     status.textContent = "جارٍ تحميل السجل…";
