@@ -323,7 +323,7 @@
     const sum = key => series.some(row => row[key] != null) ? series.reduce((total, row) => total + (row[key] || 0), 0) : null;
     const web = sum("web"), cashier = sum("cashier");
     return {web, cashier, orders: web == null ? null : web + cashier, delivered: sum("delivered"), sales: sum("halalas"),
-      sms: sum("sms"), smsDays: series.filter(row => row.sms != null).length, days: series.length};
+      sms: sum("sms") ?? (series.length ? 0 : null)};
   }
   function metric(label, value, detail) {
     return group("div", "panel metric", n("span", label, "metric-label"), n("strong", value), n("small", detail));
@@ -334,9 +334,7 @@
       metric("إجمالي الطلبات", numeric(s.orders), s.orders == null ? "لا توجد قناة طلبات مرتبطة" : "الإلكتروني والكاشير"),
       metric("الطلبات المسلّمة", numeric(s.delivered), "بحسب تاريخ إنشاء الطلب"),
       metric("قيمة الطلبات المسلّمة", currency(s.sales), "خلال الفترة المحددة"),
-      metric("الرسائل المسجّلة", numeric(s.sms), s.smsDays
-        ? "أيام لها بيانات " + numeric(s.smsDays) + " من " + numeric(s.days)
-        : "تُسجّل من تقرير مزوّد الرسائل")
+      metric("الرسائل المسجّلة", numeric(s.sms), "خلال الفترة المحددة")
     );
   }
   function orderChart(series) {
@@ -359,7 +357,7 @@
     }
     const details = group("details", "chart-data", n("summary", "عرض الأرقام اليومية"),
       table(["التاريخ", "المنيو", "الكاشير", "مسلّمة", "الرسائل المسجّلة"], [...series].reverse().map(row =>
-        [dateLabel(row.day), numeric(row.web), numeric(row.cashier), numeric(row.delivered), numeric(row.sms)])));
+        [dateLabel(row.day), numeric(row.web), numeric(row.cashier), numeric(row.delivered), numeric(row.sms ?? 0)])));
     return section("حركة الطلبات", chart,
       group("div", "chart-dates", n("span", dateLabel(period.from)), n("span", dateLabel(period.to))), details);
   }
@@ -399,13 +397,13 @@
         (!kind.lastElementChild.value || store.kind === kind.lastElementChild.value) &&
         (!status.lastElementChild.value || store.status === status.lastElementChild.value) &&
         [store.name, store.slug].some(text => text.toLowerCase().includes(phrase)));
-      results.replaceChildren(filtered.length ? table(["المنشأة", "النوع", "النشر", "مرجع الباقة", "الطلبات", "الرسائل", ""],
+      results.replaceChildren(filtered.length ? table(["المنشأة", "النوع", "النشر", "مرجع الباقة", "الطلبات", "إجمالي الرسائل", ""],
         filtered.map(store => {
           const s = stats(combinedSeries([store]));
           const actions = group("div", "actions", button("إدارة المنشأة", () => show("stores", store.slug)));
           if (store.legacy || usesSharedMenu(store)) actions.append(cafeDashboardLink(store));
           return [group("div", "", n("strong", store.name), n("small", store.slug)), kinds[store.kind], statusPill(store),
-            plans[store.plan], numeric(s.orders), numeric(s.sms), actions];
+            plans[store.plan], numeric(data.sms_usage?.[store.id]?.total ?? s.sms), actions];
         })) : empty("ما فيه منشآت مطابقة."));
     }
     tools.addEventListener("input", list);
@@ -729,6 +727,15 @@
     }, "تم حفظ إعداد تأكيد الجوال.");
   }
 
+  function smsUsageRows(store) {
+    const usage = data.sms_usage?.[store.id];
+    if (!usage) return [];
+    return [
+      group("div", "list-item", n("span", "الرسائل اليوم"), n("strong", numeric(usage.today))),
+      group("div", "list-item", n("span", "إجمالي الرسائل المسجّلة"), n("strong", numeric(usage.total)))
+    ];
+  }
+
   function smsForm(store) {
     const form = group("form", "form",
       n("p", "تُسجّل الرسائل الجديدة تلقائيًا. يمكنك تصحيح إجمالي يوم سابق من تقرير توكيد.", "subtle"),
@@ -858,7 +865,8 @@
       case "features":
         content = group("div", "detail-content", section("خصائص المنشأة", featureForm(store)));
         if (data.admin && typeof data.checkout_phone_verification?.[store.id] === "boolean") {
-          content.append(section("تأكيد الجوال", checkoutVerificationForm(store, data.checkout_phone_verification[store.id])));
+          content.append(section("تأكيد الجوال", checkoutVerificationForm(store, data.checkout_phone_verification[store.id]),
+            ...smsUsageRows(store)));
         }
         if (!store.legacy && isAllowed(store, "branding")) content.append(section("الهوية والمعلومات", brandForm(store)));
         break;
@@ -875,9 +883,10 @@
           group("div", "list-item", n("span", "أرقام الجوال المختلفة"), n("strong", numeric(store.customers)))));
         const smsDays = [...series].reverse().filter(row => row.sms != null);
         content.append(section("استهلاك الرسائل",
+          ...smsUsageRows(store),
           ...(data.admin ? [smsForm(store)] : []),
           smsDays.length ? table(["التاريخ", "الرسائل المسجّلة"], smsDays.map(row =>
-            [dateLabel(row.day), numeric(row.sms)])) : empty("ما فيه أعداد رسائل مسجّلة في الفترة.")));
+            [dateLabel(row.day), numeric(row.sms)])) : empty("٠ رسائل مسجّلة خلال الفترة المحددة.")));
         break;
       }
       case "members": content = accessPanel(store); break;
