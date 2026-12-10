@@ -10,12 +10,7 @@
   function setBusy(form,yes){for(const b of form.querySelectorAll("button[type=submit]"))b.disabled=yes;}
   function textError(e){return e?.message||"تعذر إتمام العملية. حاول مجددًا.";}
   async function requireOwner(){
-    const r=await client.auth.getUser();
-    if(r.error||!r.data.user) throw Error("يرجى تسجيل الدخول من جديد.");
-    const u=r.data.user;
-    const owner=await client.from("cf_menu_owners").select("user_id").eq("user_id",u.id).maybeSingle();
-    if(owner.error||!owner.data)throw Error("هذا الحساب لا يملك صلاحية إدارة المنيو.");
-    return u;
+    if (!has("menu_settings")) throw Error("ما عندك صلاحية تعديل هوية المنيو.");
   }
   function showLogin(){
     currentUser=null;
@@ -69,31 +64,32 @@
       error("staff-password-notice","");
     }
     for (const tab of document.querySelectorAll("[data-owner-tab]")) tab.hidden = identity.role !== "owner";
+    for (const section of document.querySelectorAll("[data-staff-admin-only]")) section.hidden = identity.role !== "owner";
+    $("staff-owner-title").textContent = identity.role === "owner" ? "الحساب الأساسي للمالك" : "حساب الموظف";
     for (const tab of document.querySelectorAll("[data-staff-tab]")) tab.hidden = identity.role !== "staff";
-    for (const tab of document.querySelectorAll("[data-manager-view]:not([data-owner-tab])")) {
-      if (["orders-panel","invoices-panel","availability-panel","products-panel","categories-panel","options-panel",
-        "showcase-panel","customers-panel","loyalty-panel"].includes(tab.dataset.managerView))
-        tab.hidden = !CFStaffAccess.openPanel(tab.dataset.managerView);
+    for (const tab of document.querySelectorAll("[data-manager-view]")) {
+      if (tab.hasAttribute("data-owner-tab") && !CFStaffAccess.panelIsDelegated(tab.dataset.managerView)) continue;
+      if (CFStaffAccess.panelIsDelegated(tab.dataset.managerView)) tab.hidden = !CFStaffAccess.openPanel(tab.dataset.managerView);
     }
     CFManagementAdmin.setRole(identity.role);
-    branding.setOwner(identity.role === "owner");
-    CFAdminPremium.setOwner(identity.role === "owner");
-    CFAdminGrowth.setOwner(identity.role === "owner");
+    branding.setOwner(has("menu_settings"));
+    CFAdminPremium.setOwner(has("feedback"));
+    CFAdminGrowth.setOwner(has("menu_sources"));
     CFAdminCampaigns.setOwner(has("offers"));
-    CFCustomersAdmin.setOwner(identity.role === "owner" || has("loyalty_view") || has("loyalty_adjust"));
+    CFCustomersAdmin.setOwner(has("customer_admin") || has("loyalty_view") || has("loyalty_adjust"));
     $("preview-role-label").hidden = !preview;
     $("preview-sample-orders").hidden = identity.role !== "owner";
     $("login").hidden = true;
     $("dashboard").hidden = false;
     $("logout").hidden = preview;
-    $("statistics-reset-open").disabled = identity.role !== "owner";
+    $("statistics-reset-open").disabled = !has("statistics_reset");
     CFOrdersAdmin.start(currentUser);
     try {
       if (["products","categories","options","offers"].some(has)) {
         data = await loadMenu(true);
         render();
       }
-      if (identity.role==="owner") await loadWebsiteSettings();
+      if (has("menu_settings") || has("statistics_reset")) await loadWebsiteSettings();
     } catch (err) {
       notice(textError(err), true);
     }
@@ -111,7 +107,7 @@
     }catch(err){error("login-error",textError(err));}
     finally{setBusy(e.target,false);}
   });
-  function bindWebsiteSetting(setting, inputId, quickId, prefix, enabledText, disabledText, allowed = () => currentUser?.role==="owner") {
+  function bindWebsiteSetting(setting, inputId, quickId, prefix, enabledText, disabledText, allowed = () => has("menu_settings")) {
     const toggles = quickId ? [$(inputId), $(quickId)] : [$(inputId)];
     const status = $(prefix + "-status");
     let saving = false;
@@ -168,7 +164,7 @@
   const minimumOrders = $("car-min-local-orders");
   let readingMinimum = false;
   async function loadCarMinimum() {
-    if (readingMinimum || !eligibilityFields.disabled) return;
+    if (!has("menu_settings") || readingMinimum || !eligibilityFields.disabled) return;
     const user = currentUser;
     readingMinimum = true;
     error("car-eligibility-error", "");
@@ -183,7 +179,7 @@
   }
   $("car-eligibility-form").addEventListener("submit", async event => {
     event.preventDefault();
-    if (eligibilityFields.disabled || currentUser?.role !== "owner") return;
+    if (eligibilityFields.disabled || !has("menu_settings")) return;
     const user = currentUser;
     eligibilityFields.disabled = true;
     error("car-eligibility-error", "");
@@ -212,7 +208,7 @@
   }
   async function loadContacts() {
     const user = currentUser;
-    if (user?.role !== "owner" || !contactFields.disabled || contactRequest === user) return;
+    if (!has("cafe_contacts") || !contactFields.disabled || contactRequest === user) return;
     contactRequest = user;
     error("cafe-contacts-error", "");
     try {
@@ -229,7 +225,7 @@
   contactForm.addEventListener("submit", async event => {
     event.preventDefault();
     const user = currentUser;
-    if (contactFields.disabled || user?.role !== "owner") return;
+    if (contactFields.disabled || !has("cafe_contacts")) return;
     error("cafe-contacts-error", "");
     error("cafe-contacts-notice", "");
     const values = {};
@@ -370,7 +366,7 @@
     } catch {}
   }
   $("statistics-reset-open").addEventListener("click", () => {
-    if (currentUser?.role !== "owner" || resetDialog.open) return;
+    if (!has("statistics_reset") || resetDialog.open) return;
     error("statistics-reset-error", "");
     resetDialog.showModal();
   });
@@ -381,7 +377,7 @@
   $("statistics-reset-form").addEventListener("submit", async event => {
     event.preventDefault();
     const user = currentUser;
-    if (user?.role !== "owner" || resetConfirm.disabled) return;
+    if (!has("statistics_reset") || resetConfirm.disabled) return;
     resetConfirm.disabled = resetCancel.disabled = true;
     error("statistics-reset-error", "");
     try {
@@ -397,7 +393,10 @@
   });
 
   function loadWebsiteSettings() {
-    if (currentUser?.role === "owner") return Promise.all([loadOrdering(), loadCarOrders(), loadMenuNumbers(), loadCarMinimum(), loadStatisticsReset(), branding.open()]);
+    const tasks = [];
+    if (has("menu_settings")) tasks.push(loadOrdering(),loadCarOrders(),loadMenuNumbers(),loadCarMinimum(),branding.open());
+    if (has("statistics_reset")) tasks.push(loadStatisticsReset());
+    return Promise.all(tasks);
   }
   document.querySelectorAll('[data-manager-view="website-settings-panel"]').forEach(tab => tab.addEventListener("click", loadWebsiteSettings));
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});
@@ -644,7 +643,7 @@
         if (preview) image = await previewImage(blob);
         else {
           const path = crypto.randomUUID() + ".webp";
-          const up = await client.storage.from("cf-menu-images").upload(path, blob, {contentType:"image/webp",upsert:false,cacheControl:"31536000"});
+          const up = await client.storage.from(CF.imageBucket).upload(path, blob, {contentType:"image/webp",upsert:false,cacheControl:"31536000"});
           if (up.error) throw up.error;
           uploaded = path;
           image = "storage:" + path;
@@ -670,7 +669,7 @@
       if (has("options")) values.option_group_ids=option_group_ids;
       await saveEntry("products",editingProduct?.id,values);committed=true;
       $("product-dialog").close();await reload("تم حفظ المنتج.");
-    }catch(err){if(uploaded&&!committed)await client.storage.from("cf-menu-images").remove([uploaded]);error("product-error",textError(err));if(committed)notice("تم الحفظ، لكن تعذّر تحديث العرض. أعد تحميل الصفحة.",true);}
+    }catch(err){if(uploaded&&!committed)await client.storage.from(CF.imageBucket).remove([uploaded]);error("product-error",textError(err));if(committed)notice("تم الحفظ، لكن تعذّر تحديث العرض. أعد تحميل الصفحة.",true);}
     finally{setBusy(e.target,false);}
   };
   function openCategory(c){
@@ -704,7 +703,7 @@
   ownerPasswordForm.onsubmit = async event => {
     event.preventDefault();
     const user = currentUser;
-    if (user?.role!=="owner") return;
+    if (!["owner","staff"].includes(user?.role)) return;
     setBusy(ownerPasswordForm,true);
     ownerPasswordButton.disabled = true;
     error("staff-password-error","");
@@ -713,15 +712,14 @@
       const password = $("new-password").value;
       if (password!==$("confirm-password").value) throw Error("كلمتا المرور الجديدتان غير متطابقتين.");
       if (preview) throw Error("تغيير كلمة المرور متاح في لوحة الإدارة المنشورة.");
-      const owner = await requireOwner();
-      if (currentUser!==user || owner.id!==user.id) return;
-      const result = await client.auth.signInWithPassword({email:owner.email,password:$("current-password").value});
-      if (result.error || result.data.user?.id!==owner.id) throw Error("كلمة المرور الحالية غير صحيحة.");
+      const currentPassword = $("current-password").value;
+      const result = await client.auth.signInWithPassword({email:user.email,password:currentPassword});
+      if (result.error || result.data.user?.id!==user.id) throw Error("كلمة المرور الحالية غير صحيحة.");
       if (currentUser!==user) return;
-      const updated = await client.auth.updateUser({password});
+      const updated = await client.auth.updateUser({password,current_password:currentPassword});
       if (updated.error) throw Error("تعذّر تغيير كلمة المرور. اختر كلمة يقبلها نظام الدخول وحاول مجددًا.");
       closeOwnerPassword();
-      error("staff-password-notice","تم تغيير كلمة مرور المالك.");
+      error("staff-password-notice","تم تغيير كلمة مرور حسابك.");
     } catch (failure) {
       if (currentUser===user) error("staff-password-error",textError(failure));
     } finally { setBusy(ownerPasswordForm,false); ownerPasswordButton.disabled = false; }
@@ -733,8 +731,9 @@
 
   async function renderStaff() {
     const user = currentUser;
-    if (user?.role!=="owner") return;
+    if (!user) return;
     $("staff-owner-email").textContent = user.email || (preview ? "حساب المالك في المعاينة" : "");
+    if (user.role!=="owner") return;
     const request = ++staffListRequest;
     const status = $("staff-list-status");
     status.textContent = "جارٍ تحميل الموظفين…";
@@ -875,21 +874,27 @@
       if (preview) {
         const rows = previewStaff();
         created = !rows.some(row=>row.email===email);
-        if (created) rows.push({email,enabled:false,permissions:["orders"]});
+        if (created) rows.push({email,enabled:true,permissions:["orders"]});
         localStorage.setItem("cf-staff-preview",JSON.stringify(rows));
       } else {
-        const {data,error} = await client.functions.invoke("cf-create-staff",{body:{email,password}});
+        const functionName = CF.tenant ? "ml-create-staff" : "cf-create-staff";
+        const body = CF.tenant ? {email,password,store:CF.tenant.slug} : {email,password};
+        const {data,error} = await client.functions.invoke(functionName,{body});
         if (error) {
           const response = await error.context?.json?.().catch(() => null);
           throw Error(response?.code ?? (error.context?.status===401 ? "SIGN_IN_REQUIRED" : "CREATE_FAILED"));
         }
         if (typeof data?.created!=="boolean") throw Error("CREATE_FAILED");
+        if (!CF.tenant) {
+          const granted = await client.rpc("cf_change_staff_directory",{p_email:email,p_action:"grant"});
+          if (granted.error) throw granted.error;
+        }
         created = data.created;
       }
       if (currentUser!==user) return;
       staffForm.reset();
-      error("staff-notice",created ? "تم إنشاء الحساب. اضغط «إعطاء صلاحية» لتفعيل دخوله."
-        : "البريد مسجّل وظهر في القائمة. يستخدم الموظف كلمة مروره الحالية.");
+      error("staff-notice",created ? "تم إنشاء حساب الموظف وتفعيل دخوله."
+        : "تم تفعيل الموظف. يدخل بكلمة مروره الحالية.");
       await renderStaff();
     } catch (failure) {
       if (currentUser===user) error("staff-error",staffErrors[failure.message] ?? "تعذّر حفظ حساب الموظف. حاول مجددًا.");

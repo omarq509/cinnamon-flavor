@@ -11,6 +11,19 @@
   const kinds = {cafe: "مقهى", restaurant: "مطعم"};
   const states = {draft: "مسودة", live: "منشور"};
   const roles = {staff: "موظف", owner: "مالك"};
+  const autoDomainsAvailable = document.querySelector('meta[name="menulak-auto-domains"]')?.content === "true";
+  const domainRequests = new Set();
+  const domainFailures = new Map();
+  const domainMessages = {
+    ML_DOMAIN_CONFLICT: "النطاق مربوط بخدمة أو سجل آخر في Cloudflare. راجع الربط قبل إعادة المحاولة.",
+    ML_DOMAIN_PENDING: "تجهيز HTTPS أخذ وقتًا أطول. أعد المحاولة بعد قليل.",
+    ML_DOMAIN_CONFIG: "تعذّر الاتصال بـ Cloudflare بحساب التفعيل. راجع إعدادات الخدمة.",
+    ML_DOMAIN_DRAFT: "غيّر حالة المنشأة إلى مسودة قبل تجهيز الرابط.",
+    ML_DOMAIN_STORE: "تعذّر العثور على إعدادات هذه المنشأة.",
+    ML_DOMAIN_SLUG: "هذا معرّف محجوز لاستخدام المنصة.",
+    ML_FORBIDDEN: "تجهيز الرابط متاح لمدير المنصة."
+  };
+  let domainPoll;
   const demoCatalog = [
     {"name":"إسبريسو","category":"قهوة ساخنة","price":"9","options":"سنقل أو دبل","note":"قهوة مركّزة بطعم غني."},
     {"name":"أمريكانو","category":"قهوة ساخنة","price":"11","options":"صغير أو كبير","note":""},
@@ -57,6 +70,7 @@
     over_email_send_rate_limit: "تعذّر إرسال التفعيل الآن. حاول لاحقًا.", weak_password: "اختر كلمة مرور أقوى.",
     ML_FORBIDDEN: "حسابك لا يملك الصلاحية لهذا الإجراء.", ML_INVALID_PERIOD: "اختر فترة صحيحة لا تتجاوز ٣٦٦ يومًا.",
     ML_INVALID_STORE: "راجع اسم المنشأة ومعرّفها والبيانات المدخلة.", ML_INVALID_CATALOG: "راجع بيانات الأصناف والأسعار.",
+    ML_PRIMARY_OWNER: "عيّن مالكًا جديدًا قبل إزالة المالك الحالي.",
     ML_OWNER_NOT_FOUND: "البريد غير مرتبط بحساب مفعّل. خلّ المستخدم ينشئ حسابه ويؤكد بريده أولًا.",
     ML_INVALID_PERMISSIONS: "راجع الصلاحيات المختارة.", ML_INVALID_USAGE: "تأكد من العدد والتاريخ.",
     ML_INVALID_FEATURES: "تعذّر التحقق من الخصائص المحددة.", ML_MEMBER_NOT_FOUND: "هذا الحساب لم يعد مرتبطًا بالمنشأة.",
@@ -182,9 +196,15 @@
     return {page: names[page] ? page : "overview", slug, tab};
   }
   function isAllowed(store, permission) { return store.permissions.includes(permission); }
+  function usesSharedMenu(store) { return (data.web_stores || []).includes(store.id); }
+  function cafeDashboardLink(store) {
+    return link("لوحة تحكم المقهى", adminLink(store));
+  }
   function menuLink(store) {
     const known = safeUrl(store.public_url);
     if (known) return known;
+    if (usesSharedMenu(store)) return "https://" + store.slug + ".menulak.site/" +
+      (store.status === "live" && !isMenuClosed(store) ? "" : "?preview=1");
     const url = new URL("./", location.href);
     url.searchParams.set("store", store.slug);
     return url.href;
@@ -192,6 +212,7 @@
   function adminLink(store) {
     const known = safeUrl(store.admin_url);
     if (known) return known;
+    if (usesSharedMenu(store)) return "https://" + store.slug + ".menulak.site/admin/";
     const url = new URL("./", location.href);
     url.hash = "stores/" + store.slug;
     return url.href;
@@ -255,7 +276,12 @@
       ...(description ? [n("p", description, "subtle")] : [])), group("div", "head-actions", ...actions));
   }
   function empty(text) { return n("p", text, "empty"); }
-  function statusPill(store) { return n("span", states[store.status], "pill " + store.status); }
+  function isMenuClosed(store) {
+    return store.status === "live" && data.closing_schedules?.[store.id]?.closed === true;
+  }
+  function statusPill(store) {
+    return isMenuClosed(store) ? n("span","مغلق تلقائيًا","pill draft") : n("span",states[store.status],"pill "+store.status);
+  }
 
   function dateControls() {
     const form = group("form", "tools",
@@ -298,7 +324,7 @@
     const sum = key => series.some(row => row[key] != null) ? series.reduce((total, row) => total + (row[key] || 0), 0) : null;
     const web = sum("web"), cashier = sum("cashier");
     return {web, cashier, orders: web == null ? null : web + cashier, delivered: sum("delivered"), sales: sum("halalas"),
-      sms: sum("sms"), smsDays: series.filter(row => row.sms != null).length, days: series.length};
+      sms: sum("sms") ?? (series.length ? 0 : null)};
   }
   function metric(label, value, detail) {
     return group("div", "panel metric", n("span", label, "metric-label"), n("strong", value), n("small", detail));
@@ -309,9 +335,7 @@
       metric("إجمالي الطلبات", numeric(s.orders), s.orders == null ? "لا توجد قناة طلبات مرتبطة" : "الإلكتروني والكاشير"),
       metric("الطلبات المسلّمة", numeric(s.delivered), "بحسب تاريخ إنشاء الطلب"),
       metric("قيمة الطلبات المسلّمة", currency(s.sales), "خلال الفترة المحددة"),
-      metric("الرسائل المسجّلة", numeric(s.sms), s.smsDays
-        ? "أيام لها بيانات " + numeric(s.smsDays) + " من " + numeric(s.days)
-        : "تُسجّل من تقرير مزوّد الرسائل")
+      metric("الرسائل المسجّلة", numeric(s.sms), "خلال الفترة المحددة")
     );
   }
   function orderChart(series) {
@@ -334,7 +358,7 @@
     }
     const details = group("details", "chart-data", n("summary", "عرض الأرقام اليومية"),
       table(["التاريخ", "المنيو", "الكاشير", "مسلّمة", "الرسائل المسجّلة"], [...series].reverse().map(row =>
-        [dateLabel(row.day), numeric(row.web), numeric(row.cashier), numeric(row.delivered), numeric(row.sms)])));
+        [dateLabel(row.day), numeric(row.web), numeric(row.cashier), numeric(row.delivered), numeric(row.sms ?? 0)])));
     return section("حركة الطلبات", chart,
       group("div", "chart-dates", n("span", dateLabel(period.from)), n("span", dateLabel(period.to))), details);
   }
@@ -374,11 +398,13 @@
         (!kind.lastElementChild.value || store.kind === kind.lastElementChild.value) &&
         (!status.lastElementChild.value || store.status === status.lastElementChild.value) &&
         [store.name, store.slug].some(text => text.toLowerCase().includes(phrase)));
-      results.replaceChildren(filtered.length ? table(["المنشأة", "النوع", "النشر", "مرجع الباقة", "الطلبات", "الرسائل", ""],
+      results.replaceChildren(filtered.length ? table(["المنشأة", "النوع", "النشر", "مرجع الباقة", "الطلبات", "إجمالي الرسائل", ""],
         filtered.map(store => {
           const s = stats(combinedSeries([store]));
+          const actions = group("div", "actions", button("إدارة المنشأة", () => show("stores", store.slug)));
+          if (store.legacy || usesSharedMenu(store)) actions.append(cafeDashboardLink(store));
           return [group("div", "", n("strong", store.name), n("small", store.slug)), kinds[store.kind], statusPill(store),
-            plans[store.plan], numeric(s.orders), numeric(s.sms), button("إدارة", () => show("stores", store.slug))];
+            plans[store.plan], numeric(data.sms_usage?.[store.id]?.total ?? s.sms), actions];
         })) : empty("ما فيه منشآت مطابقة."));
     }
     tools.addEventListener("input", list);
@@ -431,7 +457,7 @@
       note(feedback);
       let saved = false;
       try {
-        const after = await send();
+        const after = await send(text => note(feedback,text));
         saved = true;
         await reload();
         exitDialog();
@@ -448,19 +474,105 @@
     return rpc("ml_console_write", {p_store: store?.id ?? null, p_action: action, p_data: payload});
   }
 
+  async function requestMenuDomain(storeId) {
+    domainRequests.add(storeId);
+    domainFailures.delete(storeId);
+    try {
+      const job = await rpc("ml_begin_menu_domain",{p_store:storeId});
+      if (job.state !== "working" || !job.attempt) return;
+      const hostname = job.slug + ".menulak.site";
+      let verified = false;
+      for (const delay of [0,1000,2500]) {
+        if (delay) await new Promise(resolve => setTimeout(resolve,delay));
+        try {
+          const response = await fetch("https://" + hostname + "/.well-known/menulak-routing", {
+            cache:"no-store",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(3200)
+          });
+          if (response.ok) {
+            const checked = await response.json();
+            if (checked.hostname === hostname && checked.slug === job.slug) {
+              verified = true;
+              break;
+            }
+          }
+        } catch {}
+      }
+      await rpc("ml_finish_menu_domain",{
+        p_store:storeId,p_attempt:job.attempt,p_error:verified ? null : "ML_DOMAIN_PENDING"
+      });
+    } catch (error) {
+      domainFailures.set(storeId,error.message);
+    } finally {
+      domainRequests.delete(storeId);
+    }
+  }
+
+  function menuDomainJob(store) {
+    if (!autoDomainsAvailable || !data.admin || !store || usesSharedMenu(store)) return null;
+    if (domainRequests.has(store.id)) return {state:"working"};
+    if (domainFailures.has(store.id)) return {state:"failed",error:domainFailures.get(store.id)};
+    return data.domain_jobs?.[store.id] ?? null;
+  }
+
+  function menuDomainPanel(store, job) {
+    const ready = usesSharedMenu(store);
+    if (!ready && !job) return null;
+    const label = ready ? "جاهز" : job.state === "working" ? "جاري تجهيز الرابط" :
+      job.state === "failed" ? "تعذّر تجهيز الرابط" : "بانتظار التفعيل";
+    const controls = group("div", "list-item", n("span","حالة الرابط"), n("strong",label));
+    if (!job || job.state === "working") return controls;
+    const explanation = job.state === "failed"
+      ? domainMessages[job.error] || "تعذّر تجهيز الرابط. حاول مرة أخرى."
+      : "ابدأ التفعيل من هنا لتجهيز نطاق المنشأة.";
+    const action = button(job.state === "failed" ? "إعادة المحاولة" : "تفعيل الرابط", async () => {
+      const request = requestMenuDomain(store.id);
+      render();
+      await request;
+      await refreshView();
+    });
+    return group("div","",controls,n("p",explanation,"subtle"),group("div","actions",action));
+  }
+
   function identityForm(store) {
+    const awaitingDomain = autoDomainsAvailable && store?.status === "draft" && data.domain_jobs?.[store.id] && !usesSharedMenu(store);
     const form = group("form", "form", group("div", "form-grid",
       input("اسم المنشأة", "name", store?.name || "", {required: true, maxlength: "120"}),
       input("معرّف الرابط", "slug", store?.slug || "", {required: true, readonly: Boolean(store), dir: "ltr",
         maxlength: "63", pattern: "[a-z0-9]+(-[a-z0-9]+)*", placeholder: "cafe-name"}),
       picker("النوع", "kind", store?.kind || "cafe", kinds, Boolean(store?.legacy)),
       picker("مرجع الباقة", "plan", store?.plan || "custom", plans),
-      picker("حالة النشر", "status", store?.status || "draft", states, Boolean(store?.legacy))
+      ...(!store?.legacy ? [input("تاريخ إيقاف المنيو","menu_closes_on",
+        data.closing_schedules?.[store?.id]?.date || "",{type:"date"})] : []),
+      ...(store ? [picker("حالة النشر", "status", store.status, states, Boolean(store.legacy || awaitingDomain))] : [])
     ), n("p", "تختار الخصائص بشكل مستقل من تبويب الخصائص بعد الحفظ.", "subtle"));
-    return bindSave(form, store ? "حفظ البيانات" : "إنشاء المنشأة", async () => {
-      const payload = Object.fromEntries(["name", "slug", "kind", "plan", "status"].map(key => [key, formValue(form, key)]));
-      await write(store, "identity", payload);
-      if (!store) return () => show("stores", payload.slug);
+    if (!store?.legacy) form.append(n("p","يقفل المنيو مع بداية التاريخ المحدد بتوقيت السعودية. اترك الخانة فارغة للإتاحة دون موعد إيقاف.","subtle"));
+    if (!store) {
+      form.firstElementChild.append(input("بريد مالك المنشأة", "owner_email", session?.user?.email || "",
+        {type:"email",required:true,dir:"ltr"}));
+      const slugField = form.elements.namedItem("slug");
+      const example = n("bdi", "cafe-name.menulak.site");
+      slugField.closest("label").after(group("p", "subtle", document.createTextNode("اسم النطاق بعد تفعيله "), example));
+      slugField.addEventListener("input", () => {
+        const slug = slugField.value.trim();
+        slugField.setCustomValidity(["admin","www","cinnamon-flavor"].includes(slug) ? "هذا المعرّف محجوز للمنصة." : "");
+        example.textContent = (slugField.validity.valid ? slug : "cafe-name") + ".menulak.site";
+      });
+      form.append(n("p",autoDomainsAvailable ? "تُحفظ المنشأة كمسودة ويبدأ تجهيز رابطها تلقائيًا." : "تُحفظ المنشأة كمسودة.","subtle"));
+    }
+    if (awaitingDomain) form.append(n("p","يتاح النشر بعد تجهيز رابط المنشأة.","subtle"));
+    return bindSave(form, store ? "حفظ البيانات" : "إنشاء المنشأة", async showProgress => {
+      const payload = Object.fromEntries(["name", "slug", "kind", "plan"].map(key => [key, formValue(form, key)]));
+      payload.status=store ? formValue(form,"status") : "draft";
+      if (!store?.legacy) payload.menu_closes_on=formValue(form,"menu_closes_on");
+      if (!store) payload.owner_email = formValue(form, "owner_email");
+      const storeId = await write(store, "identity", payload);
+      if (!store) {
+        if (autoDomainsAvailable) {
+          showProgress("جارٍ تجهيز رابط المنشأة…");
+          await requestMenuDomain(storeId);
+        }
+        return () => show("stores", payload.slug);
+      }
     }, store ? "تم حفظ بيانات المنشأة." : "تم إنشاء المنشأة.");
   }
 
@@ -603,17 +715,34 @@
     const definitions = store.legacy ? liveFeatures : displayFeatures;
     const options = store.legacy ? store.operations : store.features;
     const form = group("form", "form", switches(definitions, options, !data.admin));
-    if (store.legacy) form.append(group("div", "list-item", n("span", "شرط تحقق الجوال"),
-      n("strong", store.operations.verification ? "مفعّل في المنيو" : "متوقف")));
     if (!data.admin) return form;
     return bindSave(form, "حفظ الخصائص", async () => {
       await write(store, "features", flags(form, definitions));
     }, "تم تحديث خصائص المنشأة.");
   }
 
+  function checkoutVerificationForm(store, enabled) {
+    const controls = {verify: ["تأكيد رقم الجوال عند الطلب", "إذا سبق تأكيد الرقم في نفس الجلسة، يكمل الزبون الطلب بدون رمز جديد."]};
+    const form = group("form", "form", switches(controls, {verify: enabled}));
+    return bindSave(form, "حفظ إعداد تأكيد الجوال", async () => {
+      const verify = flags(form, controls).verify;
+      const saved = await rpc("ml_set_checkout_phone_verification", {p_store: store.id, p_enabled: verify});
+      if (saved !== verify) throw Error("ML_INVALID_FEATURES");
+    }, "تم حفظ إعداد تأكيد الجوال.");
+  }
+
+  function smsUsageRows(store) {
+    const usage = data.sms_usage?.[store.id];
+    if (!usage) return [];
+    return [
+      group("div", "list-item", n("span", "الرسائل اليوم"), n("strong", numeric(usage.today))),
+      group("div", "list-item", n("span", "إجمالي الرسائل المسجّلة"), n("strong", numeric(usage.total)))
+    ];
+  }
+
   function smsForm(store) {
     const form = group("form", "form",
-      n("p", "أدخل إجمالي الرسائل لليوم من تقرير توكيد. إعادة إدخال نفس اليوم تحدّث الرقم السابق.", "subtle"),
+      n("p", "تُسجّل الرسائل الجديدة تلقائيًا. يمكنك تصحيح إجمالي يوم سابق من تقرير توكيد.", "subtle"),
       group("div", "form-grid", input("تاريخ الاستهلاك", "day", period.to, {type: "date", required: true, max: ymd.format(new Date())}),
         input("عدد الرسائل", "used", "", {type: "number", required: true, min: "0", max: "1000000", step: "1"})));
     return bindSave(form, "حفظ العدد", async () => {
@@ -630,15 +759,13 @@
   }
 
   function memberForm(store, member) {
-    const initialRole = member?.role || "staff";
     const initial = Object.fromEntries(Object.keys(rights).map(key => [key, member ? member.permissions.includes(key) : key === "catalog"]));
-    const control = picker("نوع الحساب", "role", initialRole, roles);
     const form = group("form", "form",
       input("بريد المستخدم المؤكّد", "email", member?.email || "", {type: "email", required: true, readonly: Boolean(member), dir: "ltr"}),
-      control, switches(rights, initial));
+      switches(rights, initial));
     return bindSave(form, member ? "حفظ الصلاحيات" : "منح الصلاحيات", async () => {
       const selected = Object.entries(flags(form, rights)).filter(([, enabled]) => enabled).map(([permission]) => permission);
-      await write(store, "grant_member", {email: formValue(form, "email"), role: formValue(form, "role"), permissions: selected});
+      await write(store, "grant_member", {email: formValue(form, "email"), role: "staff", permissions: selected});
     }, "تم حفظ الصلاحيات.");
   }
   function revokeDialog(store, member) {
@@ -675,10 +802,18 @@
     const list = store.members?.map(member => group("div", "member-row",
       group("div", "", n("strong", member.email), n("p",
         [roles[member.role], ...member.permissions.map(permission => rights[permission]?.[0]).filter(Boolean)].join(" · "), "subtle")),
-      group("div", "actions", button("تعديل", () => openDialog("تعديل صلاحيات المستخدم", memberForm(store, member))),
-        button("إلغاء الوصول", () => revokeDialog(store, member), "danger")))) || [];
+      ...(member.role==="owner" ? [] : [group("div", "actions", button("تعديل", () => openDialog("تعديل صلاحيات المستخدم", memberForm(store, member))),
+        button("إلغاء الوصول", () => revokeDialog(store, member), "danger"))]))) || [];
     return section("المستخدمون المرتبطون",
-      group("div", "actions", button("+ إضافة مستخدم", () => openDialog("إضافة مستخدم للمنشأة", memberForm(store)), "primary"),
+      group("div", "actions", button("تعيين المالك", () => {
+          const form=group("form","form",
+            n("p","لكل منشأة مالك واحد. تغيير المالك ينقل إدارة المنيو للحساب الجديد.", "subtle"),
+            input("بريد المالك المؤكّد","email",store.members?.find(member=>member.role==="owner")?.email || "",
+              {type:"email",required:true,dir:"ltr"}));
+          bindSave(form,"حفظ المالك",async () => write(store,"set_owner",{email:formValue(form,"email")}),"تم حفظ مالك المنشأة.");
+          openDialog("تعيين مالك المنشأة",form);
+        }),
+        button("+ إضافة مستخدم", () => openDialog("إضافة مستخدم للمنشأة", memberForm(store)), "primary"),
         button("نسخ رابط دخول المنشأة", () => copy(adminLink(store)))),
       ...(list.length ? list : [empty("ما فيه مستخدمون مرتبطون.")]));
   }
@@ -710,6 +845,9 @@
   }
 
   function storeView(store, requested) {
+    const domainJob = menuDomainJob(store);
+    const schedule = data.closing_schedules?.[store.id];
+    const closed = isMenuClosed(store);
     const tabs = [["details", "البيانات"]];
     if (data.admin || !store.legacy && isAllowed(store, "branding")) tabs.push(["features", "الخصائص والهوية"]);
     if (!store.legacy && isAllowed(store, "catalog")) tabs.push(["catalog", "الأصناف"]);
@@ -727,18 +865,25 @@
     nav.setAttribute("role", "tablist");
     nav.setAttribute("aria-label", "تفاصيل المنشأة");
     const actions = [button("كل المنشآت", () => show("stores"))];
-    if (store.status === "live" || isAllowed(store, "branding") || isAllowed(store, "catalog")) {
-      actions.push(link(store.status === "live" ? "فتح المنيو" : "معاينة المسودة", menuLink(store)));
+    if (store.legacy || usesSharedMenu(store)) actions.push(cafeDashboardLink(store));
+    if (!domainJob && (store.status === "live" || isAllowed(store, "branding") || isAllowed(store, "catalog"))) {
+      actions.push(link(closed ? "معاينة المنيو المغلق" : store.status === "live" ? "فتح المنيو" : "معاينة المسودة", menuLink(store)));
     }
-    if (store.status === "live") actions.push(button("نسخ رابط المنيو", () => copy(menuLink(store))), button("رمز QR", () => qrDialog(store)));
+    if (!domainJob && !closed && store.status === "live") actions.push(button("نسخ رابط المنيو", () => copy(menuLink(store))), button("رمز QR", () => qrDialog(store)));
     let content;
     switch (active) {
       case "features":
         content = group("div", "detail-content", section("خصائص المنشأة", featureForm(store)));
+        if (data.admin && typeof data.checkout_phone_verification?.[store.id] === "boolean") {
+          content.append(section("تأكيد الجوال", checkoutVerificationForm(store, data.checkout_phone_verification[store.id]),
+            ...smsUsageRows(store)));
+        }
         if (!store.legacy && isAllowed(store, "branding")) content.append(section("الهوية والمعلومات", brandForm(store)));
         break;
       case "catalog":
-        content = section("إدارة الأصناف", catalogForm(store));
+        content = section("إدارة الأصناف", usesSharedMenu(store)
+          ? link("إدارة الأصناف من لوحة المقهى", adminLink(store))
+          : catalogForm(store));
         break;
       case "reports": {
         const series = combinedSeries([store]);
@@ -748,30 +893,37 @@
           group("div", "list-item", n("span", "أرقام الجوال المختلفة"), n("strong", numeric(store.customers)))));
         const smsDays = [...series].reverse().filter(row => row.sms != null);
         content.append(section("استهلاك الرسائل",
+          ...smsUsageRows(store),
           ...(data.admin ? [smsForm(store)] : []),
           smsDays.length ? table(["التاريخ", "الرسائل المسجّلة"], smsDays.map(row =>
-            [dateLabel(row.day), numeric(row.sms)])) : empty("ما فيه أعداد رسائل مسجّلة في الفترة.")));
+            [dateLabel(row.day), numeric(row.sms)])) : empty("٠ رسائل مسجّلة خلال الفترة المحددة.")));
         break;
       }
       case "members": content = accessPanel(store); break;
       case "activity": content = section("سجل المنشأة", dateControls(), activityList(data.activity.filter(item => item.store_id === store.id))); break;
-      default:
+      default: {
+        const domainPanel = menuDomainPanel(store,domainJob);
         content = section("بيانات المنشأة",
           group("div", "list-item", n("span", "حالة النشر"), statusPill(store)),
+          ...(!store.legacy ? [group("div","list-item",n("span","تاريخ إيقاف المنيو"),n("bdi",schedule?.date || "غير محدد"))] : []),
           group("div", "list-item", n("span", "معرّف الرابط"), n("bdi", store.slug)),
+          ...(domainPanel ? [domainPanel] : []),
+          ...(usesSharedMenu(store) ? [group("div", "list-item", n("span", "اسم النطاق"), n("bdi", new URL(menuLink(store)).hostname))] : []),
           group("div", "list-item", n("span", "مرجع الباقة"), n("strong", plans[store.plan])),
           group("div", "list-item", n("span", "تاريخ الإضافة"), n("strong", stamp.format(new Date(store.created_at)))),
           group("div", "actions", ...(data.admin ? [button("تعديل بيانات المنشأة", () => openDialog("تعديل المنشأة", identityForm(store)), "primary")] : []),
-            ...(store.legacy ? [link("لوحة المقهى", adminLink(store))] : [])));
+            ...(usesSharedMenu(store) ? [button("نسخ رابط لوحة التحكم", () => copy(adminLink(store)))] : [])));
         if (data.admin && !store.legacy) {
           content.append(group("div", "danger-actions",
             button("حذف المنشأة", () => deleteStoreDialog(store), "danger")));
         }
+      }
     }
     return group("div", "", heading(store.name, kinds[store.kind], actions), nav, content);
   }
 
   function render() {
+    clearTimeout(domainPoll);
     if (!session) return;
     const {page, slug, tab} = route();
     const store = data.stores.find(item => item.slug === slug);
@@ -786,6 +938,9 @@
     $("breadcrumb").textContent = store ? "المنشآت / " + store.name : names[page];
     const pages = {overview: viewOverview, stores: viewStores, access: viewAccess, history: viewHistory};
     $("view").replaceChildren(page === "stores" && store ? storeView(store, tab) : pages[page]());
+    if (page === "stores" && menuDomainJob(store)?.state === "working") {
+      domainPoll = setTimeout(refreshView,2500);
+    }
   }
 
   async function publicMenu(slug) {

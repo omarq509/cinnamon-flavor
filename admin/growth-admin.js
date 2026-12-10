@@ -217,14 +217,14 @@
     return section;
   }
   async function refreshWeekly() {
-    if (!owner) return;
+    if (!CFStaffAccess.has("weekly_report")) return;
     const request = ++weekRequest, offset = weekOffset;
     status("weekly-status","جارٍ تحميل التقرير…");
     byId("weekly-newer").disabled = offset===0;
     byId("weekly-older").disabled = offset>=52;
     try {
       const [r,menu] = await Promise.all([service.weekly(offset),CF.loadMenu(true).catch(()=>null)]);
-      if (!owner || request!==weekRequest) return;
+      if (!CFStaffAccess.has("weekly_report") || request!==weekRequest) return;
       const categories = new Map(menu?.categories.map(category=>[category.id,category.name]));
       const productCategories = new Map(menu?.products.map(product=>[product.id,categories.get(product.category_id)]));
       const productName = product => ({name:product.name,category:productCategories.get(product.id)});

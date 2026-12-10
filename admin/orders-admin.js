@@ -589,11 +589,6 @@
       if (control.closest("[hidden]")) return;
       const view = control.dataset.managerView;
       if (menu.open) menu.close();
-      if (view==="staff-panel" && managerRole!=="owner") {
-        const restricted = byId("staff-access-dialog");
-        if (!restricted.open) restricted.showModal();
-        return;
-      }
       if (!CFStaffAccess.openPanel(view)) return;
       select(view);
       const heading = byId(view).querySelector("h1, h2");

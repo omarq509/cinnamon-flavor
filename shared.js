@@ -1,11 +1,16 @@
 "use strict";
 (() => {
   const config = window.CF_CONFIG || {};
+  const tenant = config.tenant || null;
+  const schema = tenant?.schema || "public";
+  const imageBucket = tenant?.imageBucket || "cf-menu-images";
+  const storageKey = key => tenant ? key + ":" + tenant.slug : key;
   const preview = config.preview === true && ["localhost", "127.0.0.1", "::1"].includes(location.hostname);
   const previewMenuKey = "cinnamon-menu-preview-v1";
   const connected = !preview && /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(config.supabaseUrl || "") && !!config.supabaseKey;
   const client = connected && window.supabase ? window.supabase.createClient(config.supabaseUrl, config.supabaseKey, {
-    auth: { storageKey: "cf-menu-auth", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+    db: { schema },
+    auth: { storageKey: storageKey("cf-menu-auth"), persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   }) : null;
   const isAdmin = location.pathname.includes("/admin/") || location.pathname.endsWith("/admin");
   const root = isAdmin ? "../" : "./";
@@ -30,7 +35,7 @@
     if (typeof image !== "string") return null;
     if (/^local:[a-z0-9-]+\.webp$/.test(image)) return root + "assets/images/" + image.slice(6);
     if (preview && /^data:image\/webp;base64,/.test(image)) return image;
-    if (client && /^storage:[a-f0-9-]+\.webp$/.test(image)) return client.storage.from("cf-menu-images").getPublicUrl(image.slice(8)).data.publicUrl;
+    if (client && /^storage:[a-f0-9-]+\.webp$/.test(image)) return client.storage.from(imageBucket).getPublicUrl(image.slice(8)).data.publicUrl;
     return null;
   }
   function priceNode(price) {
@@ -212,5 +217,5 @@
     window.CFMenuManagement?.recordPreviewChange(collection, old, next);
   }
 
-  window.CF = {normalizePhone,client,connected,preview,previewMenuKey,changePreviewMenu,make,imageUrl,priceNode,productPriceNode,offerPrice,configuredOfferPrice,campaignOffer,campaignPrice,isSoldOut,effectivePrice,discountRate,loadMenu,initialMenu,formatNumber,formatPrice,setEnglishNumbers,getError};
+  window.CF = {tenant,schema,imageBucket,storageKey,normalizePhone,client,connected,preview,previewMenuKey,changePreviewMenu,make,imageUrl,priceNode,productPriceNode,offerPrice,configuredOfferPrice,campaignOffer,campaignPrice,isSoldOut,effectivePrice,discountRate,loadMenu,initialMenu,formatNumber,formatPrice,setEnglishNumbers,getError};
 })();

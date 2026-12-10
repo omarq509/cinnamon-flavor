@@ -101,7 +101,7 @@ window.initBrandingAdmin = ({optimize, previewImage, requireOwner}) => {
         if (CF.preview) values[name] = await previewImage(blob);
         else {
           const path = crypto.randomUUID() + ".webp";
-          const {error} = await CF.client.storage.from("cf-menu-images").upload(path, blob, {contentType: "image/webp", cacheControl: "31536000"});
+          const {error} = await CF.client.storage.from(CF.imageBucket).upload(path, blob, {contentType: "image/webp", cacheControl: "31536000"});
           if (error) throw error;
           assets.push(path);
           values[name] = "storage:" + path;
@@ -119,7 +119,7 @@ window.initBrandingAdmin = ({optimize, previewImage, requireOwner}) => {
       if (scope === generation) status(error.message || "تعذّر حفظ هوية المنيو. حاول مجددًا.", true);
     } finally {
       if (!writing && assets.length) {
-        try { await CF.client.storage.from("cf-menu-images").remove(assets); }
+        try { await CF.client.storage.from(CF.imageBucket).remove(assets); }
         catch { /* The saved branding does not reference these files. */ }
       }
       if (scope === generation) saving = fields.disabled = false;

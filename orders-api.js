@@ -532,7 +532,7 @@
       };
     }
     const channel = client.channel("cf-owner-orders")
-      .on("postgres_changes", {event: "*", schema: "public", table: "cf_orders"}, refresh)
+      .on("postgres_changes", {event: "*", schema: CF.schema, table: "cf_orders"}, refresh)
       .subscribe();
     const timer = setInterval(refresh, 10000);
     window.addEventListener("focus", refresh);
