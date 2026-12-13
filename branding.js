@@ -9,6 +9,8 @@
   };
   const imageFields = ["headerLogo", "heroLogo", "heroPhoto", "footerLogo"];
   const limits = {headerName: 50, tagline: 120, caption: 60};
+  const defaultColor = "#253722";
+  function color(value) { return /^#[0-9a-fA-F]{6}$/.test(value || "") ? value : defaultColor; }
 
   async function load() {
     if (preview) return JSON.parse(localStorage.getItem(key) || "{}");
@@ -28,6 +30,13 @@
   }
 
   function render(root, values = {}, localImages = {}) {
+    const primary = color(values.primaryColor);
+    const rgb = [1,3,5].map(i => parseInt(primary.slice(i,i+2),16));
+    const luminance = rgb.map(v => { const n=v/255; return n<=.04045?n/12.92:((n+.055)/1.055)**2.4; })
+      .reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+    const target = root === document ? document.documentElement : root;
+    target.style.setProperty("--green",primary);
+    target.style.setProperty("--on-green",luminance>.179?"#17231c":"#fffdf8");
     for (const [name, fallback] of Object.entries(defaults)) {
       const node = root.querySelector(`[data-brand-text="${name}"]`);
       const value = typeof values[name] === "string" ? values[name].slice(0, limits[name]) : fallback;
@@ -51,7 +60,7 @@
     root.querySelector('[data-brand-image="heroPhoto"]').alt = values.heroPhoto || localImages.heroPhoto ? "صورة واجهة المنيو" : "سينابون من سينامون فليفر";
   }
 
-  window.CFBranding = {defaults, imageFields, load, save, render};
+  window.CFBranding = {defaults, defaultColor, color, imageFields, load, save, render};
   if (!document.body.hasAttribute("data-public-branding")) return;
   let loading = false;
   async function refresh() {

@@ -5,7 +5,7 @@ window.initBrandingAdmin = ({optimize, previewImage, requireOwner}) => {
   const preview = document.getElementById("menu-branding-preview");
   const feedback = document.getElementById("menu-branding-status");
   const retry = document.getElementById("menu-branding-retry");
-  const {defaults, imageFields, load, save, render} = CFBranding;
+  const {defaults, defaultColor, color, imageFields, load, save, render} = CFBranding;
   const files = {};
   const urls = {};
   let owner = false;
@@ -30,11 +30,13 @@ window.initBrandingAdmin = ({optimize, previewImage, requireOwner}) => {
   function draw() {
     const draft = {...settings};
     for (const name of Object.keys(defaults)) draft[name] = form.elements[name].value.trim();
+    draft.primaryColor = color(form.elements.primaryColor.value);
     render(preview, draft, urls);
   }
 
   function populate() {
     for (const name of Object.keys(defaults)) form.elements[name].value = settings[name] ?? defaults[name];
+    form.elements.primaryColor.value = color(settings.primaryColor);
     draw();
   }
 
@@ -78,6 +80,7 @@ window.initBrandingAdmin = ({optimize, previewImage, requireOwner}) => {
     });
   }
   for (const name of Object.keys(defaults)) form.elements[name].addEventListener("input", draw);
+  form.elements.primaryColor.addEventListener("input", draw);
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
@@ -95,6 +98,8 @@ window.initBrandingAdmin = ({optimize, previewImage, requireOwner}) => {
         if (value === defaults[name]) delete values[name];
         else values[name] = value;
       }
+      if (color(form.elements.primaryColor.value) === defaultColor) delete values.primaryColor;
+      else values.primaryColor = color(form.elements.primaryColor.value);
       const queue = await Promise.all(Object.entries(files).map(async ([name, file]) => [name, await optimize(file)]));
       for (const [name, blob] of queue) {
         if (scope !== generation) return;

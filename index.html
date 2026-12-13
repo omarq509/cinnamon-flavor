@@ -10,23 +10,23 @@
 <meta property="og:description" content="تصفح قائمة المشروبات والحلى وأسعارها.">
 <title>سينامون فليفر | قائمة الطعام</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?build=menulak-credit-1">
+<link rel="stylesheet" href="style.css?build=account-colors-limits-1">
 <script defer src="config.js"></script>
 <script defer src="vendor/supabase.js"></script>
 <script defer src="menu-data.js"></script>
 <script defer src="shared.js?build=dashboard-expansion-1"></script>
-<script defer src="branding.js?build=menu-branding-1"></script>
+<script defer src="branding.js?build=account-colors-limits-1"></script>
 <script defer src="site-settings.js?build=checkout-verify-customers-1"></script>
 <script defer src="options.js?build=dashboard-expansion-1"></script>
 <script defer src="orders-core.js?build=customer-pickup-1"></script>
-<script defer src="orders-api.js?build=checkout-verify-customers-1"></script>
+<script defer src="orders-api.js?build=account-colors-limits-1"></script>
 <script defer src="loyalty.js?build=shared-phone-verification-1"></script>
-<script defer src="loyalty-balance.js?build=maps-qr-loyalty-1"></script>
+<script defer src="loyalty-balance.js?build=account-colors-limits-1"></script>
 <script defer src="menu-growth.js?build=menu-loyalty-rates-1"></script>
 <script defer src="menu-management.js?build=statistics-reset-1"></script>
 <script defer src="premium.js?build=checkout-verify-customers-1"></script>
 <script defer src="feedback.js?build=menu-loyalty-rates-1"></script>
-<script defer src="checkout.js?build=shared-phone-verification-1"></script>
+<script defer src="checkout.js?build=account-colors-limits-1"></script>
 <script defer src="menu.js?build=menu-premium-1"></script>
 </head>
 <body class="guest" data-public-branding>
@@ -185,7 +185,7 @@ FLAVOR</span></a><div class="account-header">
 <dialog id="quick-loyalty-dialog" class="dialog order-dialog account-drawer" aria-labelledby="quick-loyalty-title">
   <div class="dialog-head"><h2 id="quick-loyalty-title">حسابي</h2><button id="quick-loyalty-close" type="button" aria-label="إغلاق">×</button></div>
   <div id="quick-loyalty-profile" hidden>
-    <section class="account-balance-card" aria-labelledby="account-points-label">
+    <section class="account-balance-card" id="account-balance-card" aria-labelledby="account-points-label" hidden>
       <span id="account-points-label">رصيد النقاط</span>
       <strong id="account-points" role="status"></strong>
       <div class="account-value"><span>قيمتها بالريال</span><span id="account-value"></span></div>
@@ -205,7 +205,7 @@ FLAVOR</span></a><div class="account-header">
     </div>
   </div>
   <form id="quick-loyalty-form">
-    <label class="field">الاسم المسجّل في الطلب<input id="quick-loyalty-name" autocomplete="name" maxlength="80" required></label>
+    <label class="field">الاسم<input id="quick-loyalty-name" autocomplete="name" maxlength="80" required></label>
     <label class="field">رقم الجوال<input id="quick-loyalty-phone" type="tel" inputmode="tel" dir="ltr" autocomplete="tel-national" maxlength="18" required></label>
     <button id="quick-loyalty-submit" type="submit" class="btn btn-primary">عرض الرصيد</button>
     <button id="quick-loyalty-cancel-edit" type="button" class="btn btn-secondary" hidden>رجوع</button>

@@ -629,6 +629,8 @@
           report("order-method-error", "الطلب من السيارة غير متاح حاليًا. تابع لاختيار الاستلام داخل المقهى.");
         } else if (message.includes("CF_ORDER_RATE")) {
           report("cart-error", "أرسلت عدة طلبات خلال وقت قصير. حاول بعد دقيقة.");
+        } else if (message.includes("CF_DAILY_PRODUCT_LIMIT")) {
+          report("cart-error", "وصلت للحد اليومي لأحد الأصناف بهذا الرقم. عدّل الكمية أو جرّب غدًا.");
         } else if (/CF_ORDER_(DETAILS|ITEMS)/.test(message)) {
           report("cart-error", "راجع بيانات الاستلام والأصناف والكميات وحاول مرة أخرى.");
         } else {

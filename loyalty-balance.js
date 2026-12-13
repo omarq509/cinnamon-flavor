@@ -62,22 +62,26 @@
     const settings = CFLoyalty.settings();
     const hasBalance = balance !== null && remembered;
     const open = byId("quick-loyalty-open");
-    const dialog = byId("quick-loyalty-dialog");
     const quickEnabled = settings.enabled && !settings.selfService;
-    open.hidden = !quickEnabled;
-    if (!quickEnabled && dialog.open) dialog.close();
+    open.hidden = false;
+    open.setAttribute("aria-controls", settings.enabled && settings.selfService ? "loyalty-dialog" : "quick-loyalty-dialog");
     byId("quick-loyalty").hidden = !quickEnabled || !hasBalance;
     byId("quick-loyalty-balance").textContent = hasBalance ? "رصيدك " + formatNumber.format(balance) + " نقطة" : "";
-    byId("quick-loyalty-profile").hidden = !hasBalance || editing;
-    byId("quick-loyalty-form").hidden = Boolean(hasBalance && !editing);
-    byId("quick-loyalty-cancel-edit").hidden = !hasBalance;
-    if (!hasBalance || editing) return;
+    const hasProfile = Boolean(remembered?.phone && remembered?.name);
+    byId("quick-loyalty-profile").hidden = !hasProfile || editing;
+    byId("quick-loyalty-form").hidden = hasProfile && !editing;
+    byId("quick-loyalty-cancel-edit").hidden = !hasProfile;
+    byId("account-balance-card").hidden = !quickEnabled || !hasBalance;
+    byId("quick-loyalty-submit").textContent = quickEnabled ? "عرض الرصيد" : "حفظ البيانات على هذا الجهاز";
+    byId("account-favorites").hidden = !quickEnabled || !settings.favorites;
+    if (!hasProfile || editing) return;
     byId("account-name").textContent = remembered.name;
     byId("account-phone").textContent = remembered.phone;
-    byId("account-points").textContent = formatNumber.format(balance) + " نقطة";
-    byId("account-value").replaceChildren(CF.priceNode(Math.floor(balance * settings.rate / 100) / 100));
+    if (quickEnabled && hasBalance) {
+      byId("account-points").textContent = formatNumber.format(balance) + " نقطة";
+      byId("account-value").replaceChildren(CF.priceNode(Math.floor(balance * settings.rate / 100) / 100));
+    }
     const favorites = settings.favorites ? favoriteProducts(remembered.phone, settings.favoritesCount) : [];
-    byId("account-favorites").hidden = !settings.favorites;
     byId("account-favorites-empty").hidden = favorites.length > 0;
     byId("account-favorites-list").replaceChildren(...favorites.map(product => CF.make("li", "", product.name)));
   }
@@ -124,6 +128,7 @@
       report();
     }
     byId("quick-loyalty-open").addEventListener("click", () => {
+      if (CFLoyalty.shopperEnabled()) { CFLoyalty.openAccount(); return; }
       editing = false;
       fillForm();
       render();
@@ -164,7 +169,14 @@
       const phone = normalizePhone(phoneInput.value);
       const name = nameInput.value.trim();
       if (!/^05[0-9]{8}$/.test(phone)) return report("أدخل رقم جوال سعودي صحيحًا.");
-      if (!name) return report("اكتب الاسم الذي استخدمته في طلبك.");
+      if (!name) return report("اكتب اسمك.");
+      if (!CFLoyalty.settings().enabled || CFLoyalty.shopperEnabled()) {
+        ++revision;
+        remembered = {phone, name}; balance = null;
+        writeStored(remembered);
+        editing = false; render();
+        return;
+      }
       submit.disabled = true;
       report();
       try {
@@ -172,11 +184,14 @@
           editing = false;
           render();
           byId("quick-loyalty-edit").focus();
-        } else report("ما قدرنا نعرض الرصيد. استخدم الاسم ورقم الجوال من طلبك المسلّم أو جرّب لاحقًا.");
-      } catch { report("تعذّر تحميل النقاط. حاول مجددًا."); }
+        } else if (CFLoyalty.settings().enabled) report("ما قدرنا نعرض الرصيد. استخدم الاسم ورقم الجوال من طلبك المسلّم أو جرّب لاحقًا.");
+      } catch { if (CFLoyalty.settings().enabled) report("تعذّر تحميل النقاط. حاول مجددًا."); }
       finally { submit.disabled = false; }
     });
-    CFLoyalty.subscribe(() => { render(); refresh(); });
+    CFLoyalty.subscribe(() => {
+      if (!CFLoyalty.settings().enabled) { balance = null; checkedAt = 0; report(); }
+      render(); refresh();
+    });
     CFSettings.englishNumbers.subscribe(render);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
