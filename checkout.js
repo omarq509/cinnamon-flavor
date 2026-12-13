@@ -3,7 +3,7 @@
   const {make, formatNumber, priceNode, normalizePhone} = CF;
   const byId = id => document.getElementById(id);
   function pickupText(details) {
-    if (details.mode === "table") return "محلي · داخل المقهى";
+    if (details.mode === "table") return details.table_number ? "الطاولة " + formatNumber.format(details.table_number) : "محلي · داخل المقهى";
     return "من السيارة · " + details.car_model + " · " + details.plate;
   }
 
@@ -86,9 +86,9 @@
       methodFields();
     }
 
-    function acceptPickup(mode, cleanPhone, plateText = null, carText = null) {
+    function acceptPickup(mode, cleanPhone, plateText = null, carText = null, tableNumber = null) {
       details = {mode, phone: cleanPhone, plate: plateText, car_model: carText,
-        customer_name: customerName.value.trim()};
+        customer_name: customerName.value.trim(), table_number: tableNumber};
       clearPoints();
       const pickup = details;
       CFLoyalty.load().then(() => CFQuickLoyalty.lookupForOrder(cleanPhone, pickup.customer_name)).then(balance => {
@@ -235,7 +235,7 @@
       if (coupon && coupon.lines !== JSON.stringify(lines)) applyCoupon(coupon.code);
       reviewedRate = CFLoyalty.settings().rate;
       updateRedemptionSelection(lines);
-      report("cart-pickup", details.mode === "car" ? pickupText(details) : "");
+      report("cart-pickup", details.mode === "car" || details.table_number ? pickupText(details) : "");
       const rows = lines.map(item => {
         const row = make("div", "cart-line");
         const description = make("div", "cart-line-name");
@@ -424,6 +424,12 @@
       methodSubmit.disabled = true;
       methodSubmit.textContent = "جارٍ التحقق…";
       try {
+        const tableNumber = await CFMenuGrowth.confirmedTable();
+        if (version !== lookupVersion || !methodDialog.open || !enabled) return;
+        if (tableNumber) {
+          acceptPickup("table", cleanPhone, null, null, tableNumber);
+          return;
+        }
         const carAvailable = await CFOrders.canOrderFromCar(cleanPhone);
         if (version !== lookupVersion || !methodDialog.open || !enabled) return;
         if (!customerName.value.trim()) { report("order-method-error", "أدخل اسمك للمتابعة."); return; }

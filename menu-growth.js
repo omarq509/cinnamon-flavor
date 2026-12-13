@@ -16,6 +16,33 @@
     return data;
   }
   let attributed = null;
+  function tableNumber(code) {
+    const match = typeof code === "string" && /^seat-([1-9][0-9]{0,2})-[0-9a-f]{16}$/.exec(code);
+    return match ? Number(match[1]) : null;
+  }
+
+  async function confirmedTable() {
+    if (!tableNumber(source())) return null;
+    try { await trackSource(); } catch { return null; }
+    return tableNumber(attributed);
+  }
+
+  async function addTables(count) {
+    if (!Number.isInteger(count) || count < 1 || count > 100) throw Error("CF_TABLE_QR_COUNT");
+    if (!preview) return rpc("cf_add_table_qr", {p_count: count});
+    const key = "cf-menu-sources-preview";
+    const rows = stored(key, defaultSources);
+    const last = Math.max(0, ...rows.map(row => tableNumber(row.code) || 0));
+    if (last + count > 999) throw Error("CF_TABLE_QR_LIMIT");
+    const additions = Array.from({length: count}, (_, index) => {
+      const number = last + index + 1;
+      return {name: "طاولة " + number, kind: "table",
+        code: "seat-" + number + "-" + crypto.randomUUID().replaceAll("-", "").slice(0,16)};
+    });
+    persist(key, [...rows, ...additions]);
+    return count;
+  }
+
   function previewSourceActive(code) {
     return stored("cf-menu-sources-preview",defaultSources).some(row=>row.code===code && row.active!==false);
   }
@@ -174,5 +201,5 @@
     return {start:days[0].day,end:days[6].day,days,orders:days.reduce((n,d)=>n+d.orders,0),prior_orders:days.reduce((n,d)=>n+d.prior_orders,0),
       products:[...products.values()].sort((a,b)=>b.units-a.units).slice(0,10),offers:[...offers.values()].sort((a,b)=>b.orders-a.orders)};
   }
-  window.CFMenuGrowth={rpc,source,trackSource,offerStamp,previewRemaining,sources,createSource,changeSource,weekly,campaigns,createCampaign,setCampaign,deleteCampaign,campaignMatches,previewCampaigns,campaignsKey,siteDay};
+  window.CFMenuGrowth={rpc,source,trackSource,tableNumber,confirmedTable,addTables,offerStamp,previewRemaining,sources,createSource,changeSource,weekly,campaigns,createCampaign,setCampaign,deleteCampaign,campaignMatches,previewCampaigns,campaignsKey,siteDay};
 })();

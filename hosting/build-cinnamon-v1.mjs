@@ -5,12 +5,13 @@ import {prepareShell} from "./worker.mjs";
 // Only files that differ from the frozen tenant bundle need a second copy.
 const paths = [
   "index.html", "admin/index.html", "track.html", "style.css", "branding.js",
-  "loyalty-balance.js", "checkout.js", "orders-api.js", "admin/admin.js", "admin/branding-admin.js"
+  "loyalty-balance.js", "checkout.js", "orders-api.js", "admin/admin.js", "admin/branding-admin.js",
+  "admin/growth-admin.js", "menu-growth.js", "orders-core.js", "admin/orders-admin.js"
 ];
 
 function withRelease(url) {
   const path = url.split("?")[0];
-  return path + "?template=cinnamon-v1";
+  return path + "?template=cinnamon-v1-qr1";
 }
 
 const overlay = Object.fromEntries(await Promise.all(paths.map(async path => {

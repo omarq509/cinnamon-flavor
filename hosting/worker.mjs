@@ -57,7 +57,7 @@ async function getTenant(slug, env, fetchImpl) {
   return tenant;
 }
 
-export function createWorker({files, releases = {}, assetOrigin, fetchImpl = fetch}) {
+export function createWorker({files, releases = {}, releaseShells = releases, assetOrigin, fetchImpl = fetch}) {
   return {
     async fetch(request, env) {
       const url = new URL(request.url);
@@ -92,7 +92,7 @@ export function createWorker({files, releases = {}, assetOrigin, fetchImpl = fet
         const headers = htmlHeaders(env);
         if (request.method === "HEAD") return new Response(null, {headers});
         if (tenant.templateRelease) {
-          const release = Object.hasOwn(releases, tenant.templateRelease) && releases[tenant.templateRelease];
+          const release = Object.hasOwn(releaseShells, tenant.templateRelease) && releaseShells[tenant.templateRelease];
           if (!release || !Object.hasOwn(release, shell)) return reply("تعذّر تحميل نسخة القالب.", 503);
           headers["X-Menu-Template"] = tenant.templateRelease;
           return new Response(release[shell], {headers});

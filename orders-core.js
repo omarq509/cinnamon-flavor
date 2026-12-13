@@ -4,7 +4,9 @@
   const modes = {table: "محلي", car: "من السيارة"};
   const paymentLabels = {cash:"نقدي", card:"شبكة"};
   function orderMode(order) {
-    return order.source === "cashier" ? "من الكاشير" : modes[order.mode];
+    if (order.source === "cashier") return "من الكاشير";
+    if (order.mode === "table" && order.table_number) return "الطاولة " + CF.formatNumber.format(order.table_number);
+    return modes[order.mode];
   }
   function normalize(value) {
     return String(value ?? "").toLowerCase()

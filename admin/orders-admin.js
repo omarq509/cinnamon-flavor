@@ -316,6 +316,7 @@
         const item = make("div"); const dd = make("dd"); dd.append(valueNode(order, column.id));
         item.append(make("dt", "", labels[column.id]), dd); info.append(item);
       }
+      if (order.table_number && !visible.some(column => column.id === "mode")) card.append(make("p", "badge", orderMode(order)));
       card.append(info);
       if (state.layout === "detailed") {
         const items = make("ul", "manager-order-items");
@@ -396,7 +397,7 @@
     if (order.mode === "car" && order.plate && order.car_model) {
       entries.push(["رقم اللوحة", order.plate], ["نوع السيارة", order.car_model]);
     }
-    if (order.table_number) entries.push(["رقم الطاولة المسجل", formatNumber.format(order.table_number)]);
+
     byId("invoice-info").replaceChildren(...entries.map(([label, text]) => {
       const box = make("div"), dd = make("dd", "", text); if (label === "رقم الجوال") dd.dir = "ltr";
       box.append(make("dt", "", label), dd); return box;
