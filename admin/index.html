@@ -232,6 +232,7 @@ FLAVOR</span></div>
     <fieldset disabled>
       <legend class="sr-only">تعديل هوية المنيو</legend>
       <div class="menu-branding-fields">
+        <label class="field">اللون الأساسي للمقهى<input type="color" name="primaryColor" value="#253722"></label>
         <div class="menu-branding-image"><label class="field">شعار الشريط العلوي<input type="file" name="headerLogo" accept="image/jpeg,image/png,image/webp"></label><button type="button" class="btn btn-secondary" data-brand-reset="headerLogo">استعادة شعار الشريط الأصلي</button></div>
         <div class="menu-branding-image"><label class="field">الشعار الكبير<input type="file" name="heroLogo" accept="image/jpeg,image/png,image/webp"></label><button type="button" class="btn btn-secondary" data-brand-reset="heroLogo">استعادة الشعار الكبير الأصلي</button></div>
         <div class="menu-branding-image"><label class="field">صورة واجهة المنيو<input type="file" name="heroPhoto" accept="image/jpeg,image/png,image/webp"></label></div>
@@ -675,6 +676,7 @@ FLAVOR</span></div>
 <div class="dialog-head"><h2 id="product-dialog-title">إضافة منتج</h2><button type="button" data-close="product-dialog" aria-label="إغلاق">×</button></div>
 <label class="field">اسم المنتج<input id="product-name" maxlength="100" required></label>
 <label class="field">ملاحظة للزبون (اختياري)<textarea id="product-note" maxlength="250" rows="3" placeholder="مثال: متوفر بحليب الشوفان" aria-describedby="product-note-hint"></textarea><small id="product-note-hint" class="field-hint">تظهر أسفل اسم المنتج بخط صغير. اتركها فارغة لإخفائها.</small></label>
+<label class="field">الحد اليومي لكل زبون (اختياري)<input id="product-daily-limit" type="number" min="1" max="1000" step="1" placeholder="بدون حد"><small class="field-hint">يتجدد عند منتصف الليل بتوقيت السعودية.</small></label>
 <label class="field">القسم<select id="product-category" required></select></label>
 <fieldset class="product-crop-field">
 <legend>مجموعات خيارات المنتج</legend><div id="product-groups"></div>

@@ -67,3 +67,28 @@ test("menu documents require HTTPS and block frame embedding and external script
   assert.equal(page.headers.get("referrer-policy"), "no-referrer");
   assert.equal(page.headers.get("x-frame-options"), "DENY");
 });
+
+test("assigned cafes use v1 while older cafes retain their current bundle", async () => {
+  const versionedStores = new Map([
+    ...stores,
+    ["cafe-v1", {...stores.get("menu-01"), slug: "cafe-v1", templateRelease: "cinnamon-v1"}],
+    ["no-bundle", {...stores.get("menu-02"), slug: "no-bundle", templateRelease: "future"}]
+  ]);
+  const frozenWorker = createWorker({
+    files: {"/index.html": "legacy", "/style.css": "legacy CSS"},
+    releases: {"cinnamon-v1": {"/index.html": "v1", "/admin/index.html": "owner v1", "/style.css": "v1 CSS"}},
+    async fetchImpl(_, options) { return Response.json(versionedStores.get(JSON.parse(options.body).p_slug)); }
+  });
+  const request = (host, path = "/") => frozenWorker.fetch(new Request(`https://${host}.menulak.site${path}`), env);
+  assert.equal(await (await request("menu-01")).text(), "legacy");
+  const current = await request("cafe-v1");
+  assert.equal(current.headers.get("X-Menu-Template"), "cinnamon-v1");
+  assert.equal(await current.text(), "v1");
+  assert.equal(await (await request("cafe-v1", "/admin/")).text(), "owner v1");
+  const css = await request("cafe-v1", "/style.css?template=cinnamon-v1");
+  assert.equal(await css.text(), "v1 CSS");
+  assert.match(css.headers.get("Cache-Control"), /immutable/);
+  assert.equal(await (await request("cafe-v1", "/style.css")).text(), "legacy CSS");
+  assert.equal((await request("no-bundle")).status, 503);
+  assert.equal((await request("cafe-v1", "/style.css?template=future")).status, 404);
+});

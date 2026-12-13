@@ -68,6 +68,8 @@
   const errors = {
     invalid_credentials: "البريد أو كلمة المرور غير صحيحة.", email_not_confirmed: "أكّد بريدك من رسالة التفعيل.",
     over_email_send_rate_limit: "تعذّر إرسال التفعيل الآن. حاول لاحقًا.", weak_password: "اختر كلمة مرور أقوى.",
+    ML_TEMPLATE_STOCK_EMPTY: "كل نسخ القالب محجوزة. أضف نسخًا قبل إنشاء منشأة جديدة.",
+    ML_TEMPLATE_COUNT: "أدخل عددًا من 1 إلى 100.",
     ML_FORBIDDEN: "حسابك لا يملك الصلاحية لهذا الإجراء.", ML_INVALID_PERIOD: "اختر فترة صحيحة لا تتجاوز ٣٦٦ يومًا.",
     ML_INVALID_STORE: "راجع اسم المنشأة ومعرّفها والبيانات المدخلة.", ML_INVALID_CATALOG: "راجع بيانات الأصناف والأسعار.",
     ML_PRIMARY_OWNER: "عيّن مالكًا جديدًا قبل إزالة المالك الحالي.",
@@ -175,6 +177,10 @@
   async function reload() {
     const version = ++dataVersion;
     const next = await rpc("ml_console_snapshot", {p_from: period.from, p_to: period.to});
+    if (next.admin) {
+      try { next.templateStock = await rpc("ml_template_inventory", {p_add: null}); }
+      catch { next.templateStock = null; }
+    }
     if (version === dataVersion) data = next;
   }
   async function refreshView() {
@@ -533,6 +539,19 @@
     return group("div","",controls,n("p",explanation,"subtle"),group("div","actions",action));
   }
 
+  function showTemplateStock() {
+    const stock = data.templateStock;
+    if (!stock) return;
+    const form = group("form", "form",
+      n("p", `المتاحة: ${fmt.format(stock.available)} · المحجوزة: ${fmt.format(stock.reserved)} · الإجمالي: ${fmt.format(stock.total)}`),
+      input("عدد النسخ الإضافية", "quantity", "10", {type: "number", min: "1", max: "100", step: "1", required: true})
+    );
+    openDialog("مخزون قالب سينامون فليفر v1",
+      bindSave(form, "إضافة نسخ", () => rpc("ml_template_inventory", {
+        p_add: Number(formValue(form, "quantity"))
+      }), "تمت إضافة نسخ القالب."));
+  }
+
   function identityForm(store) {
     const awaitingDomain = autoDomainsAvailable && store?.status === "draft" && data.domain_jobs?.[store.id] && !usesSharedMenu(store);
     const form = group("form", "form", group("div", "form-grid",
@@ -546,7 +565,12 @@
       ...(store ? [picker("حالة النشر", "status", store.status, states, Boolean(store.legacy || awaitingDomain))] : [])
     ), n("p", "تختار الخصائص بشكل مستقل من تبويب الخصائص بعد الحفظ.", "subtle"));
     if (!store?.legacy) form.append(n("p","يقفل المنيو مع بداية التاريخ المحدد بتوقيت السعودية. اترك الخانة فارغة للإتاحة دون موعد إيقاف.","subtle"));
+    const assignment = data.templateStock?.assignments?.[store?.id];
+    if (assignment) form.append(n("p", "نسخة القالب: cinnamon-" + String(assignment.slot).padStart(2, "0") + " · v1", "subtle"));
     if (!store) {
+      if (data.templateStock) {
+        form.append(n("p", `النسخ المتبقية: ${fmt.format(data.templateStock.available)}. تُحجز نسخة تلقائيًا عند الحفظ.`, "subtle"));
+      }
       form.firstElementChild.append(input("بريد مالك المنشأة", "owner_email", session?.user?.email || "",
         {type:"email",required:true,dir:"ltr"}));
       const slugField = form.elements.namedItem("slug");
@@ -919,7 +943,11 @@
         }
       }
     }
-    return group("div", "", heading(store.name, kinds[store.kind], actions), nav, content);
+    const assignment = data.templateStock?.assignments?.[store.id];
+    const subtitle = assignment
+      ? kinds[store.kind] + " · cinnamon-" + String(assignment.slot).padStart(2, "0") + " · v1"
+      : kinds[store.kind];
+    return group("div", "", heading(store.name, subtitle, actions), nav, content);
   }
 
   function render() {
@@ -933,6 +961,12 @@
     }
     $("nav-access").hidden = !data.admin;
     $("add-store").hidden = !data.admin;
+    const stockButton = $("template-stock");
+    stockButton.hidden = !data.admin;
+    stockButton.disabled = !data.templateStock;
+    stockButton.textContent = data.templateStock
+      ? "نسخ القالب المتبقية: " + fmt.format(data.templateStock.available)
+      : "مخزون القالب غير متاح";
     $("account-role").textContent = data.admin ? "مدير المنصة" : "حساب منشأة";
     $("account-email").textContent = session.user?.email || "";
     $("breadcrumb").textContent = store ? "المنشآت / " + store.name : names[page];
@@ -1015,7 +1049,12 @@
     const item = event.target.closest("[data-page]");
     if (item) show(item.dataset.page);
   });
-  $("add-store").addEventListener("click", () => { if (data.admin) openDialog("إضافة منشأة", identityForm(null)); });
+  $("template-stock").addEventListener("click", showTemplateStock);
+  $("add-store").addEventListener("click", () => {
+    if (!data.admin) return;
+    if (data.templateStock?.available === 0) showTemplateStock();
+    else openDialog("إضافة منشأة", identityForm(null));
+  });
   window.addEventListener("popstate", render);
   $("auth-switch").addEventListener("click", authMode);
   $("login").addEventListener("submit", async event => {

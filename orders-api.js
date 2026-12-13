@@ -311,6 +311,18 @@
       });
       const calculated = priced.reduce((sum, item) => sum + CFOptions.lineTotal(item), 0);
       if (calculated !== total) throw Error("CF_ORDER_PRICE_CHANGED");
+      if (details.phone) {
+        const today = CFMenuGrowth.siteDay(Date.now());
+        for (const product of menu.products.filter(p => p.daily_limit)) {
+          const inCart = priced.filter(i => i.product_id === product.id).reduce((n,i) => n+i.quantity,0);
+          if (!inCart) continue;
+          const already = orders.filter(o => o.phone === details.phone && o.status !== "cancelled" &&
+            CFMenuGrowth.siteDay(Date.parse(o.created_at)) === today)
+            .flatMap(o => o.items).filter(i => i.product_id === product.id)
+            .reduce((n,i) => n+i.quantity,0);
+          if (already+inCart > product.daily_limit) throw Error("CF_DAILY_PRODUCT_LIMIT");
+        }
+      }
       const couponDiscount = coupon ? await CFPremium.quoteCoupon(coupon.code, priced) : 0;
       if (coupon && (!couponDiscount || couponDiscount !== coupon.discount)) throw Error("CF_COUPON_CHANGED");
       const payable = total - couponDiscount;

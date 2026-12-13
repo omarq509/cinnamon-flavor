@@ -12,7 +12,7 @@
   <script defer src="../config.js"></script>
   <script defer src="../vendor/supabase.js"></script>
   <script defer src="../vendor/qrcode-generator.js"></script>
-  <script defer src="platform.js?v=9"></script>
+  <script defer src="platform.js?v=template-v1"></script>
 </head>
 <body>
   <section id="auth" class="auth" hidden>
@@ -50,7 +50,10 @@
     <main class="main">
       <header class="topbar">
         <p id="breadcrumb"></p>
-        <button id="add-store" class="button primary" type="button" hidden>+ إضافة منشأة</button>
+        <div class="actions">
+          <button id="template-stock" class="button" type="button" hidden></button>
+          <button id="add-store" class="button primary" type="button" hidden>+ إضافة منشأة</button>
+        </div>
       </header>
       <div class="main-inner">
         <p class="notice" id="status" role="status" hidden></p>

@@ -57,7 +57,7 @@ async function getTenant(slug, env, fetchImpl) {
   return tenant;
 }
 
-export function createWorker({files, assetOrigin, fetchImpl = fetch}) {
+export function createWorker({files, releases = {}, assetOrigin, fetchImpl = fetch}) {
   return {
     async fetch(request, env) {
       const url = new URL(request.url);
@@ -91,6 +91,12 @@ export function createWorker({files, assetOrigin, fetchImpl = fetch}) {
         }
         const headers = htmlHeaders(env);
         if (request.method === "HEAD") return new Response(null, {headers});
+        if (tenant.templateRelease) {
+          const release = Object.hasOwn(releases, tenant.templateRelease) && releases[tenant.templateRelease];
+          if (!release || !Object.hasOwn(release, shell)) return reply("تعذّر تحميل نسخة القالب.", 503);
+          headers["X-Menu-Template"] = tenant.templateRelease;
+          return new Response(release[shell], {headers});
+        }
         if (Object.hasOwn(files, shell)) return new Response(files[shell], {headers});
         if (!assetOrigin) return reply("تعذّر تحميل واجهة المنيو.", 502);
         try {
@@ -105,12 +111,19 @@ export function createWorker({files, assetOrigin, fetchImpl = fetch}) {
         return reply("الملف غير متاح.", 404);
       }
       const headers = {...securityHeaders, "Content-Type": contentTypes[extension], "Cache-Control": "public, max-age=300"};
-      if (Object.hasOwn(files, path)) {
-        const value = files[path];
+      const requestedRelease = url.searchParams.get("template");
+      let sourceFiles = files;
+      if (requestedRelease) {
+        if (!Object.hasOwn(releases, requestedRelease)) return reply("نسخة القالب غير متاحة.", 404);
+        sourceFiles = releases[requestedRelease];
+        headers["Cache-Control"] = "public, max-age=31536000, immutable";
+      }
+      if (Object.hasOwn(sourceFiles, path)) {
+        const value = sourceFiles[path];
         const body = typeof value === "string" ? value : Uint8Array.from(atob(value.base64), c => c.charCodeAt(0));
         return new Response(request.method === "HEAD" ? null : body, {headers});
       }
-      if (!assetOrigin) return reply("الملف غير متاح.", 404);
+      if (requestedRelease || !assetOrigin) return reply("الملف غير متاح.", 404);
       try {
         const asset = await fetchImpl(assetOrigin + path, {method: request.method, redirect: "error"});
         if (!asset.ok) return reply("الملف غير متاح.", asset.status === 404 ? 404 : 502);

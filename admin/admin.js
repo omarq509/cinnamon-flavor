@@ -558,6 +558,9 @@
     $("product-dialog-title").textContent=p?"تعديل المنتج":"إضافة منتج";
     categoryOptions($("product-category"),false,p?.category_id||$("category-filter").value||data.categories[0]?.id);
     $("product-note").value=p?.note||"";
+    const dailyLimitField = $("product-daily-limit");
+    dailyLimitField.value = p?.daily_limit ?? "";
+    dailyLimitField.disabled = dailyLimitField.closest("label").hidden = currentUser?.role !== "owner";
     $("product-groups").replaceChildren(...data.groups.map(group => {
       const label = make("label", "crop-checkbox");
       const input = make("input");
@@ -650,6 +653,8 @@
         }
       }
       const note=$("product-note").value.trim();
+      const daily_limit=$("product-daily-limit").value ? $("product-daily-limit").valueAsNumber : null;
+      if (daily_limit!==null && (!Number.isInteger(daily_limit)||daily_limit<1||daily_limit>1000)) throw Error("اكتب حدًا يوميًا من 1 إلى 1000 أو اتركه فارغًا.");
       if([...note].length>250)throw Error("الملاحظة يجب ألا تتجاوز 250 حرفًا.");
       const option_group_ids = new FormData(e.target).getAll("option_group_id");
       if (option_group_ids.length > 20) throw Error("الحد الأعلى ٢٠ مجموعة خيارات للمنتج.");
@@ -664,6 +669,7 @@
       if (offer_limit !== null && (!Number.isInteger(offer_limit) || offer_limit<1 || offer_limit>100000)) throw Error("اكتب حد كمية العرض من ١ إلى ١٠٠٬٠٠٠.");
       const values = {};
       if (has("products")) Object.assign(values,{name,price,position,note:note||null,category_id:$("product-category").value,visible:$("product-visible").checked,image});
+      if (currentUser?.role === "owner") values.daily_limit = daily_limit;
       if (has("offers")) Object.assign(values,{offer_price,offer_limit,show_offer_remaining:showOfferRemaining.checked,offer_start:start,
         offer_end:end,offer_days:days.length?days:null,offer_from:from,offer_through:through});
       if (has("options")) values.option_group_ids=option_group_ids;
