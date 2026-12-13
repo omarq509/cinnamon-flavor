@@ -8,7 +8,7 @@
 <meta property="og:title" content="منيو لك | منيو وطلبات لكل طاولة">
 <meta property="og:description" content="جرّب طلبًا من طاولة، واستكشف الولاء والعروض ولوحة التحكم. 65 ريال بدل 89 ريال.">
 <title>منيو لك | منيو وطلبات لكل طاولة</title>
-<link rel="stylesheet" href="/styles.css?v=studio-2">
+<link rel="stylesheet" href="/styles.css?v=studio-3">
 <script src="/app.js?v=studio-2" defer></script>
 </head>
 <body>
@@ -72,6 +72,9 @@
 
   <section id="features" class="container section" aria-labelledby="features-title">
     <header class="section-head"><p class="eyebrow"><span></span> استكشف منيو لك</p><h2 id="features-title">اكتشف وش يقدر يسوي منيو لك</h2><p>ابحث عن ميزة، أو تصفّح حسب احتياج مقهاك.</p></header>
+    <div class="showcase-window feature-window">
+    <div class="studio-header"><span><i></i> دليل المزايا</span></div>
+    <div class="feature-window-body">
     <div class="catalog-toolbar">
       <label class="search-field"><svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg><input id="feature-search" type="search" placeholder="ابحث: ولاء، كوبونات، طاولات…" aria-label="البحث في المزايا" autocomplete="off"></label>
       <div class="filters" aria-label="تصنيف المزايا">
@@ -85,6 +88,8 @@
     <div id="feature-grid" class="feature-grid"></div>
     <div id="feature-empty" class="empty" hidden><p>ما لقينا ميزة بهذا البحث. جرّب «طلبات» أو «ولاء».</p><button id="reset-search" class="button secondary" type="button">عرض كل المزايا</button></div>
     <noscript><p>المزايا: رموز الطاولات، الطلب الإلكتروني، الولاء، العروض، الكوبونات، إدارة الأصناف، خيارات المنتج والتقارير.</p></noscript>
+    </div>
+    </div>
   </section>
 
   <section id="demo" class="demo-section" aria-labelledby="demo-title">
@@ -93,7 +98,9 @@
         <div class="demo-tabs" role="group" aria-label="عرض التجربة"><button data-demo="order" aria-pressed="true" type="button">طلبات الطاولات</button><button data-demo="loyalty" aria-pressed="false" type="button">نقاط الولاء</button></div>
         <small>هذه محاكاة في الصفحة. ما ترسل طلبًا حقيقيًا.</small>
       </div>
-      <div class="demo-card">
+      <div class="demo-card showcase-window">
+        <div class="studio-header"><span><i></i> نافذة التجربة</span><span class="studio-safe">محاكاة</span></div>
+        <div class="demo-card-body">
         <div id="order-demo">
           <div class="demo-panel-head"><strong>طلب من الطاولة</strong><label>رقم الطاولة <select id="demo-table"><option>2</option><option>7</option><option selected>12</option><option>15</option></select></label></div>
           <div class="demo-product"><span class="demo-product-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h12v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM16 9h2a2 2 0 1 1 0 4h-2M3 20h17M8 3v2m4-2v2"/></svg></span><div><strong>قهوة اليوم</strong><small>12 ريال للكوب</small></div><div class="stepper"><button type="button" id="qty-plus" aria-label="إضافة كوب">+</button><output id="demo-qty" aria-live="polite">1</output><button type="button" id="qty-minus" aria-label="إنقاص كوب" disabled>−</button></div></div>
@@ -106,12 +113,16 @@
           <button class="button secondary" id="demo-award" type="button">محاكاة طلب تم تسليمه</button>
           <div class="demo-result" id="demo-loyalty-result" role="status" hidden></div>
         </div>
+        </div>
       </div>
     </div>
   </section>
 
   <section id="offer" class="container section">
-    <div class="offer"><div><p class="eyebrow"><span></span> سعر منيو لك</p><h2>65 <small>ريال</small></h2><p>السعر السابق <del>89 ريال</del></p></div><div class="offer-action"><a href="#demo" class="button primary">جرّب النظام</a><a href="#features" class="offer-link">شاهد ما يشمله السعر</a></div></div>
+    <div class="showcase-window">
+      <div class="studio-header"><span><i></i> سعر منيو لك</span></div>
+      <div class="offer"><div><h2>65 <small>ريال</small></h2><p>السعر السابق <del>89 ريال</del></p></div><div class="offer-action"><a href="#demo" class="button primary">جرّب النظام</a><a href="#features" class="offer-link">شاهد ما يشمله السعر</a></div></div>
+    </div>
   </section>
 </main>
 <footer class="site-footer"><div class="container"><a class="brand" href="/">منيولك</a><span>منيو إلكتروني للمقاهي والمطاعم</span></div></footer>
