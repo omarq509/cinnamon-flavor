@@ -564,12 +564,10 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 }
 .footer-whatsapp[hidden] { display: none; }
 
-.loyalty-entry { margin-block: 1rem; display: flex; justify-content: flex-end }
 .cart-loyalty { margin-block-start: 1rem }
 .cart-loyalty-choice { display: flex; align-items: center; gap: .5rem; margin-block-start: .5rem; font-size: .9rem }
 .cart-loyalty-choice input { accent-color: var(--green) }
 
-#quick-loyalty { align-items: center; gap: .75rem; flex-wrap: wrap }
 
 .account-header { display: flex; align-items: center; gap: .75rem }
 .account-button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid #ffffff55; border-radius: 50%; color: #fff; background: #ffffff12; flex: none }
@@ -776,8 +774,20 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 .table-qr-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(155px,1fr)); gap:18px; margin-block-start:18px }
 .table-qr-card { display:grid; justify-items:center; gap:8px; padding:16px 8px; background:var(--white); border:1px solid var(--line); border-radius:16px }
 .table-qr-card h3 { margin:8px 0 0; font-size:1rem }
-.qr-table-top { position:relative; display:grid; place-items:center; width:min(100%,148px); aspect-ratio:1; margin:14px 0 2px; background:#e9dac5; border:2px solid #baa27f; border-radius:20px; box-shadow:inset 0 0 0 4px #f5e9d7 }
-.qr-table-top::before, .qr-table-top::after { content:""; position:absolute; width:34px; height:10px; left:50%; transform:translateX(-50%); background:#806348; border:1px solid #70543d; border-radius:5px }
-.qr-table-top::before { top:-13px }
-.qr-table-top::after { bottom:-13px }
-.qr-table-top canvas { display:block; width:78%; height:auto; image-rendering:pixelated }
+.qr-table-top { position:relative; display:grid; place-items:center; width:min(calc(100% - 34px),142px); aspect-ratio:1; margin:16px 14px; border:1px solid #b99470; border-radius:15px; background:repeating-linear-gradient(8deg,#e4bd93 0 12px,#e7c39d 12px 25px); box-shadow:inset 0 0 0 3px #f5debf,0 3px 4px #684d3325 }
+.qr-table-chairs { position:absolute; display:flex; gap:9px; pointer-events:none }
+.qr-table-chairs i { display:block; width:24px; height:12px; background:#5f7965; border:1px solid #424f3c; border-radius:5px; box-shadow:inset 0 0 0 2px #8d9a7b }
+.qr-table-chairs.north { top:-15px; left:50%; transform:translateX(-50%) }
+.qr-table-chairs.south { bottom:-15px; left:50%; transform:translateX(-50%) }
+.qr-table-chairs.east,.qr-table-chairs.west { flex-direction:column; top:50%; transform:translateY(-50%) }
+.qr-table-chairs.east { right:-15px }
+.qr-table-chairs.west { left:-15px }
+.qr-table-chairs.east i,.qr-table-chairs.west i { width:12px; height:24px }
+.qr-table-top canvas { display:block; width:71%; height:auto; image-rendering:pixelated; border-radius:3px; box-shadow:0 1px 5px #503d2c3c }
+.account-drawer .dialog-head { border-bottom:1px solid var(--line); padding-bottom:.65rem; margin-bottom:1rem }
+.account-drawer .account-balance-card { padding:1.15rem; background:linear-gradient(135deg,#e5eee3,#f3f6ee); border:1px solid #dfe7d9; border-radius:18px }
+.account-drawer .account-balance-card > strong { font-size:clamp(1.7rem,7vw,2.25rem) }
+.account-drawer .account-favorites { margin-block-start:1rem; border:1px solid var(--line); border-radius:14px; padding:.75rem 1rem }
+.account-drawer .account-favorites h3 { margin-block-start:0 }
+.account-drawer .account-favorites li + li { border-top:1px solid var(--line) }
+.account-signout { margin-block-start:1rem; width:100% }

@@ -65,8 +65,6 @@
     const quickEnabled = settings.enabled && !settings.selfService;
     open.hidden = false;
     open.setAttribute("aria-controls", settings.enabled && settings.selfService ? "loyalty-dialog" : "quick-loyalty-dialog");
-    byId("quick-loyalty").hidden = !quickEnabled || !hasBalance;
-    byId("quick-loyalty-balance").textContent = hasBalance ? "رصيدك " + formatNumber.format(balance) + " نقطة" : "";
     const hasProfile = Boolean(remembered?.phone && remembered?.name);
     byId("quick-loyalty-profile").hidden = !hasProfile || editing;
     byId("quick-loyalty-form").hidden = hasProfile && !editing;

@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#253722">
 <title>لوحة إدارة سينامون فليفر</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../style.css?build=cinnamon-table-qr-1">
+<link rel="stylesheet" href="../style.css?build=account-tables-2">
 <link rel="stylesheet" href="dashboard.css?build=coupon-dashboard-1">
 <script defer src="../config.js"></script>
 <script defer src="../vendor/supabase.js"></script>
@@ -23,7 +23,7 @@
 <script defer src="../loyalty.js?build=dashboard-expansion-1"></script>
 <script defer src="../menu-growth.js?build=cinnamon-table-qr-1"></script>
 <script defer src="../vendor/qrcode-generator.js"></script>
-<script defer src="growth-admin.js?build=cinnamon-table-qr-1"></script>
+<script defer src="growth-admin.js?build=account-tables-2"></script>
 <script defer src="campaigns-admin.js?build=menu-loyalty-rates-1"></script>
 <script defer src="../menu-management.js?build=menu-premium-1"></script>
 <script defer src="management-admin.js?build=menu-premium-1"></script>
@@ -90,6 +90,7 @@
         <button type="button" class="dashboard-tile" data-manager-view="menu-weekly-panel" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10zM13 3v6a1 1 0 0 0 1 1h6M8 17v-2m4 2v-4m4 4v-5"/></svg><span>التقرير الأسبوعي</span></button>
         <button type="button" class="dashboard-tile" data-manager-view="menu-performance-panel" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h11v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zm11 1h1a2 2 0 1 1 0 4h-1M2 20h13m3 0v-3m3 3v-7M6 8c2-1-2-2 0-4m4 4c2-1-2-2 0-4"/></svg><span>أداء الأصناف</span></button>
         <button type="button" class="dashboard-tile" data-manager-view="menu-audit-panel" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6M2 7h4m-4 5h4m-4 5h4m3-10h7m-7 4h5"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2h2"/></svg><span>سجل التعديلات</span></button>
+        <button type="button" class="dashboard-tile" data-manager-view="table-qr-page" data-owner-tab hidden><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 3h4m-4 18h4M3 10v4m18-4v4"/></svg><span>الطاولات</span></button>
         <button type="button" class="dashboard-tile" data-manager-view="staff-panel"><svg class="manager-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2m2-16a3 3 0 0 1 0 6m1 4a4 4 0 0 1 3 4v2"/></svg><span>الموظفين</span></button>
       </nav>
       <section class="dashboard-group" aria-labelledby="dashboard-settings-heading" data-owner-tab hidden>
@@ -464,9 +465,8 @@ FLAVOR</span></div>
   <button type="button" id="more-menu-audit" class="btn btn-secondary" hidden>تحميل المزيد</button>
 </section>
 <section id="menu-sources-panel" class="panel" hidden>
-  <div id="source-overview">
   <div class="panel-title records-heading"><h1>رموز QR للمنيو</h1></div>
-  <button type="button" id="table-qr-open" class="btn btn-primary">الطاولات</button>
+  <button type="button" id="table-qr-open" class="btn btn-primary" data-manager-view="table-qr-page">الطاولات</button>
   <p class="subtle">خصص رمزًا لكل طاولة، أو أنشئ رمزًا للكاونتر والأماكن الأخرى.</p>
   <section class="qr-settings-block" aria-labelledby="qr-create-title">
     <h2 id="qr-create-title">إنشاء رمز جديد</h2>
@@ -487,11 +487,11 @@ FLAVOR</span></div>
     <p class="field-hint">تُحسب زيارة واحدة يوميًا لكل متصفح ولكل رمز. يُنسب الطلب للرمز الذي فتح منه الزبون المنيو خلال جلسة التصفح.</p>
     <p id="sources-status" role="status"></p><div id="sources-list" class="admin-list"></div>
   </section>
-  </div>
-  <section id="table-qr-page" hidden aria-labelledby="table-qr-title">
-    <div class="panel-title"><h2 id="table-qr-title" tabindex="-1">رموز الطاولات</h2><button type="button" id="table-qr-back" class="btn btn-secondary">رجوع لرموز QR</button></div>
+</section>
+<section id="table-qr-page" class="panel" hidden aria-labelledby="table-qr-title">
+    <div class="panel-title"><h2 id="table-qr-title" tabindex="-1">رموز الطاولات</h2><button type="button" id="table-qr-back" class="btn btn-secondary" data-manager-view="menu-sources-panel">رجوع لرموز QR</button></div>
     <form id="table-qr-form" class="source-toolbar">
-      <label class="field">عدد الطاولات الجديدة <input name="quantity" type="number" min="1" max="100" step="1" value="30" required></label>
+      <label class="field">عدد الطاولات الجديدة <input name="quantity" type="number" min="1" max="100" step="1" value="15" required></label>
       <button class="btn btn-primary" type="submit">إضافة الطاولات</button>
     </form>
     <p id="table-qr-status" role="status" aria-live="polite"></p>
@@ -501,7 +501,6 @@ FLAVOR</span></div>
       <span id="table-qr-page-number"></span>
       <button type="button" id="table-qr-next" class="btn btn-secondary">التالي</button>
     </div>
-  </section>
 </section>
 <section id="menu-weekly-panel" class="panel" hidden>
   <div class="panel-title"><h2>التقرير الأسبوعي</h2><div class="record-toolbar"><button type="button" id="weekly-older" class="btn btn-secondary">الأسبوع الأسبق</button><button type="button" id="weekly-newer" class="btn btn-secondary" disabled>الأسبوع الأحدث</button></div></div>

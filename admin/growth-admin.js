@@ -172,17 +172,23 @@
       status("table-qr-page-number", formatNumber.format(tablePageIndex + 1) + " / " + formatNumber.format(lastPage + 1));
       const pageRows = tables.slice(tablePageIndex * tablesPerPage, (tablePageIndex + 1) * tablesPerPage);
       tableGrid.replaceChildren(...pageRows.map(row => {
-        const name = "طاولة " + formatNumber.format(service.tableNumber(row.code));
+        const name = "طاولة رقم " + formatNumber.format(service.tableNumber(row.code));
         const table = make("article", "table-qr-card");
         const top = make("div", "qr-table-top");
         const canvas = make("canvas");
         canvas.setAttribute("aria-hidden", "true");
         paintCode(canvas,row.code,155);
+        for (const position of ["north", "east", "south", "west"]) {
+          const chairs = make("span", "qr-table-chairs " + position);
+          chairs.setAttribute("aria-hidden","true");
+          chairs.append(make("i"), make("i"));
+          top.append(chairs);
+        }
         top.append(canvas);
         const label = make("h3", "", name);
         const preview = action("فتح وتنزيل الرمز", () => showCode({...row, name}));
         preview.setAttribute("aria-label","فتح وتنزيل رمز " + name);
-        table.append(top,label,preview);
+        table.append(label,top,preview);
         return table;
       }));
       status("table-qr-status", notice || (tables.length ? formatNumber.format(tables.length) + " طاولة" : "أضف الطاولات لإنشاء رمز لكل واحدة."));
@@ -191,20 +197,6 @@
     }
   }
 
-  function showTables(show) {
-    ++tableRequest;
-    byId("source-overview").hidden = show;
-    tablePage.hidden = !show;
-    if (show) {
-      byId("table-qr-title").focus();
-      refreshTables();
-    } else {
-      byId("table-qr-open").focus();
-      refreshSources();
-    }
-  }
-  byId("table-qr-open").onclick = () => showTables(true);
-  byId("table-qr-back").onclick = () => showTables(false);
   byId("table-qr-prev").onclick = () => { tablePageIndex--; refreshTables(); };
   byId("table-qr-next").onclick = () => { tablePageIndex++; refreshTables(); };
   tableForm.onsubmit = async event => {
@@ -338,13 +330,13 @@
       tableRequest++;
       tablePageIndex = 0;
       tablePage.hidden = true;
-      byId("source-overview").hidden = false;
       tableGrid.replaceChildren();
       if (!owner && removeDialog.open) removeDialog.close();
       for (const id of ["sources-list","weekly-report"]) byId(id).replaceChildren();
     },
     select(panel) {
-      if (panel==="menu-sources-panel") tablePage.hidden ? refreshSources() : refreshTables();
+      if (panel==="menu-sources-panel") refreshSources();
+      if (panel==="table-qr-page" && owner) refreshTables();
       if (panel==="menu-weekly-panel") refreshWeekly();
     }
   };

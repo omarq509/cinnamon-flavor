@@ -181,12 +181,11 @@
   function openAccount(prefill) { return openDialog?.(prefill); }
   function bindShopper() {
     const byId = id => document.getElementById(id);
-    const entry = byId("loyalty-entry");
     const activate = () => {
       if (!shopperEnabled() || openDialog) return;
       const template = byId("loyalty-dialog-template");
       template.after(template.content.cloneNode(true));
-      openDialog = mountShopperDialog(entry, byId);
+      openDialog = mountShopperDialog(byId);
     };
     listeners.add(activate);
     activate();
@@ -194,12 +193,11 @@
     watch(true);
     return openAccount;
   }
-  function mountShopperDialog(entry, byId) {
+  function mountShopperDialog(byId) {
     const dialog = byId("loyalty-dialog");
     const phoneInput = byId("loyalty-phone"), code = byId("loyalty-code");
     const submit = byId("loyalty-submit"), signOut = byId("loyalty-signout");
     const guestForm = byId("loyalty-auth-form"), status = byId("loyalty-status");
-    const money = CF.formatPrice;
     let pendingPhone = null;
     let resendPhone = null;
     function report(message = "") {
@@ -207,12 +205,13 @@
       status.hidden = !message;
     }
     function render() {
-      entry.hidden = !shopperEnabled();
       if (!shopperEnabled() && dialog.open) dialog.close();
-      const label = wallet ? "رصيدك " + formatNumber.format(wallet.balance) + " نقطة" : "حسابي";
-      byId("loyalty-open").textContent = label;
-      byId("loyalty-wallet-label").textContent = wallet ? label : "أكّد رقم جوالك لعرض رصيدك واستخدام نقاطك.";
-      byId("loyalty-rate-display").textContent = "كل " + formatNumber.format(100) + " نقطة = " + money.format(current.rate / 100) + " ريال عند الاستبدال";
+      const showBalance = shopperEnabled() && Boolean(wallet);
+      byId("loyalty-verified-balance").hidden = !showBalance;
+      byId("loyalty-wallet-label").textContent = showBalance ? formatNumber.format(wallet.balance) + " نقطة" : "";
+      const value = byId("loyalty-wallet-value");
+      if (showBalance) value.replaceChildren(CF.priceNode(Math.floor(wallet.balance * current.rate / 100) / 100));
+      else value.replaceChildren();
       signOut.hidden = !wallet;
       guestForm.hidden = !!wallet;
       const favoritesSection = byId("loyalty-verified-favorites");
@@ -237,7 +236,6 @@
       byId("loyalty-edit-phone").hidden = true;
       submit.textContent = preview ? "دخول تجريبي" : "إرسال رمز التحقق";
     }
-    byId("loyalty-open").addEventListener("click", open);
     byId("loyalty-close").addEventListener("click", () => dialog.close());
     byId("loyalty-edit-phone").addEventListener("click", () => {
       resendPhone = pendingPhone;
