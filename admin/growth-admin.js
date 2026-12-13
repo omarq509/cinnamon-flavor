@@ -23,17 +23,21 @@
     url.searchParams.set("src",code);
     return url.href;
   }
-  function showCode(row) {
-    const canvas=byId("source-qr-canvas"), qr=qrcode(0,"M");
-    qr.addData(sourceLink(row.code)); qr.make();
-    const size=qr.getModuleCount(), scale=Math.max(6,Math.floor(405/(size+8)));
+  function paintCode(canvas, code, pixels) {
+    const qr=qrcode(0,"M");
+    qr.addData(sourceLink(code)); qr.make();
+    const size=qr.getModuleCount(), scale=Math.max(2,Math.floor(pixels/(size+8)));
     canvas.width=canvas.height=(size+8)*scale;
     const ctx=canvas.getContext("2d");
     ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
     ctx.fillStyle="#000";
     for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(qr.isDark(y,x))ctx.fillRect((x+4)*scale,(y+4)*scale,scale,scale);
+  }
+  function showCode(row) {
+    const canvas = byId("source-qr-canvas");
+    paintCode(canvas,row.code,460);
     byId("source-qr-title").textContent=row.name;
-    const download=byId("source-qr-download");download.href=canvas.toDataURL("image/png");download.download="menu-"+row.code+".png";
+    const download=byId("source-qr-download");download.href=canvas.toDataURL("image/png");download.download=service.tableNumber(row.code) ? "table-" + service.tableNumber(row.code) + ".png" : "menu-"+row.code+".png";
     byId("source-qr-dialog").showModal();
   }
   function confirmRemoval(row) {
@@ -126,8 +130,7 @@
   byId("source-kind-filter").onchange=refreshSources;
   byId("source-state").onchange=refreshSources;
   byId("source-kind").onchange=event=>{
-    byId("source-name").placeholder = event.target.value==="table" ? "طاولة ١٢"
-      : event.target.value==="counter" ? "كاونتر ٢" : "باب المقهى";
+    byId("source-name").placeholder = event.target.value==="counter" ? "كاونتر ٢" : "باب المقهى";
   };
   byId("source-form").onsubmit=async event=>{
     event.preventDefault(); if(!owner)return;
@@ -146,6 +149,79 @@
     }
     catch { error.textContent="تعذّر إنشاء الرمز. تحقق من الاسم وحاول مجددًا."; error.hidden=false; }
     finally { save.disabled=false; }
+  };
+
+  const tablePage = byId("table-qr-page");
+  const tableForm = byId("table-qr-form");
+  const tableGrid = byId("table-qr-grid");
+  const tablesPerPage = 48;
+  let tableRequest = 0, tablePageIndex = 0;
+  async function refreshTables(notice = "", showLast = false) {
+    const request = ++tableRequest;
+    status("table-qr-status", "جارٍ تحميل الطاولات…");
+    try {
+      const rows = await service.sources(7);
+      if (!owner || tablePage.hidden || tableRequest !== request) return;
+      const tables = rows.filter(row => row.active !== false && row.kind === "table" && service.tableNumber(row.code))
+        .sort((a,b) => service.tableNumber(a.code) - service.tableNumber(b.code));
+      const lastPage = Math.max(0, Math.ceil(tables.length / tablesPerPage) - 1);
+      tablePageIndex = showLast ? lastPage : Math.min(tablePageIndex, lastPage);
+      byId("table-qr-pagination").hidden = lastPage === 0;
+      byId("table-qr-prev").disabled = tablePageIndex === 0;
+      byId("table-qr-next").disabled = tablePageIndex >= lastPage;
+      status("table-qr-page-number", formatNumber.format(tablePageIndex + 1) + " / " + formatNumber.format(lastPage + 1));
+      const pageRows = tables.slice(tablePageIndex * tablesPerPage, (tablePageIndex + 1) * tablesPerPage);
+      tableGrid.replaceChildren(...pageRows.map(row => {
+        const name = "طاولة " + formatNumber.format(service.tableNumber(row.code));
+        const table = make("article", "table-qr-card");
+        const top = make("div", "qr-table-top");
+        const canvas = make("canvas");
+        canvas.setAttribute("aria-hidden", "true");
+        paintCode(canvas,row.code,155);
+        top.append(canvas);
+        const label = make("h3", "", name);
+        const preview = action("فتح وتنزيل الرمز", () => showCode({...row, name}));
+        preview.setAttribute("aria-label","فتح وتنزيل رمز " + name);
+        table.append(top,label,preview);
+        return table;
+      }));
+      status("table-qr-status", notice || (tables.length ? formatNumber.format(tables.length) + " طاولة" : "أضف الطاولات لإنشاء رمز لكل واحدة."));
+    } catch {
+      if (owner && tableRequest === request) status("table-qr-status","تعذّر تحميل الطاولات.");
+    }
+  }
+
+  function showTables(show) {
+    ++tableRequest;
+    byId("source-overview").hidden = show;
+    tablePage.hidden = !show;
+    if (show) {
+      byId("table-qr-title").focus();
+      refreshTables();
+    } else {
+      byId("table-qr-open").focus();
+      refreshSources();
+    }
+  }
+  byId("table-qr-open").onclick = () => showTables(true);
+  byId("table-qr-back").onclick = () => showTables(false);
+  byId("table-qr-prev").onclick = () => { tablePageIndex--; refreshTables(); };
+  byId("table-qr-next").onclick = () => { tablePageIndex++; refreshTables(); };
+  tableForm.onsubmit = async event => {
+    event.preventDefault();
+    const submit = tableForm.querySelector("button");
+    if (!owner || submit.disabled) return;
+    submit.disabled = true;
+    const quantity = tableForm.elements.quantity.valueAsNumber;
+    status("table-qr-status", "جارٍ إنشاء الرموز…");
+    try {
+      const count = await service.addTables(quantity);
+      if (!owner || tablePage.hidden) return;
+      await refreshTables("تمت إضافة " + formatNumber.format(count) + " طاولة.", true);
+    } catch (error) {
+      status("table-qr-status", error.message?.includes("CF_TABLE_QR_LIMIT")
+        ? "وصلت إلى الحد الأقصى لترقيم الطاولات (999)." : "تعذّر إنشاء الرموز. حاول مرة أخرى.");
+    } finally { submit.disabled = false; }
   };
 
   function weeklySection(title) {
@@ -259,11 +335,16 @@
       owner=value;
       sourceRequest++;
       weekRequest++;
+      tableRequest++;
+      tablePageIndex = 0;
+      tablePage.hidden = true;
+      byId("source-overview").hidden = false;
+      tableGrid.replaceChildren();
       if (!owner && removeDialog.open) removeDialog.close();
       for (const id of ["sources-list","weekly-report"]) byId(id).replaceChildren();
     },
     select(panel) {
-      if (panel==="menu-sources-panel") refreshSources();
+      if (panel==="menu-sources-panel") tablePage.hidden ? refreshSources() : refreshTables();
       if (panel==="menu-weekly-panel") refreshWeekly();
     }
   };
