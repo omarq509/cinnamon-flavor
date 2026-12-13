@@ -185,6 +185,7 @@
       if (!shopperEnabled() || openDialog) return;
       const template = byId("loyalty-dialog-template");
       template.after(template.content.cloneNode(true));
+      window.CFMenuTheme?.refresh();
       openDialog = mountShopperDialog(byId);
     };
     listeners.add(activate);

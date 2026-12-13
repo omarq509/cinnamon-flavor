@@ -791,3 +791,34 @@ div.preview-banner { display: flex; align-items: center; flex-wrap: wrap; justif
 .account-drawer .account-favorites h3 { margin-block-start:0 }
 .account-drawer .account-favorites li + li { border-top:1px solid var(--line) }
 .account-signout { margin-block-start:1rem; width:100% }
+
+.account-appearance { display:flex; align-items:center; justify-content:space-between; gap:.75rem; margin-block-start:1rem; padding-block:.8rem; border-block-start:1px solid var(--line) }
+.account-theme-toggle { display:grid; place-items:center; width:44px; height:44px; padding:0; border:1px solid var(--line); border-radius:12px; background:#edf0e7; color:var(--green) }
+.account-theme-toggle svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; pointer-events:none }
+.account-theme-toggle .theme-sun,[data-menu-theme="dark"] .account-theme-toggle .theme-moon { display:none }
+[data-menu-theme="dark"] .account-theme-toggle .theme-sun { display:block }
+
+[data-menu-theme="dark"] { color-scheme:dark; background:#131b15 }
+[data-menu-theme="dark"] .guest {
+  --bg:#131b15; --white:#202a22; --ink:#f2f1e7; --muted:#b5c2b0;
+  --green:#bdd9b4; --olive:#8fa788; --line:#415346; --dark-raised:#2b392c;
+  --on-green:#17271a; color:var(--ink); color-scheme:dark;
+}
+[data-menu-theme="dark"] .guest .top { background:#1b2a1f; color:#eef4e8 }
+[data-menu-theme="dark"] .guest .nav-wrap { background:#131b15f5 }
+[data-menu-theme="dark"] .guest :is(.intro,.intro-art>span,.tab:hover:not(.selected),.product-photo,.cart-pickup-panel,.order-total,.qty-button,.btn-secondary,.account-theme-toggle,.order-methods label,.order-methods label:has(input:checked),.order-dialog .dialog-head button:hover) {
+  background:var(--dark-raised); color:var(--green); border-color:var(--line);
+}
+[data-menu-theme="dark"] .guest .order-methods label:has(input:checked) { border-color:var(--olive) }
+[data-menu-theme="dark"] .guest :is(.field input,.field select,.field textarea) {
+  background:#172219; color:var(--ink); border-color:var(--line);
+}
+[data-menu-theme="dark"] .guest .account-drawer .account-balance-card {
+  background:linear-gradient(135deg,#2e4030,#263529); border-color:var(--line);
+}
+[data-menu-theme="dark"] .guest .account-value { border-color:var(--line) }
+[data-menu-theme="dark"] .guest :is(.error,.small-note) { background:#3c2823; border-color:#725247; color:#ffd9ce }
+[data-menu-theme="dark"] .guest :is(.offer-badge,.offer-remaining) { background:#473826; color:#ffe6be }
+[data-menu-theme="dark"] .guest .price img { filter:brightness(0) invert(.87) sepia(.22) }
+[data-menu-theme="dark"] .guest :is(.floating-items,.order-crop-name,.field-hint) { color:var(--muted) }
+[data-menu-theme="dark"] .guest .tab:not(.selected) { border-color:var(--line) }

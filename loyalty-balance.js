@@ -150,17 +150,6 @@
       const bounds = dialog.getBoundingClientRect();
       if (event.clientX > bounds.right || event.clientX < bounds.left) dialog.close();
     });
-    byId("quick-loyalty-forget").addEventListener("click", () => {
-      ++revision;
-      const phone = remembered?.phone;
-      saveOrders(storedOrders().filter(order => order.phone !== phone));
-      remembered = null;
-      balance = null;
-      writeStored(null);
-      fillForm();
-      render();
-      nameInput.focus();
-    });
     window.addEventListener("storage", event => { if (event.key === ordersKey) render(); });
     byId("quick-loyalty-form").addEventListener("submit", async event => {
       event.preventDefault();

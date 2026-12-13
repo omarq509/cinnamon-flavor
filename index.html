@@ -10,7 +10,8 @@
 <meta property="og:description" content="تصفح قائمة المشروبات والحلى وأسعارها.">
 <title>سينامون فليفر | قائمة الطعام</title>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?build=account-tables-2">
+<script src="menu-theme.js?build=theme-1"></script>
+<link rel="stylesheet" href="style.css?build=theme-1">
 <script defer src="config.js"></script>
 <script defer src="vendor/supabase.js"></script>
 <script defer src="menu-data.js"></script>
@@ -20,8 +21,8 @@
 <script defer src="options.js?build=dashboard-expansion-1"></script>
 <script defer src="orders-core.js?build=cinnamon-table-qr-1"></script>
 <script defer src="orders-api.js?build=account-colors-limits-1"></script>
-<script defer src="loyalty.js?build=account-tables-2"></script>
-<script defer src="loyalty-balance.js?build=account-tables-2"></script>
+<script defer src="loyalty.js?build=theme-1"></script>
+<script defer src="loyalty-balance.js?build=theme-1"></script>
 <script defer src="menu-growth.js?build=cinnamon-table-qr-1"></script>
 <script defer src="menu-management.js?build=statistics-reset-1"></script>
 <script defer src="premium.js?build=checkout-verify-customers-1"></script>
@@ -197,7 +198,6 @@ FLAVOR</span></a><div class="account-header">
     </section>
     <div class="account-actions">
       <button id="quick-loyalty-edit" type="button" class="btn btn-secondary">تعديل البيانات</button>
-      <button id="quick-loyalty-forget" type="button" class="btn btn-secondary">إزالة البيانات من الجهاز</button>
     </div>
   </div>
   <form id="quick-loyalty-form">
@@ -206,6 +206,13 @@ FLAVOR</span></a><div class="account-header">
     <button id="quick-loyalty-submit" type="submit" class="btn btn-primary">عرض الرصيد</button>
     <button id="quick-loyalty-cancel-edit" type="button" class="btn btn-secondary" hidden>رجوع</button>
   </form>
+  <div class="account-appearance">
+    <span>مظهر المنيو</span>
+    <button type="button" class="account-theme-toggle" data-theme-toggle aria-label="الوضع الداكن" aria-pressed="false">
+      <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A8.5 8.5 0 0 1 9 4 8.5 8.5 0 1 0 20 15Z"/></svg>
+      <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
+    </button>
+  </div>
   <p id="quick-loyalty-message" class="error" role="alert" hidden></p>
 </dialog>
 <template id="loyalty-dialog-template">
@@ -229,6 +236,13 @@ FLAVOR</span></a><div class="account-header">
     <ol id="loyalty-verified-favorites-list"></ol>
   </section>
   <button type="button" id="loyalty-signout" class="btn btn-secondary account-signout" hidden>تسجيل الخروج</button>
+  <div class="account-appearance">
+    <span>مظهر المنيو</span>
+    <button type="button" class="account-theme-toggle" data-theme-toggle aria-label="الوضع الداكن" aria-pressed="false">
+      <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A8.5 8.5 0 0 1 9 4 8.5 8.5 0 1 0 20 15Z"/></svg>
+      <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
+    </button>
+  </div>
   <p id="loyalty-status" class="error" role="alert" hidden></p>
 </dialog>
 </template>
