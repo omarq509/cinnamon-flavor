@@ -93,3 +93,14 @@ button { cursor:pointer }
   :root { scroll-behavior:auto }
   .feature-card { transition:none }
 }
+
+.contact { display:grid;grid-template-columns:1fr 1.12fr;align-items:center;gap:clamp(14px,4vw,34px);background:#eaf1e8;border:1px solid var(--line);border-radius:19px;padding:clamp(16px,3vw,28px);margin-block:0 32px }
+.contact h2 { margin:0;font-size:clamp(1.25rem,3vw,1.7rem);line-height:1.4 }
+.contact p:not(.eyebrow) { margin:5px 0 0;font-size:.86rem;color:var(--muted) }
+.contact-links { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;font-style:normal }
+.contact-links a { display:flex;align-items:center;gap:8px;min-width:0;padding:9px;background:var(--paper);border:1px solid var(--line);border-radius:11px;font-size:.78rem }
+.contact-links a:hover { background:#f8fcf7;border-color:#89ae92 }
+.contact-links a>span:last-child { min-width:0 }
+.contact-links bdi { display:block;color:var(--muted);overflow-wrap:anywhere }
+@media(max-width:760px) { .contact { grid-template-columns:1fr } }
+@media(max-width:470px) { .contact-links { grid-template-columns:1fr } }
