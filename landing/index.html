@@ -3,128 +3,59 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0e1814">
-<meta name="description" content="منيو لك للمقاهي والمطاعم. منيو إلكتروني، رمز QR لكل طاولة، طلبات، كوبونات ونقاط ولاء في لوحة واحدة.">
-<meta property="og:title" content="منيو لك | منيو وطلبات لكل طاولة">
-<meta property="og:description" content="جرّب طلبًا من طاولة، واستكشف الولاء والعروض ولوحة التحكم. 65 ريال بدل 89 ريال.">
-<title>منيو لك | منيو وطلبات لكل طاولة</title>
-<link rel="stylesheet" href="/styles.css?v=studio-3">
-<script src="/app.js?v=studio-2" defer></script>
+<meta name="theme-color" content="#f5f5ef">
+<meta name="description" content="شرح مزايا منيو لك لأصحاب المقاهي والمطاعم. استعرض الطاولات والطلبات والولاء وطريقة إدارة المنيو من لوحة واحدة.">
+<meta property="og:title" content="منيو لك | تعرّف على لوحة التحكم">
+<meta property="og:description" content="استكشف مزايا الطاولات والطلبات والموظفين والتقارير من خلال معاينة توضيحية للوحة التحكم.">
+<title>منيو لك | تعرّف على لوحة التحكم</title>
+<link rel="stylesheet" href="/styles.css?v=cinnamon-1">
+<script src="/app.js?v=cinnamon-1" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">تجاوز إلى المحتوى</a>
 <header class="site-header">
   <div class="container header-inner">
-    <a class="brand" href="/" aria-label="منيو لك، الرئيسية"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>منيو<span class="brand-light">لك</span></span></a>
-    <a class="header-explore" href="#features" data-focus-search>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
-      <span>ابحث عن ميزة</span>
-    </a>
+    <a class="brand" href="/" aria-label="منيو لك، الرئيسية"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>منيو لك</a>
+    <a class="header-link" href="#dashboard">استعرض لوحة التحكم</a>
   </div>
 </header>
-<main id="main">
-  <section class="hero-stage" aria-labelledby="hero-title">
-    <div class="container hero">
-      <div class="hero-copy">
-        <p class="eyebrow"><span></span> منيو لك للمقاهي والمطاعم</p>
-        <h1 id="hero-title">من أول مسح.<br><em>إلى آخر رشفة.</em></h1>
-        <p class="hero-description">الضيف يطلب من رمز الطاولة، والموظف يستلم الطلب برقمها. وأنت تدير الأصناف والعروض ونقاط الولاء من لوحة واحدة.</p>
-        <div class="hero-actions"><a class="button primary" href="#studio">شغّل تجربة الطلب</a><a class="button hero-secondary" href="#features">استكشف النظام</a></div>
-        <a class="hero-price" href="#offer"><span class="price-dot"></span><strong>65 ريال</strong><del>89 ريال</del></a>
-      </div>
-
-      <section id="studio" class="studio" aria-label="محاكاة مباشرة لطلب طاولة">
-        <header class="studio-header">
-          <span><i></i> تجربة الطلب</span>
-          <span class="studio-safe">محاكاة · بدون طلب حقيقي</span>
-        </header>
-        <div class="studio-body">
-          <div class="studio-lane">
-            <p class="studio-label">عند الضيف</p>
-            <label for="studio-seat">اختَر طاولة</label>
-            <select id="studio-seat"><option>2</option><option>7</option><option selected>12</option><option>15</option></select>
-            <div class="studio-item"><span class="studio-item-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM16 9h2a2 2 0 1 1 0 4h-2M3 20h17M8 3v2m4-2v2"/></svg></span><div><strong>قهوة اليوم</strong><small>12 ريال</small></div></div>
-            <button type="button" id="studio-send">إرسال طلب تجريبي</button>
-          </div>
-          <div class="studio-lane studio-desk">
-            <p class="studio-label">عند الموظف</p>
-            <div id="studio-empty" class="studio-empty">
-              <span class="studio-signal" aria-hidden="true"></span><span>بانتظار أول طلب</span>
-            </div>
-            <div id="studio-ticket" class="studio-ticket" hidden>
-              <span class="studio-ticket-label" id="studio-state">طلب جديد</span>
-              <strong id="studio-ticket-seat"></strong>
-              <span>قهوة اليوم · 12 ريال</span>
-              <button type="button" id="studio-deliver">تم التسليم</button>
-            </div>
-            <p id="studio-status" class="sr-only" role="status"></p>
-          </div>
-        </div>
-      </section>
-    </div>
+<main id="main" class="container">
+  <section class="intro" aria-labelledby="intro-title">
+    <p class="eyebrow">للمقاهي والمطاعم</p>
+    <h1 id="intro-title">تعرّف على منيو لك</h1>
+    <p>أنشئ قائمة المقهى، خصّص رمزًا لكل طاولة، وتابع الطلبات والعروض والولاء من لوحة واحدة.</p>
   </section>
 
-  <div class="container"><div class="feature-strip" aria-label="مسارات استكشاف المزايا">
-    <button type="button" data-jump-filter="operations"><strong>طلبات الطاولات</strong><small>توصلك برقم الطاولة</small></button>
-    <button type="button" data-jump-filter="growth"><strong>الولاء والعروض</strong><small>نقاط، كوبونات وعروض مجدولة</small></button>
-    <button type="button" data-jump-filter="customer"><strong>واجهة المنيو</strong><small>هويتك وخيارات الأصناف</small></button>
-  </div></div>
-
-  <section id="features" class="container section" aria-labelledby="features-title">
-    <header class="section-head"><p class="eyebrow"><span></span> استكشف منيو لك</p><h2 id="features-title">اكتشف وش يقدر يسوي منيو لك</h2><p>ابحث عن ميزة، أو تصفّح حسب احتياج مقهاك.</p></header>
-    <div class="showcase-window feature-window">
-    <div class="studio-header"><span><i></i> دليل المزايا</span></div>
-    <div class="feature-window-body">
-    <div class="catalog-toolbar">
-      <label class="search-field"><svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg><input id="feature-search" type="search" placeholder="ابحث: ولاء، كوبونات، طاولات…" aria-label="البحث في المزايا" autocomplete="off"></label>
-      <div class="filters" aria-label="تصنيف المزايا">
-        <button type="button" aria-pressed="true" data-filter="all">الكل</button>
-        <button type="button" aria-pressed="false" data-filter="customer">المنيو والعميل</button>
-        <button type="button" aria-pressed="false" data-filter="operations">التشغيل</button>
-        <button type="button" aria-pressed="false" data-filter="growth">العروض والولاء</button>
+  <section id="dashboard" aria-labelledby="dashboard-title">
+    <div class="section-head">
+      <div><h2 id="dashboard-title">مزايا لوحة التحكم</h2><p>اختر أي بطاقة عشان تشوف شكلها وطريقة عملها.</p></div>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
+        <input id="feature-search" type="search" placeholder="ابحث عن ميزة" aria-label="ابحث عن ميزة" autocomplete="off">
+      </label>
+    </div>
+    <div class="dashboard-layout">
+      <div>
+        <p id="feature-count" class="sr-only" role="status"></p>
+        <div class="feature-grid" id="feature-grid" aria-label="بطاقات لوحة التحكم"></div>
+        <p class="empty" id="feature-empty" hidden>ما لقينا نتيجة. جرّب «الطاولات» أو «الموظفين».</p>
       </div>
-    </div>
-    <p class="results-status" id="feature-count" role="status" aria-live="polite"></p>
-    <div id="feature-grid" class="feature-grid"></div>
-    <div id="feature-empty" class="empty" hidden><p>ما لقينا ميزة بهذا البحث. جرّب «طلبات» أو «ولاء».</p><button id="reset-search" class="button secondary" type="button">عرض كل المزايا</button></div>
-    <noscript><p>المزايا: رموز الطاولات، الطلب الإلكتروني، الولاء، العروض، الكوبونات، إدارة الأصناف، خيارات المنتج والتقارير.</p></noscript>
-    </div>
-    </div>
-  </section>
-
-  <section id="demo" class="demo-section" aria-labelledby="demo-title">
-    <div class="container demo-inner">
-      <div class="demo-copy"><p class="eyebrow"><span></span> تجربة تفاعلية</p><h2 id="demo-title">جرّبها كضيف.<br>وشوفها كمدير.</h2><p>اختر طاولة، أضف مشروبًا، وأرسل الطلب. بعدها جرّب كيف يظهر للموظف أو كيف يشوف العميل نقاطه.</p>
-        <div class="demo-tabs" role="group" aria-label="عرض التجربة"><button data-demo="order" aria-pressed="true" type="button">طلبات الطاولات</button><button data-demo="loyalty" aria-pressed="false" type="button">نقاط الولاء</button></div>
-        <small>هذه محاكاة في الصفحة. ما ترسل طلبًا حقيقيًا.</small>
-      </div>
-      <div class="demo-card showcase-window">
-        <div class="studio-header"><span><i></i> نافذة التجربة</span><span class="studio-safe">محاكاة</span></div>
-        <div class="demo-card-body">
-        <div id="order-demo">
-          <div class="demo-panel-head"><strong>طلب من الطاولة</strong><label>رقم الطاولة <select id="demo-table"><option>2</option><option>7</option><option selected>12</option><option>15</option></select></label></div>
-          <div class="demo-product"><span class="demo-product-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h12v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM16 9h2a2 2 0 1 1 0 4h-2M3 20h17M8 3v2m4-2v2"/></svg></span><div><strong>قهوة اليوم</strong><small>12 ريال للكوب</small></div><div class="stepper"><button type="button" id="qty-plus" aria-label="إضافة كوب">+</button><output id="demo-qty" aria-live="polite">1</output><button type="button" id="qty-minus" aria-label="إنقاص كوب" disabled>−</button></div></div>
-          <button class="button primary demo-send" type="button" id="demo-send"><span>إرسال طلب تجريبي</span><strong id="demo-total">12 ريال</strong></button>
-          <div class="demo-result" id="demo-order-result" role="status" hidden></div>
+      <article id="feature-preview" class="feature-preview" tabindex="-1" aria-labelledby="preview-title">
+        <div class="preview-head">
+          <span class="icon-tile" id="preview-icon"></span>
+          <div><p class="eyebrow" id="preview-group">الطلبات والطاولات</p><h3 id="preview-title">الطاولات</h3></div>
         </div>
-        <div id="loyalty-demo" hidden>
-          <div class="demo-panel-head"><strong>حسابي</strong><span class="tag">مثال توضيحي</span></div>
-          <div class="wallet"><span>رصيد النقاط</span><strong id="demo-points">240 نقطة</strong><small>تُعرض قيمة الاستبدال حسب إعداد المقهى.</small></div>
-          <button class="button secondary" id="demo-award" type="button">محاكاة طلب تم تسليمه</button>
-          <div class="demo-result" id="demo-loyalty-result" role="status" hidden></div>
+        <p id="preview-description" class="preview-description">أنشئ رمز QR لكل طاولة. إذا طلب الضيف من الرمز، يظهر الطلب برقم الطاولة في لوحة الطلبات.</p>
+        <div class="preview-window">
+          <div class="window-head"><span id="preview-window-title">رموز الطاولات</span><span class="example-label">معاينة توضيحية</span></div>
+          <div id="preview-visual" class="preview-visual"></div>
         </div>
-        </div>
-      </div>
+        <ul id="preview-details" class="preview-details"></ul>
+      </article>
     </div>
-  </section>
-
-  <section id="offer" class="container section">
-    <div class="showcase-window">
-      <div class="studio-header"><span><i></i> سعر منيو لك</span></div>
-      <div class="offer"><div><h2>65 <small>ريال</small></h2><p>السعر السابق <del>89 ريال</del></p></div><div class="offer-action"><a href="#demo" class="button primary">جرّب النظام</a><a href="#features" class="offer-link">شاهد ما يشمله السعر</a></div></div>
-    </div>
+    <noscript><p>المزايا تشمل الطلبات والفواتير والطاولات ورموز QR والزبائن والأصناف والأقسام والولاء والعروض والموظفين والتقارير والإعدادات.</p></noscript>
   </section>
 </main>
-<footer class="site-footer"><div class="container"><a class="brand" href="/">منيولك</a><span>منيو إلكتروني للمقاهي والمطاعم</span></div></footer>
+<footer class="site-footer"><div class="container"><a class="brand" href="/">منيو لك</a><span>منيو إلكتروني للمقاهي والمطاعم</span></div></footer>
 </body>
 </html>
