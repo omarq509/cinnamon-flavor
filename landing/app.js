@@ -91,23 +91,172 @@
     span.innerHTML = '<svg viewBox="0 0 24 24">' + (icons[id] || icons["products-panel"]) + '</svg>';
     return span;
   }
-  function tableRows(module) {
-    const wrap = el("div",null,"sample-scroll");
-    const table = el("table",null,"sample-table");
-    table.setAttribute("aria-label",module.title + "، مثال توضيحي");
-    const head = table.createTHead().insertRow();
-    (module.columns ?? ["البند","الحالة"]).forEach(value=>{
-      const label = el("th",value);
-      label.scope = "col";
-      head.append(label);
-    });
-    const body = table.createTBody();
-    for (const values of module.rows) {
-      const row = body.insertRow();
-      values.forEach((value,index)=>row.insertCell().append(index === values.length-1 ? el("span",value,"sample-tag") : document.createTextNode(value)));
+  const badge = text => el("span",text,"sample-tag");
+  function cardFrame(title, label, cls="") {
+    const card = el("article",null,"mini-card "+cls);
+    card.append(el("strong",title));
+    if (label) card.append(el("small",label));
+    return card;
+  }
+  function orderBoard({rows}) {
+    const board=el("div",null,"order-board");
+    for (const [number,where,status] of rows) {
+      const lane=el("div",null,"order-lane");
+      const heading=el("span",status,"order-stage");
+      const ticket=cardFrame("#"+number,where,"order-ticket");
+      lane.append(heading,ticket);
+      board.append(lane);
     }
-    wrap.append(table);
-    return wrap;
+    return board;
+  }
+  function invoiceSlip(module) {
+    const slip=el("div",null,"invoice-slip");
+    const head=el("div",null,"invoice-slip-head");
+    head.append(drawIcon(module.id),el("strong","فاتورة طلب 104"),el("small","الطاولة 12"));
+    const item=el("div",null,"invoice-line");
+    item.append(el("span","قهوة اليوم"),el("strong","× 1"));
+    slip.append(head,item,badge("الاستلام داخل المقهى"));
+    return slip;
+  }
+  function profileCards(module, isStaff=false) {
+    const stack=el("div",null,"profile-stack");
+    for (const [name,amount,tag] of module.rows) {
+      const row=el("article",null,"profile-card");
+      const avatar=el("span",isStaff ? null : name.slice(0,1),"profile-avatar");
+      if(isStaff) avatar.append(drawIcon(module.id));
+      avatar.setAttribute("aria-hidden","true");
+      const content=el("div",null,"profile-content");
+      content.append(el("strong",name),el("small",isStaff ? amount : amount+" طلبات"));
+      row.append(avatar,content,badge(isStaff?tag:"الولاء "+tag));
+      stack.append(row);
+    }
+    return stack;
+  }
+  const productShapes = [
+    '<path d="M7 3h10l-1 17H8L7 3Zm1 7h8m-5-7 3-2"/>',
+    '<path d="M4 8h12v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM16 9h2a2 2 0 1 1 0 4h-2M3 20h17M8 3v2m4-2v2"/>',
+    '<path d="M4 12c0-5 4-8 9-8 4 0 7 3 7 7v4c0 3-3 5-7 5H8c-3 0-4-3-4-8Z"/><path d="M16 9c-3-3-7 0-7 3 0 4 6 4 6 1 0-1-1-2-2-2"/>'
+  ];
+  function productCards({rows}) {
+    const grid=el("div",null,"mini-product-grid");
+    rows.forEach(([name,section],i)=>{
+      const item=cardFrame(name,section,"mini-product");
+      const drawing=el("span",null,"mini-product-art");
+      drawing.setAttribute("aria-hidden","true");
+      drawing.innerHTML='<svg viewBox="0 0 24 24">'+productShapes[i]+'</svg>';
+      item.prepend(drawing);
+      grid.append(item);
+    });
+    return grid;
+  }
+  function categoryFolders({rows}) {
+    const grid=el("div",null,"mini-folder-grid");
+    rows.forEach(([name,order])=>{
+      const folder=cardFrame(name,null,"mini-folder");
+      folder.prepend(el("span",order,"folder-index"));
+      grid.append(folder);
+    });
+    return grid;
+  }
+  function optionChoices() {
+    const form=el("div",null,"sample-options");
+    const sizes=el("fieldset");
+    sizes.append(el("legend","الحجم"));
+    for (const [value,label] of [["regular","عادي"],["large","كبير"]]) {
+      const row=el("label");
+      const input=el("input");
+      input.type="radio";input.name="sample-size";input.value=value;input.checked=value==="regular";
+      row.append(input,document.createTextNode(label));
+      sizes.append(row);
+    }
+    const extras=el("fieldset");
+    extras.append(el("legend","إضافات اختيارية"));
+    const row=el("label"), tick=el("input");
+    tick.type="checkbox";row.append(tick,document.createTextNode("إضافة شوت"));
+    extras.append(row);
+    form.append(sizes,extras);
+    return form;
+  }
+  function switches(rows) {
+    const stack=el("div",null,"mini-switches");
+    for (const [title,status] of rows) {
+      const pill=el("div",null,"mini-switch-row");
+      const toggle=el("span",null,"demo-switch");
+      toggle.dataset.on=["متوفر","مفعّل","ظاهرة","متاح"].includes(status);
+      toggle.setAttribute("aria-hidden","true");
+      pill.append(el("strong",title),el("small",status),toggle);
+      stack.append(pill);
+    }
+    return stack;
+  }
+  function contactTiles(module) {
+    const grid=el("div",null,"mini-link-grid");
+    for (const [name,action] of module.rows) {
+      const item=cardFrame(name,action,"mini-link");
+      item.prepend(drawIcon(module.id));
+      grid.append(item);
+    }
+    return grid;
+  }
+  function feedbackMessages({rows}) {
+    const stack=el("div",null,"message-stack");
+    const examples=["ياليت تضيفون حليب الشوفان.","تأخر الطلب على الطاولة.","طريقة الطلب من الرمز كانت واضحة."];
+    rows.forEach(([name,status],index)=>{
+      const message=cardFrame(name,examples[index],"sample-message");
+      message.append(badge(status));
+      stack.append(message);
+    });
+    return stack;
+  }
+  function promoCards({rows}) {
+    const group=el("div",null,"promo-grid");
+    for (const [name,state] of rows.slice(0,2)) {
+      const item=cardFrame(name,null,"sample-promo");
+      item.append(badge(state));
+      group.append(item);
+    }
+    const box=el("div",null,"promo-preview");
+    box.append(group,switches([rows[2]]));
+    return box;
+  }
+  function settingsControls({rows}) {
+    const box=el("div",null,"settings-preview");
+    const color=el("div",null,"sample-color");
+    const swatch=el("span",null,"color-swatch");
+    swatch.setAttribute("aria-hidden","true");
+    color.append(swatch,el("strong",rows[0][0]),el("small",rows[0][1]));
+    box.append(color,switches(rows.slice(1)));
+    return box;
+  }
+  function qrCards(module) {
+    const grid=el("div",null,"mini-qr-grid");
+    for (const [name,status] of module.rows) {
+      const item=cardFrame(name,status,"mini-qr");
+      item.prepend(drawIcon(module.id));
+      grid.append(item);
+    }
+    return grid;
+  }
+  function productBars({rows}) {
+    const chart=el("div",null,"product-bars");
+    for (const [name,views,orders] of rows) {
+      const row=el("div",null,"product-bar-row");
+      const meter=el("span",null,"bar-track");
+      const fill=el("i");fill.style.setProperty("--product-bar", Math.round(100*Number(views)/24)+"%");
+      meter.setAttribute("aria-hidden","true");meter.append(fill);
+      row.append(el("strong",name),el("small",views+" مشاهدة · "+orders+" طلبات"),meter);
+      chart.append(row);
+    }
+    return chart;
+  }
+  function activityTimeline({rows}) {
+    const timeline=el("ol",null,"sample-timeline");
+    for (const [change,when] of rows) {
+      const item=el("li");
+      item.append(el("strong",change),el("small",when));
+      timeline.append(item);
+    }
+    return timeline;
   }
   function tablePlan() {
     const plan = el("div",null,"sample-plan");
@@ -138,6 +287,14 @@
     box.append(drawIcon("loyalty-panel"),el("strong","240 نقطة"),el("span","مثال لرصيد عميل"));
     return box;
   }
+  const visualByPanel = {
+    "table-qr-page":tablePlan, "orders-panel":orderBoard, "invoices-panel":invoiceSlip,
+    "customers-panel":profileCards, "products-panel":productCards, "categories-panel":categoryFolders,
+    "options-panel":optionChoices, "availability-panel":module=>switches(module.rows), "loyalty-panel":wallet,
+    "cafe-contacts-panel":contactTiles, "feedback-panel":feedbackMessages, "showcase-panel":promoCards,
+    "website-settings-panel":settingsControls, "menu-sources-panel":qrCards, "menu-weekly-panel":weeklyChart,
+    "menu-performance-panel":productBars, "menu-audit-panel":activityTimeline, "staff-panel":module=>profileCards(module,true)
+  };
   function select(module, move=false) {
     active=module;
     cards.forEach((button,key)=>button.setAttribute("aria-pressed",String(key===module.id)));
@@ -146,8 +303,7 @@
     get("preview-title").textContent=module.name;
     get("preview-description").textContent=module.description;
     get("preview-window-title").textContent=module.title;
-    const render=module.type==="tables"?tablePlan:module.type==="chart"?weeklyChart:module.type==="wallet"?wallet:tableRows;
-    visual.replaceChildren(render(module));
+    visual.replaceChildren(visualByPanel[module.id](module));
     get("preview-details").replaceChildren(...module.details.map(detail=>el("li",detail)));
     if(move && matchMedia("(max-width: 760px)").matches) get("feature-preview").focus();
   }
