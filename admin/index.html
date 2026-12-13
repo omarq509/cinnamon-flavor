@@ -329,6 +329,13 @@ FLAVOR</span></div>
   </section>
   <section class="dashboard-group">
     <div class="panel-title"><h2>كوبونات الخصم</h2><button type="button" id="coupon-open" class="btn btn-primary">إنشاء كوبون</button></div>
+    <div class="coupon-visibility" id="coupon-visibility" hidden>
+      <label class="ordering-switch">
+        <input type="checkbox" id="coupon-input-enabled" role="switch" aria-describedby="coupon-visibility-status" disabled>
+        <span>إظهار خانة الكوبون للعميل</span>
+      </label>
+      <p id="coupon-visibility-status" role="status" hidden></p>
+    </div>
     <p id="coupon-list-status" role="status" hidden></p>
     <div class="admin-list" id="coupon-list"></div>
   </section>

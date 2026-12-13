@@ -6,12 +6,13 @@ import {prepareShell} from "./worker.mjs";
 const paths = [
   "index.html", "admin/index.html", "track.html", "style.css", "branding.js",
   "loyalty-balance.js", "checkout.js", "orders-api.js", "admin/admin.js", "admin/branding-admin.js",
-  "admin/growth-admin.js", "menu-growth.js", "orders-core.js", "admin/orders-admin.js"
+  "admin/growth-admin.js", "menu-growth.js", "orders-core.js", "admin/orders-admin.js",
+  "site-settings.js", "admin/premium-admin.js", "admin/dashboard.css"
 ];
 
 function withRelease(url) {
   const path = url.split("?")[0];
-  return path + "?template=cinnamon-v1-qr1";
+  return path + "?template=cinnamon-v1-ui1";
 }
 
 const overlay = Object.fromEntries(await Promise.all(paths.map(async path => {
