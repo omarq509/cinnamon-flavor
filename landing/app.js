@@ -3,7 +3,7 @@
   const byId = id => document.getElementById(id);
   const features = [
     {group:"operations", title:"رمز QR لكل طاولة", terms:"طاولات باركود كيو ار اسرع طباعة", icon:"qr",
-      description:"أنشئ رموزًا لعدة طاولات دفعة واحدة، ونزّل رمز كل طاولة للطباعة. الزبون يفتح منيوك بمسح الرمز.", demo:"order"},
+      description:"أنشئ رموزًا لعدة طاولات دفعة واحدة، ونزّل رمز كل طاولة للطباعة. الزبون يفتح قائمة المقهى بمسح الرمز.", demo:"order"},
     {group:"operations", title:"الطلبات برقم الطاولة", terms:"محلي استلام متابعة كاشير طلبات ضيوف", icon:"orders",
       description:"الطلب اللي يجي من رمز الطاولة يظهر في لوحة الطلبات برقمها، وتتابع حالته إلى أن يتم تسليمه.", demo:"order"},
     {group:"growth", title:"برنامج الولاء والنقاط", terms:"رصيد عميل نقاطي مكافات مكافآت استبدال حفظ تجميع حسابي", icon:"star",
@@ -62,7 +62,7 @@
     const body = make("div",null,"feature-body");
     body.append(make("p",feature.description));
     if (feature.demo) {
-      const link = make("a","جرّب الميزة ↙");
+      const link = make("a","جرّب الميزة");
       link.href="#demo";
       link.onclick = () => switchDemo(feature.demo);
       body.append(link);
@@ -116,6 +116,38 @@
     const result = byId("demo-loyalty-result");
     result.textContent = "أضفنا 20 نقطة كمثال بعد التسليم. معدل الكسب يحدده المقهى.";
     result.hidden = false;
+  };
+  for (const jump of document.querySelectorAll("[data-jump-filter]")) {
+    jump.onclick = () => {
+      search.value = "";
+      setFilter(jump.dataset.jumpFilter);
+      byId("features").scrollIntoView({block:"start"});
+      search.focus({preventScroll:true});
+    };
+  }
+  document.querySelector("[data-focus-search]").addEventListener("click", () => {
+    search.focus({preventScroll:true});
+  });
+  const studioTicket = byId("studio-ticket");
+  byId("studio-send").onclick = () => {
+    const seat = byId("studio-seat").value;
+    byId("studio-ticket-seat").textContent = "الطاولة " + seat;
+    byId("studio-state").textContent = "طلب جديد";
+    byId("studio-deliver").disabled = false;
+    studioTicket.dataset.state = "new";
+    byId("studio-empty").hidden = true;
+    studioTicket.hidden = false;
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    if (!motion.matches && typeof studioTicket.animate === "function") {
+      studioTicket.animate([{transform:"translateY(8px)",opacity:.5},{transform:"none",opacity:1}], {duration:270,easing:"ease-out"});
+    }
+    byId("studio-status").textContent = "استلم الموظف طلب الطاولة " + seat + ".";
+  };
+  byId("studio-deliver").onclick = () => {
+    studioTicket.dataset.state = "delivered";
+    byId("studio-state").textContent = "تم التسليم";
+    byId("studio-deliver").disabled = true;
+    byId("studio-status").textContent = "تم تسليم طلب " + byId("studio-ticket-seat").textContent + ".";
   };
   render();
 })();
