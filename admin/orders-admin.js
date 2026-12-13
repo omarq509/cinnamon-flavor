@@ -569,6 +569,17 @@
     }
     for (const id of views) byId(id).hidden = id !== view;
     byId("dashboard-back").hidden = view === "home-panel";
+    const activePanel = byId(view);
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches && typeof activePanel.animate === "function") {
+      for (const animation of activePanel.getAnimations()) {
+        if (animation.id === "dashboard-panel") animation.cancel();
+      }
+      const transition = activePanel.animate(
+        [{opacity:.8, transform:"translateY(6px)"},{opacity:1, transform:"translateY(0)"}],
+        {duration:180, easing:"ease-out"}
+      );
+      transition.id = "dashboard-panel";
+    }
     if (view === "customers-panel") CFCustomersAdmin.refresh();
     else if (view === "orders-panel" || view === "invoices-panel") refresh(prefix);
     CFManagementAdmin.select(view);

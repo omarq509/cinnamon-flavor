@@ -41,6 +41,7 @@
     const couponForm = byId("cart-coupon-form");
     const couponInput = couponForm.elements.code;
     const couponRemove = byId("cart-coupon-remove");
+    const couponVisibility = CFSettings.couponInput;
     let coupon = null, couponVersion = 0, couponPending = false;
     CFQuickLoyalty.bind();
     CFLoyalty.bindShopper();
@@ -232,6 +233,7 @@
       missing.forEach(id => cart.delete(id));
       updateDock();
       reviewLines = lines;
+      couponVisibility.load().catch(() => {});
       if (coupon && coupon.lines !== JSON.stringify(lines)) applyCoupon(coupon.code);
       reviewedRate = CFLoyalty.settings().rate;
       updateRedemptionSelection(lines);
@@ -284,7 +286,17 @@
       if (details) updateRedemptionSelection(reviewLines);
     }
 
+    couponVisibility.subscribe(isVisible => {
+      couponForm.hidden = !isVisible;
+      if (!isVisible && (coupon || couponPending)) {
+        couponInput.value = "";
+        removeCoupon();
+        if (cartDialog.open) report("cart-error","أُخفيت خانة الكوبون. راجع مبلغ الطلب قبل الإرسال.");
+      }
+    });
+
     async function applyCoupon(code) {
+      if (!couponVisibility.enabled()) return;
       const lines = reviewLines;
       const version = ++couponVersion;
       coupon = null;
@@ -571,6 +583,11 @@
         if (verify && await CFLoyalty.verifiedPhone() !== details.phone) {
           openVerification();
           return;
+        }
+        if (coupon) {
+          const applied = coupon;
+          await couponVisibility.load();
+          if (coupon !== applied) return;
         }
         const selection = redemption;
         const appliedCoupon = coupon;

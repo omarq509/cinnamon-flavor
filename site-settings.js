@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-  function setting(column, previewKey, defaultValue) {
+  function setting(column, previewKey, defaultValue, preserveOnError = false) {
     let enabled = false, ready = false, revision = 0, watching = false;
     const listeners = new Set();
     function apply(value, valid = true) {
@@ -26,7 +26,7 @@
         }
         return version === revision ? apply(value) : enabled;
       } catch (error) {
-        if (version === revision) apply(false, false);
+        if (version === revision && !preserveOnError) apply(false, false);
         throw error;
       }
     }
@@ -219,6 +219,7 @@
   englishNumbers.subscribe(CF.setEnglishNumbers);
   window.CFSettings = {
     checkoutVerification: setting("checkout_phone_verification_enabled", "cf-checkout-verification-preview", true),
+    couponInput: setting("coupon_input_enabled", "cf-coupon-input-preview", true, true),
     englishNumbers,
     contacts,
     statistics,

@@ -12,7 +12,45 @@
   const comparisonPercent = new Intl.NumberFormat("ar-SA", {style:"percent", maximumFractionDigits:2});
   const alertDialog = byId("owner-alert-dialog");
   let owner = false, generation = 0, feedbackRequest = 0, couponRequest = 0, page = 0;
+  const visibility = byId("coupon-input-enabled");
+  const visibilitySettings = CFSettings.couponInput;
   let timer;
+
+  async function loadCouponVisibility() {
+    if (!owner || visibility.dataset.saving === "true") return;
+    const current = generation;
+    visibility.disabled = true;
+    status("coupon-visibility-status");
+    try {
+      const enabled = await visibilitySettings.load();
+      if (current === generation) {
+        visibility.checked = enabled;
+        visibility.disabled = false;
+      }
+    } catch {
+      if (current === generation) status("coupon-visibility-status","تعذّر تحميل الإعداد. أعد فتح قسم العروض.",true);
+    }
+  }
+
+  visibility.onchange = async () => {
+    if (!owner || visibility.disabled) return;
+    const current = generation, enabled = visibility.checked;
+    visibility.dataset.saving = "true";
+    visibility.disabled = true;
+    status("coupon-visibility-status");
+    try {
+      await visibilitySettings.save(enabled);
+      if (current === generation) status("coupon-visibility-status",enabled ? "خانة الكوبون ظاهرة للعميل." : "خانة الكوبون مخفية عن العميل.");
+    } catch {
+      if (current === generation) {
+        visibility.checked = !enabled;
+        status("coupon-visibility-status","تعذّر حفظ الإعداد.",true);
+      }
+    } finally {
+      delete visibility.dataset.saving;
+      if (current === generation) visibility.disabled = false;
+    }
+  };
   let countsPending = false;
 
   function status(id,message = "",failed = false) {
@@ -314,7 +352,7 @@
   byId("feedback-refresh").onclick = () => { loadFeedback(); refreshCounts(); };
   byId("feedback-prev").onclick = () => { page--; loadFeedback(); };
   byId("feedback-next").onclick = () => { page++; loadFeedback(); };
-  for (const [panel,handler] of [["feedback-panel",loadFeedback],["showcase-panel",loadCoupons],["loyalty-panel",()=>{ loadBonus(); loadPoints(); }]]) {
+  for (const [panel,handler] of [["feedback-panel",loadFeedback],["showcase-panel",()=>{ loadCoupons(); loadCouponVisibility(); }],["loyalty-panel",()=>{ loadBonus(); loadPoints(); }]]) {
     document.querySelectorAll(`[data-manager-view="${panel}"]`).forEach(control=>control.addEventListener("click",handler));
   }
   window.addEventListener("focus",refreshCounts);
@@ -326,6 +364,9 @@
       generation++;
       countsPending = false;
       byId("owner-alert-open").hidden = !owner;
+      byId("coupon-visibility").hidden = !owner;
+      visibility.disabled = true;
+      status("coupon-visibility-status");
       clearInterval(timer);
       if (owner) { refreshCounts(); timer = setInterval(refreshCounts,20000); }
       else {

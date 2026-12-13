@@ -16,7 +16,7 @@
 <script defer src="menu-data.js"></script>
 <script defer src="shared.js?build=dashboard-expansion-1"></script>
 <script defer src="branding.js?build=account-colors-limits-1"></script>
-<script defer src="site-settings.js?build=checkout-verify-customers-1"></script>
+<script defer src="site-settings.js?build=coupon-dashboard-1"></script>
 <script defer src="options.js?build=dashboard-expansion-1"></script>
 <script defer src="orders-core.js?build=cinnamon-table-qr-1"></script>
 <script defer src="orders-api.js?build=account-colors-limits-1"></script>
@@ -26,7 +26,7 @@
 <script defer src="menu-management.js?build=statistics-reset-1"></script>
 <script defer src="premium.js?build=checkout-verify-customers-1"></script>
 <script defer src="feedback.js?build=menu-loyalty-rates-1"></script>
-<script defer src="checkout.js?build=cinnamon-table-qr-1"></script>
+<script defer src="checkout.js?build=coupon-dashboard-1"></script>
 <script defer src="menu.js?build=menu-premium-1"></script>
 </head>
 <body class="guest" data-public-branding>
@@ -149,7 +149,7 @@ FLAVOR</span></a><div class="account-header">
     <label id="cart-loyalty-amount-label" class="field" hidden>قيمة الخصم بالريال<input type="number" id="cart-loyalty-amount" min="0.01" step="0.01" inputmode="decimal"></label>
     <p id="cart-loyalty-quote" class="field-hint" role="status" hidden></p>
   </div>
-  <form id="cart-coupon-form" class="cart-coupon">
+  <form id="cart-coupon-form" class="cart-coupon" hidden>
     <label class="field">كوبون الخصم<input name="code" autocomplete="off" dir="ltr" maxlength="24"></label>
     <div><button type="submit" class="btn btn-secondary">تطبيق</button><button type="button" id="cart-coupon-remove" class="btn btn-secondary" hidden>إزالة الكوبون</button></div>
     <p id="cart-coupon-status" role="status" hidden></p>
