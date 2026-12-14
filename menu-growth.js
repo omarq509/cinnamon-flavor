@@ -47,7 +47,9 @@
     return stored("cf-menu-sources-preview",defaultSources).some(row=>row.code===code && row.active!==false);
   }
   function source() {
-    const requested=new URLSearchParams(location.search).get("src");
+    const params = new URLSearchParams(location.search);
+    const requested = params.get("src");
+    if (!requested && params.get("branch") === "main") return null;
     let code = requested;
     if (!code) {
       try { code = attributed || sessionStorage.getItem(sourceKey); }
@@ -58,7 +60,13 @@
   }
   async function trackSource() {
     if (!preview && !client) return;
-    const requested = new URLSearchParams(location.search).get("src");
+    const params = new URLSearchParams(location.search);
+    const requested = params.get("src");
+    if (!requested && params.get("branch") === "main") {
+      attributed = null;
+      try { sessionStorage.removeItem(sourceKey); } catch {}
+      return;
+    }
     let code = requested;
     try { if (!code) code = sessionStorage.getItem(sourceKey); } catch {}
     if (!code || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(code)) return;

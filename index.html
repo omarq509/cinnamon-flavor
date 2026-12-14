@@ -20,14 +20,14 @@
 <script defer src="site-settings.js?build=coupon-dashboard-1"></script>
 <script defer src="options.js?build=dashboard-expansion-1"></script>
 <script defer src="orders-core.js?build=cinnamon-table-qr-1"></script>
-<script defer src="orders-api.js?build=account-colors-limits-1"></script>
+<script defer src="orders-api.js?build=account-colors-limits-1&amp;v=branches1"></script>
 <script defer src="loyalty.js?build=theme-1"></script>
 <script defer src="loyalty-balance.js?build=theme-1"></script>
-<script defer src="menu-growth.js?build=cinnamon-table-qr-1"></script>
+<script defer src="menu-growth.js?build=cinnamon-table-qr-1&amp;v=branches1"></script>
 <script defer src="menu-management.js?build=statistics-reset-1"></script>
 <script defer src="premium.js?build=checkout-verify-customers-1"></script>
 <script defer src="feedback.js?build=menu-loyalty-rates-1"></script>
-<script defer src="checkout.js?build=coupon-dashboard-1"></script>
+<script defer src="checkout.js?build=coupon-dashboard-1&amp;v=branches1"></script>
 <script defer src="menu.js?build=menu-premium-1"></script>
 </head>
 <body class="guest" data-public-branding>
@@ -140,118 +140,4 @@ FLAVOR</span></a><div class="account-header">
       <p id="cart-pickup" hidden></p>
     </div>
   </div>
-  <div id="cart-items" class="cart-items"></div>
-  <div id="cart-loyalty" class="cart-loyalty" hidden>
-    <label id="cart-loyalty-toggle-label" class="cart-loyalty-choice" hidden><input type="checkbox" id="cart-loyalty-toggle"> أطلب خصمًا بالنقاط</label>
-    <label id="cart-loyalty-amount-label" class="field" hidden>قيمة الخصم بالريال<input type="number" id="cart-loyalty-amount" min="0.01" step="0.01" inputmode="decimal"></label>
-    <p id="cart-loyalty-quote" class="field-hint" role="status" hidden></p>
-  </div>
-  <form id="cart-coupon-form" class="cart-coupon" hidden>
-    <label class="field">كوبون الخصم<input name="code" autocomplete="off" dir="ltr" maxlength="24"></label>
-    <div><button type="submit" class="btn btn-secondary">تطبيق</button><button type="button" id="cart-coupon-remove" class="btn btn-secondary" hidden>إزالة الكوبون</button></div>
-    <p id="cart-coupon-status" role="status" hidden></p>
-  </form>
-  <div class="order-total"><strong id="cart-total-label">المبلغ المطلوب</strong><span id="cart-total"></span></div>
-  <p id="cart-error" class="error" role="alert" hidden></p>
-  <button type="button" id="send-order" class="btn btn-primary btn-block">إرسال الطلب</button>
-</dialog>
-<dialog id="order-verification" class="dialog order-dialog" aria-labelledby="order-verification-title">
-  <form id="order-verification-form">
-    <div class="dialog-head"><h2 id="order-verification-title">تحقّق من رقم جوالك</h2></div>
-    <p>أدخل رمز التحقق للرقم <bdi id="order-verification-phone" dir="ltr"></bdi> لإرسال طلبك.</p>
-    <p id="order-verification-status" class="field-hint" role="status" hidden></p>
-    <label class="field">رمز التحقق<input id="order-verification-code" inputmode="numeric" autocomplete="one-time-code" dir="ltr" maxlength="6" required></label>
-    <p id="order-verification-error" class="error" role="alert" hidden></p>
-    <button type="button" id="order-verification-resend" class="btn btn-secondary">إرسال الرمز</button>
-    <div class="dialog-actions">
-      <button type="button" id="order-verification-close" class="btn btn-secondary">العودة للسلة</button>
-      <button type="submit" id="order-verification-confirm" class="btn btn-primary">تأكيد الرمز وإرسال الطلب</button>
-    </div>
-  </form>
-</dialog>
-<dialog id="order-receipt" class="dialog order-dialog" aria-labelledby="order-receipt-title">
-  <div class="dialog-head"><h2 id="order-receipt-title">وصل طلبك</h2><button type="button" data-order-close="order-receipt" aria-label="إغلاق">×</button></div>
-  <p id="order-receipt-number" class="receipt-number"></p>
-  <p id="order-receipt-pickup"></p>
-  <p id="order-receipt-loyalty" class="field-hint" hidden></p>
-  <div class="receipt-actions">
-    <a id="order-track" class="btn btn-primary btn-block" href="track.html">تتبّع طلبي</a>
-    <button type="button" class="btn btn-secondary btn-block" data-order-close="order-receipt">العودة للمنيو</button>
-  </div>
-</dialog>
-<dialog id="quick-loyalty-dialog" class="dialog order-dialog account-drawer" aria-labelledby="quick-loyalty-title">
-  <div class="dialog-head"><h2 id="quick-loyalty-title">حسابي</h2><button id="quick-loyalty-close" type="button" aria-label="إغلاق">×</button></div>
-  <div id="quick-loyalty-profile" hidden>
-    <section class="account-balance-card" id="account-balance-card" aria-labelledby="account-points-label" hidden>
-      <span id="account-points-label">رصيد النقاط</span>
-      <strong id="account-points" role="status"></strong>
-      <div class="account-value"><span>قيمتها بالريال</span><span id="account-value"></span></div>
-    </section>
-    <dl class="account-details">
-      <div><dt>الاسم</dt><dd><bdi id="account-name"></bdi></dd></div>
-      <div><dt>رقم الجوال</dt><dd><bdi id="account-phone" dir="ltr"></bdi></dd></div>
-    </dl>
-    <section class="account-favorites" id="account-favorites" aria-labelledby="account-favorites-title" hidden>
-      <h3 id="account-favorites-title">الأصناف الأكثر طلبًا</h3>
-      <ol id="account-favorites-list"></ol>
-      <p id="account-favorites-empty" class="field-hint" hidden>تظهر هنا الأصناف التي تطلبها من هذا الجهاز.</p>
-    </section>
-    <div class="account-actions">
-      <button id="quick-loyalty-edit" type="button" class="btn btn-secondary">تعديل البيانات</button>
-    </div>
-  </div>
-  <form id="quick-loyalty-form">
-    <label class="field">الاسم<input id="quick-loyalty-name" autocomplete="name" maxlength="80" required></label>
-    <label class="field">رقم الجوال<input id="quick-loyalty-phone" type="tel" inputmode="tel" dir="ltr" autocomplete="tel-national" maxlength="18" required></label>
-    <button id="quick-loyalty-submit" type="submit" class="btn btn-primary">عرض الرصيد</button>
-    <button id="quick-loyalty-cancel-edit" type="button" class="btn btn-secondary" hidden>رجوع</button>
-  </form>
-  <div class="account-appearance">
-    <span>مظهر المنيو</span>
-    <button type="button" class="account-theme-toggle" data-theme-toggle aria-label="الوضع الداكن" aria-pressed="false">
-      <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A8.5 8.5 0 0 1 9 4 8.5 8.5 0 1 0 20 15Z"/></svg>
-      <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
-    </button>
-  </div>
-  <p id="quick-loyalty-message" class="error" role="alert" hidden></p>
-</dialog>
-<template id="loyalty-dialog-template">
-<dialog id="loyalty-dialog" class="dialog order-dialog account-drawer" aria-labelledby="loyalty-title">
-  <div class="dialog-head"><h2 id="loyalty-title">حسابي</h2><button type="button" id="loyalty-close" aria-label="إغلاق">×</button></div>
-  <section class="account-balance-card" id="loyalty-verified-balance" aria-labelledby="loyalty-verified-balance-label" hidden>
-    <span id="loyalty-verified-balance-label">رصيد النقاط</span>
-    <strong id="loyalty-wallet-label" role="status"></strong>
-    <div class="account-value"><span>قيمتها بالريال</span><span id="loyalty-wallet-value"></span></div>
-  </section>
-  <form id="loyalty-auth-form">
-    <p class="field-hint">أكّد رقم جوالك عشان تشوف رصيدك.</p>
-    <label class="field">رقم الجوال<input id="loyalty-phone" type="tel" inputmode="tel" dir="ltr" autocomplete="tel-national" maxlength="18" required></label>
-    <label class="field" id="loyalty-code-label" hidden>رمز التحقق<input id="loyalty-code" type="text" inputmode="numeric" dir="ltr" autocomplete="one-time-code" pattern="[0-9٠-٩۰-۹]{6}" maxlength="6"></label>
-    <button type="submit" id="loyalty-submit" class="btn btn-primary">إرسال رمز التحقق</button>
-    <button type="button" id="loyalty-edit-phone" class="btn btn-secondary" hidden>تغيير الرقم أو إعادة الإرسال</button>
-  </form>
-  <section id="loyalty-verified-favorites" class="account-favorites" hidden>
-    <h3>أصنافك الأكثر طلبًا</h3>
-    <p id="loyalty-verified-favorites-empty" class="field-hint">تظهر هنا الأصناف التي طلبتها من هذا الجهاز.</p>
-    <ol id="loyalty-verified-favorites-list"></ol>
-  </section>
-  <button type="button" id="loyalty-signout" class="btn btn-secondary account-signout" hidden>تسجيل الخروج</button>
-  <div class="account-appearance">
-    <span>مظهر المنيو</span>
-    <button type="button" class="account-theme-toggle" data-theme-toggle aria-label="الوضع الداكن" aria-pressed="false">
-      <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A8.5 8.5 0 0 1 9 4 8.5 8.5 0 1 0 20 15Z"/></svg>
-      <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
-    </button>
-  </div>
-  <p id="loyalty-status" class="error" role="alert" hidden></p>
-</dialog>
-</template>
-<dialog id="product-details-dialog" class="dialog order-dialog" aria-labelledby="product-details-title">
-  <div class="dialog-head"><h2 id="product-details-title"></h2><button type="button" data-order-close="product-details-dialog" aria-label="إغلاق">×</button></div>
-  <div id="product-details-body"></div>
-</dialog>
-<dialog id="image-viewer" class="image-viewer" aria-label="صورة المنتج المكبرة">
-  <button type="button" class="image-viewer-close" aria-label="إغلاق الصورة" autofocus>×</button>
-  <img id="image-viewer-photo" class="image-viewer-photo" alt="">
-</dialog>
-</body></html>
+  <div id="cart-items" class="cart
