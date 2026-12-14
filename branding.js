@@ -85,7 +85,11 @@
       }
     }
     const name = root.querySelector('[data-brand-text="headerName"]').textContent.replace(/\s+/g, " ").trim();
-    root.querySelector("[data-brand-home]").setAttribute("aria-label", name || "العودة إلى المنيو");
+    const home = root.querySelector("[data-brand-home]");
+    home.setAttribute("aria-label", name || "العودة إلى المنيو");
+    if (root === document && CF.tenant?.branchId && home instanceof HTMLAnchorElement) {
+      home.href = CF.branchUrl("./");
+    }
     for (const field of ["heroLogo", "footerLogo"]) {
       root.querySelector(`[data-brand-image="${field}"]`).alt = name || "شعار المقهى";
     }
