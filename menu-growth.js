@@ -2,7 +2,7 @@
 (() => {
   const {client,preview} = CF;
   const siteDay = now => new Date(now+10800000).toISOString().slice(0,10);
-  const sourceKey = "cf-menu-source-session";
+  const sourceKey = CF.tenant?.branchId ? CF.storageKey("cf-menu-source-session") : "cf-menu-source-session";
   const defaultSources = [{code:"tables",name:"الطاولات",kind:"table"},{code:"instagram",name:"إنستغرام",kind:"other"},{code:"counter",name:"الكاونتر",kind:"counter"}];
   const campaignsKey = "cf-menu-campaigns-preview";
   function stored(key,fallback) {

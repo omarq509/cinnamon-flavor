@@ -101,6 +101,8 @@
     ML_BRANCH_LIMIT: "وصلت إلى الحد المسموح للفروع في الباقة.",
     ML_BRANCH_LIMIT_EXISTING: "أرشف الفروع الزائدة قبل اختيار هذه الباقة.",
     ML_BRANCH_NAME: "أدخل اسم فرع من 1 إلى 80 حرفًا.",
+    ML_BRANCH_SHARED_HOST_REQUIRED: "تجهيز منيو مستقل للفروع متاح للمنشآت المرتبطة بالقالب المشترك.",
+    ML_BRANCH_CATALOG_UNAVAILABLE: "تعذّر تجهيز نسخة الأصناف. راجع بيانات المنيو الرئيسي.",
     ML_BRANCH_BACKEND: "جهّز رابط وبيانات المنشأة أولًا.",
     ML_INVALID_BRANCH: "تعذّر تعديل هذا الفرع.",
     ML_INVALID_TABLE: "اختَر فرعًا وأدخل رقم طاولة من 1 إلى 999.",
@@ -844,6 +846,51 @@
       }), "تم حفظ صلاحيات المربعات."));
   }
 
+  function independentBranchUrl(store, branch, admin = false) {
+    const url = new URL(admin ? adminLink(store) : menuLink(store));
+    if (!branch.is_default) url.searchParams.set("branch", branch.id);
+    return url.href;
+  }
+
+  function provisionBranch(store, branch) {
+    const form = group("form", "form", picker("المنيو عند البداية", "catalog", "empty",
+      {empty:"منيو فارغ", copy:"نسخ أصناف الفرع الرئيسي مرة واحدة"}));
+    return bindSave(form, "تجهيز لوحة الفرع والمنيو", () => rpc("ml_open_independent_branch", {
+      p_store:store.id, p_branch:branch.id, p_copy:formValue(form, "catalog") === "copy"
+    }), "تم تجهيز منيو الفرع ولوحة التحكم.");
+  }
+
+  function branchReportSection(store) {
+    const sectionBody = n("div", "subtle", "جارٍ تحميل مقارنة الفروع…");
+    rpc("ml_independent_branch_report", {p_store:store.id,p_from:period.from,p_to:period.to}).then(rows => {
+      if (!sectionBody.isConnected) return;
+      const totals = rows.reduce((total,row) => ({
+        orders:total.orders+Number(row.orders), delivered:total.delivered+Number(row.delivered), waiting:total.waiting+Number(row.waiting),
+        halalas:total.halalas+Number(row.halalas)
+      }), {orders:0,delivered:0,waiting:0,halalas:0});
+      const chooser = picker("الفرع", "report_branch", "", {"":"كل الفروع", ...Object.fromEntries(rows.map(row=>[row.id,row.name]))});
+      const results = n("div");
+      const renderBranchRows = () => {
+        const selected = chooser.lastElementChild.value;
+        const renderRows = selected ? rows.filter(row=>row.id===selected) : [...rows, {...totals,name:"إجمالي المنشأة"}];
+        const products = new Map();
+        for (const row of renderRows) for (const item of row.products || []) {
+          products.set(item.name,(products.get(item.name)||0)+Number(item.units));
+        }
+        const ranking = [...products].sort((a,b)=>b[1]-a[1]).slice(0,10);
+        results.replaceChildren(table(["الفرع", "الطلبات", "قائمة الانتظار", "تم التسليم", "المبيعات"],
+          renderRows.map(row=>[row.name,numeric(row.orders),numeric(row.waiting),numeric(row.delivered),currency(row.halalas)])));
+        if (ranking.length) results.append(section("الأصناف الأكثر طلبًا",table(["الصنف","الكمية"],
+          ranking.map(([name,units])=>[name,numeric(units)]))));
+      };
+      chooser.addEventListener("change",renderBranchRows);
+      renderBranchRows();
+      sectionBody.className = "form";
+      sectionBody.replaceChildren(chooser,results);
+    }).catch(error => { if (sectionBody.isConnected) sectionBody.textContent=errorText(error); });
+    return section("تقارير الفروع",sectionBody);
+  }
+
   function accessPanelForStore(store) {
     const outlet = n("div");
     outlet.textContent = "جارٍ تحميل الباقة والفروع…";
@@ -860,11 +907,17 @@
       const branches = result.branches.map(branch => {
         const showLink = branch.active && (store.legacy || usesSharedMenu(store));
         const actions = showLink ? group("div", "actions",
-          link("فتح منيو الفرع", routeLink(store, branch.source_code)),
-          button("رمز الفرع", () => qrDialog(store, routeLink(store, branch.source_code), "رمز " + branch.name,
+          ...(branch.is_default || branch.independent ? [
+            link("لوحة التحكم", independentBranchUrl(store, branch, true))
+          ] : []),
+          link("فتح منيو الفرع", branch.is_default || branch.independent ? independentBranchUrl(store, branch) : routeLink(store, branch.source_code)),
+          button("رمز الفرع", () => qrDialog(store, branch.is_default || branch.independent ? independentBranchUrl(store,branch) : routeLink(store,branch.source_code), "رمز " + branch.name,
             store.slug + "-" + (branch.source_code || "main") + ".png"))) : null;
         const card = section(branch.name);
         if (actions) card.append(actions);
+        if (branch.active && !branch.is_default && !branch.independent && !store.legacy && usesSharedMenu(store)) {
+          card.append(provisionBranch(store,branch));
+        }
         if (!branch.is_default) {
           const form = group("form", "form");
           card.append(bindSave(form, branch.active ? "أرشفة الفرع" : "إعادة تشغيل الفرع", () => rpc("ml_change_store_branch", {
@@ -1078,7 +1131,7 @@
         break;
       case "reports": {
         const series = combinedSeries([store]);
-        content = group("div", "detail-content", section("فترة التقرير", dateControls()), metrics(series),
+        content = group("div", "detail-content", section("فترة التقرير", dateControls()), branchReportSection(store), metrics(series),
           group("div", "dashboard-grid", orderChart(series), orderSources(series)));
         if (store.customers != null) content.append(section("الزبائن",
           group("div", "list-item", n("span", "أرقام الجوال المختلفة"), n("strong", numeric(store.customers)))));

@@ -43,18 +43,41 @@ export function prepareShell(content) {
     .replace(/(?:CINNAMON\s*FLAVOR|سينامون فليفر)/g, "منيو لك");
 }
 
-async function getTenant(slug, env, fetchImpl) {
-  const result = await fetchImpl(env.SUPABASE_URL + "/rest/v1/rpc/ml_menu_runtime", {
+const branchIdPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const branchSourcePattern = /^(?:seat-[1-9][0-9]{0,2}-[0-9a-f]{16}|branch-[0-9a-f]{32})$/;
+
+async function lookupTenant(routine, details, slug, env, fetchImpl) {
+  const result = await fetchImpl(env.SUPABASE_URL + "/rest/v1/rpc/" + routine, {
     method: "POST",
     headers: {apikey: env.SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json",
       ...(/^eyJ/.test(env.SUPABASE_PUBLISHABLE_KEY) ? {Authorization: "Bearer " + env.SUPABASE_PUBLISHABLE_KEY} : {})},
-    body: JSON.stringify({p_slug: slug})
+    body: JSON.stringify(details)
   });
   if (!result.ok) throw Error("The menu registry could not be reached");
   const tenant = await result.json();
   if (!tenant || tenant.slug !== slug || !/^(?:ml_menu_[0-9]+|mlm_[a-f0-9]{32})$/.test(tenant.schema)) return null;
   if (tenant.imageBucket !== tenant.schema + "-images" || typeof tenant.name !== "string") return null;
   return tenant;
+}
+
+function getTenant(slug, env, fetchImpl) {
+  return lookupTenant("ml_menu_runtime", {p_slug: slug}, slug, env, fetchImpl);
+}
+
+async function getBranch(url, slug, env, fetchImpl) {
+  const branch = url.searchParams.get("branch");
+  const source = url.searchParams.get("src");
+  if (branch !== null && !branchIdPattern.test(branch)) return null;
+  if (!branch && !branchSourcePattern.test(source || "")) return undefined;
+  const tenant = await lookupTenant("ml_branch_runtime",
+    {p_slug: slug, p_branch: branch, p_source: source}, slug, env, fetchImpl);
+  if (tenant && branchIdPattern.test(tenant.branchId) && (!branch || tenant.branchId === branch.toLowerCase())) return tenant;
+  return branch ? null : undefined;
+}
+
+function branchShell(body, tenant) {
+  if (!tenant.branchId) return body;
+  return body.replace(/(src="(?:\.\.\/)?config\.js)"/, '$1?branch=' + tenant.branchId + '"');
 }
 
 const runtimeFallbackSeconds = 90;
@@ -110,9 +133,18 @@ export function createWorker({files, releases = {}, releaseShells = releases, as
       if (path === "/config.js" || shell) {
         let tenant;
         const allowFallback = (shell === "/index.html" || path === "/config.js") && !url.searchParams.has("preview");
-        try { tenant = await runtimeForRequest(url, slug, env, fetchImpl, runtimeCache, clock(), allowFallback); }
+        try {
+          tenant = await getBranch(url, slug, env, fetchImpl);
+          if (tenant === undefined) tenant = await runtimeForRequest(url, slug, env, fetchImpl, runtimeCache, clock(), allowFallback);
+        }
         catch { return reply("تعذّر تحميل إعدادات المنيو.", 503); }
         if (!tenant) return reply("المنيو غير متاح.", 404);
+        if (tenant.branchId && shell === "/index.html" &&
+            (!url.searchParams.has("branch") || (url.searchParams.get("src") || "").startsWith("branch-"))) {
+          url.searchParams.set("branch", tenant.branchId);
+          if (url.searchParams.get("src")?.startsWith("branch-")) url.searchParams.delete("src");
+          return Response.redirect(url, 307);
+        }
         if (path === "/config.js") {
           const config = {supabaseUrl: env.SUPABASE_URL, supabaseKey: env.SUPABASE_PUBLISHABLE_KEY, tenant};
           return new Response(request.method === "HEAD" ? null : "window.CF_CONFIG = " + JSON.stringify(config) + ";",
@@ -133,14 +165,14 @@ export function createWorker({files, releases = {}, releaseShells = releases, as
           const release = Object.hasOwn(releaseShells, tenant.templateRelease) && releaseShells[tenant.templateRelease];
           if (!release || !Object.hasOwn(release, shell)) return reply("تعذّر تحميل نسخة القالب.", 503);
           headers["X-Menu-Template"] = tenant.templateRelease;
-          return new Response(release[shell], {headers});
+          return new Response(branchShell(release[shell], tenant), {headers});
         }
-        if (Object.hasOwn(files, shell)) return new Response(files[shell], {headers});
+        if (Object.hasOwn(files, shell)) return new Response(branchShell(files[shell], tenant), {headers});
         if (!assetOrigin) return reply("تعذّر تحميل واجهة المنيو.", 502);
         try {
           const source = await fetchImpl(assetOrigin + shell, {redirect: "error"});
           if (!source.ok) return reply("تعذّر تحميل واجهة المنيو.", 502);
-          return new Response(prepareShell(await source.text()), {headers});
+          return new Response(branchShell(prepareShell(await source.text()), tenant), {headers});
         } catch { return reply("تعذّر تحميل واجهة المنيو.", 502); }
       }
       const extension = path.split(".").at(-1);

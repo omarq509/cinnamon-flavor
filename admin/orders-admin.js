@@ -284,6 +284,17 @@
     box.append(button("التفاصيل", "secondary", () => openInvoice(order.number)));
     if (prefix === "orders" && order.status !== "delivered" && order.loyalty_requested_points > 0)
       box.append(make("span", "badge", "خصم نقاط بانتظار التأكيد"));
+    if (prefix === "orders" && order.status === "preparing") {
+      if (order.ready_at) box.append(make("span","badge","جاهز للاستلام"));
+      else {
+        const ready = button("جاهز للاستلام","secondary",async () => {
+          ready.disabled = true;
+          try { await CFOrders.markReady(order); await refresh(prefix); }
+          catch { message(prefix + "-error","تعذّر تحديث حالة الطلب. أعد تحميل القائمة وحاول مجددًا."); ready.disabled = false; }
+        });
+        box.append(ready);
+      }
+    }
     if (prefix === "orders" && CFOrders.transitions[order.status]) {
       const next = button(order.status === "new" ? "بدء التجهيز" : "تم التسليم", "primary", () => advance(order, next));
       box.append(next);

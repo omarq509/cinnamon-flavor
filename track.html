@@ -8,23 +8,25 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#253722">
 <title>تتبّع طلبك | سينامون فليفر</title>
-<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?build=dashboard-expansion-1">
-<link rel="stylesheet" href="tracking.css?build=oven-tracking-1">
+<link id="tracking-icon" rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?build=dashboard-expansion-1&amp;workspace=1">
+<link rel="stylesheet" href="tracking.css?build=oven-tracking-1&amp;workspace=1">
 <script defer src="config.js"></script>
 <script defer src="vendor/supabase.js"></script>
-<script defer src="shared.js?build=dashboard-expansion-1"></script>
+<script defer src="shared.js?build=dashboard-expansion-1&amp;workspace=1"></script>
+<script defer src="branding.js?build=tracking-brand-1&amp;workspace=1"></script>
 <script defer src="site-settings.js?build=tracking-review-1"></script>
 <script defer src="orders-core.js?build=customer-pickup-1"></script>
-<script defer src="orders-api.js?build=dashboard-expansion-1"></script>
-<script defer src="tracking.js?build=brew-tracking-1"></script>
+<script defer src="orders-api.js?build=dashboard-expansion-1&amp;workspace=1"></script>
+<script defer src="tracking.js?build=brew-tracking-1&amp;workspace=1"></script>
 </head>
 <body class="tracking-page">
 <header class="tracking-header">
   <div class="wrap">
-    <a class="tracking-brand" href="./">
-      <span class="mini-mark" aria-hidden="true"></span>
-      <span>سينامون فليفر</span>
+    <a class="tracking-brand" href="./" data-tracking-menu>
+      <span class="mini-mark" id="tracking-brand-mark" aria-hidden="true"></span>
+      <img id="tracking-logo" class="brand-header-logo" alt="" hidden>
+      <span id="tracking-brand-name">سينامون فليفر</span>
     </a>
   </div>
 </header>
@@ -33,6 +35,7 @@
     <section class="tracking-content" aria-labelledby="tracking-title" data-state="loading">
       <div class="tracking-heading">
         <h1 id="tracking-title">تتبّع طلبك</h1>
+        <p id="tracking-branch" class="tracking-feedback" hidden></p>
         <p id="tracking-number" class="tracking-number" hidden></p>
       </div>
       <div class="tracking-state" role="status" aria-atomic="true">
@@ -45,6 +48,7 @@
       <ol class="tracking-timeline" id="tracking-steps" aria-label="مراحل الطلب" hidden>
         <li data-step="new"><span class="tracking-step-dot" aria-hidden="true"></span><span>الاستلام</span></li>
         <li data-step="preparing"><span class="tracking-step-dot" aria-hidden="true"></span><span>التجهيز</span></li>
+        <li data-step="ready"><span class="tracking-step-dot" aria-hidden="true"></span><span>جاهز</span></li>
         <li data-step="delivered"><span class="tracking-step-dot" aria-hidden="true"></span><span>التسليم</span></li>
       </ol>
       <p id="tracking-error" class="error" role="alert" hidden></p>
@@ -57,7 +61,8 @@
         <p id="tracking-share-message" class="tracking-feedback" role="status" hidden></p>
       </section>
       <div class="tracking-controls">
-        <a href="./" class="btn btn-secondary">العودة للمنيو</a>
+        <a href="./" data-tracking-menu class="btn btn-secondary">العودة للمنيو</a>
+        <button type="button" id="tracking-sound" class="btn btn-secondary" aria-pressed="false" hidden>تفعيل صوت التنبيه</button>
         <button type="button" id="tracking-refresh" class="btn btn-secondary" hidden>تحديث الحالة</button>
         <button type="button" id="tracking-copy" class="btn btn-secondary" hidden>نسخ رابط التتبّع</button>
       </div>

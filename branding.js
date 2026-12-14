@@ -17,9 +17,9 @@
     const loginLogo = document.querySelector(".login-card > img.logo");
     if (loginLogo) { loginLogo.removeAttribute("src"); loginLogo.hidden = true; }
     const publicMenuLink = document.querySelector(".admin-actions a[href='../']");
-    if (publicMenuLink && !CF.tenant.published) publicMenuLink.href = "/?preview=1";
+    if (publicMenuLink) publicMenuLink.href = CF.branchUrl(CF.tenant.published ? "../" : "../?preview=1");
   }
-  const imageFields = ["headerLogo", "heroLogo", "heroPhoto", "footerLogo"];
+  const imageFields = ["headerLogo", "heroLogo", "heroPhoto", "footerLogo", "trackingLogo"];
   const limits = {headerName: 50, tagline: 120, caption: 60};
   const defaultColor = "#253722";
   const defaultBackgroundColor = "#efebdc";
@@ -49,18 +49,21 @@
     }).reduce((sum, channel) => sum + channel, 0);
   }
 
-  function render(root, values = {}, localImages = {}) {
+  function theme(root, values = {}) {
     const primary = color(values.primaryColor);
     const background = color(values.backgroundColor, defaultBackgroundColor);
     const topLight = luminance(primary);
     const backgroundLight = luminance(background);
     const contrast = (Math.max(topLight, backgroundLight) + .05) / (Math.min(topLight, backgroundLight) + .05);
-    const theme = root === document ? document.documentElement : root;
-    theme.style.setProperty("--green", primary);
-    theme.style.setProperty("--on-green", topLight > .179 ? "#17231c" : "#fffdf8");
-    theme.style.setProperty("--menu-intro-bg", background);
-    theme.style.setProperty("--menu-intro-text", background === defaultBackgroundColor || contrast >= 4.5
+    const target = root === document ? document.documentElement : root;
+    target.style.setProperty("--green", primary);
+    target.style.setProperty("--on-green", topLight > .179 ? "#17231c" : "#fffdf8");
+    target.style.setProperty("--menu-intro-bg", background);
+    target.style.setProperty("--menu-intro-text", background === defaultBackgroundColor || contrast >= 4.5
       ? primary : backgroundLight > .179 ? "#17231c" : "#fffdf8");
+  }
+  function render(root, values = {}, localImages = {}) {
+    theme(root, values);
     for (const [name, fallback] of Object.entries(defaults)) {
       const node = root.querySelector(`[data-brand-text="${name}"]`);
       const value = typeof values[name] === "string" ? values[name].slice(0, limits[name]) : fallback;
@@ -69,6 +72,7 @@
     }
     for (const name of imageFields) {
       const node = root.querySelector(`[data-brand-image="${name}"]`);
+      if (!node) continue;
       const url = localImages[name] || imageUrl(values[name]) || (CF.tenant ? null : node.dataset.defaultSrc);
       if (url && node.getAttribute("src") !== url) node.src = url;
       if (CF.tenant) {
@@ -88,7 +92,7 @@
     root.querySelector('[data-brand-image="heroPhoto"]').alt = CF.tenant || values.heroPhoto || localImages.heroPhoto ? "صورة واجهة المنيو" : "سينابون من سينامون فليفر";
   }
 
-  window.CFBranding = {defaults, defaultColor, defaultBackgroundColor, color, imageFields, load, save, render};
+  window.CFBranding = {defaults, defaultColor, defaultBackgroundColor, color, imageFields, load, save, render, theme};
   if (!document.body.hasAttribute("data-public-branding")) return;
   if (CF.tenant) render(document);
   let loading = false;
