@@ -64,6 +64,22 @@
     $("dashboard").hidden=true;
     $("logout").hidden=true;
   }
+  async function showBranchPicker(identity) {
+    const field = $("active-branch-field"), select = $("active-branch");
+    field.hidden = true;
+    if (!CF.tenant || preview || identity.role !== "owner") return;
+    try {
+      const {data,error} = await client.schema("public").rpc("ml_my_branch_choices", {p_slug:CF.tenant.profileSlug || CF.tenant.slug});
+      if (error || !Array.isArray(data) || data.length < 2) return;
+      select.replaceChildren(...data.map(branch => option(branch.id || "",branch.name)));
+      select.value = CF.tenant.branchId || "";
+      field.hidden = false;
+    } catch {}
+  }
+  $("active-branch").addEventListener("change", event => {
+    location.assign(CF.branchUrl("./", event.currentTarget.value || null));
+  });
+
   async function enter(){
     const identity = await CFOrders.session();
     const user = preview ? {id: "preview"} : (await client.auth.getUser()).data.user;
@@ -100,6 +116,7 @@
     $("logout").hidden = preview;
     $("statistics-reset-open").disabled = !has("statistics_reset");
     CFOrdersAdmin.start(currentUser);
+    showBranchPicker(identity);
     if (!accessReady) notice("تعذّر التحقق من صلاحيات الباقة. افتح القسم للمحاولة مجددًا.",true);
     try {
       if (["products","categories","options","offers"].some(has)) {
@@ -905,7 +922,7 @@
         localStorage.setItem("cf-staff-preview",JSON.stringify(rows));
       } else {
         const functionName = CF.tenant ? "ml-create-staff" : "cf-create-staff";
-        const body = CF.tenant ? {email,password,store:CF.tenant.slug} : {email,password};
+        const body = CF.tenant ? {email,password,store:CF.tenant.slug,branch:CF.tenant.branchId} : {email,password};
         const {data,error} = await client.functions.invoke(functionName,{body});
         if (error) {
           const response = await error.context?.json?.().catch(() => null);

@@ -127,3 +127,28 @@ test("registry outages only reuse recent published runtime for the same storefro
   available = false;
   assert.equal((await request("/")).status, 503);
 });
+
+test("branch links use separate config while old QR routes to the same branch", async () => {
+  const branch = "c5ce5a0e-3ff7-4a0b-8aeb-71ab02a6da01";
+  const fixture = createWorker({
+    files:{"/index.html":'<script src="config.js"></script>',"/admin/index.html":'<script src="../config.js"></script>'},
+    fetchImpl:async (endpoint,{body}) => {
+      const args=JSON.parse(body);
+      if(endpoint.endsWith("/ml_branch_runtime") && (args.p_branch===branch || args.p_source==="seat-7-1234567812345678")){
+        return Response.json({slug:"menu-01",name:"الفرع الثاني",branchId:branch,schema:"ml_menu_02",imageBucket:"ml_menu_02-images",published:true});
+      }
+      if(endpoint.endsWith("/ml_menu_runtime")){
+        return Response.json({slug:"menu-01",name:"الفرع الأول",schema:"ml_menu_01",imageBucket:"ml_menu_01-images",published:true});
+      }
+      return Response.json(null);
+    }
+  });
+  const req=path=>fixture.fetch(new Request("https://menu-01.menulak.site"+path),env);
+  const oldQr=await req("/?src=seat-7-1234567812345678");
+  assert.equal(oldQr.status,307);
+  assert.equal(new URL(oldQr.headers.get("location")).searchParams.get("branch"),branch);
+  assert((await (await req("/admin/?branch="+branch)).text()).includes("../config.js?branch="+branch));
+  assert((await (await req("/config.js?branch="+branch)).text()).includes("ml_menu_02"));
+  assert((await (await req("/config.js")).text()).includes("ml_menu_01"));
+  assert.equal((await req("/?branch=bad")).status,404);
+});

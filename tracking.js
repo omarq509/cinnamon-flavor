@@ -4,16 +4,70 @@
   const token = location.hash.slice(1);
   const content = document.querySelector(".tracking-content");
   const states = {
-    new: ["تم استلام طلبك", "راح تظهر الخطوة التالية هنا أول ما يبدأ تجهيز الطلب."],
-    preparing: ["طلبك قيد التجهيز", "نعمل على تجهيز طلبك. تقدر تتابع حالته من هذه الصفحة."],
-    delivered: ["تم تسليم طلبك", "شكرًا لطلبك من سينامون فليفر."]
+    new: ["طلبك في قائمة الانتظار", "راح تظهر الخطوة التالية عند بدء التجهيز."],
+    preparing: ["طلبك قيد التجهيز", "نعمل على تجهيز طلبك. تقدر تتابع حالته هنا."],
+    ready: ["طلبك جاهز للاستلام", ""],
+    delivered: ["تم تسليم طلبك", "شكرًا لطلبك."]
   };
   const steps = byId("tracking-steps");
   const number = byId("tracking-number");
   const review = byId("tracking-review-panel");
   const reviewLink = byId("tracking-review-link");
   const brew = byId("tracking-brew");
-  const menuUrl = new URL("./", location.href).href;
+  const menuUrl = CF.branchUrl("./");
+  const soundButton = byId("tracking-sound");
+  const soundKey = "ml-ready-" + token;
+  let played = false, sound = null;
+  let cafeName = CF.tenant?.name || "سينامون فليفر";
+  for (const link of document.querySelectorAll("[data-tracking-menu]")) link.href = menuUrl;
+  function updateIdentity(settings = {}) {
+    cafeName = settings.headerName?.trim().replace(/\s+/g, " ") || CF.tenant?.name || "سينامون فليفر";
+    byId("tracking-brand-name").textContent = cafeName;
+    document.title = "تتبّع طلبك | " + cafeName;
+    const image = byId("tracking-logo");
+    const source = CF.imageUrl(settings.trackingLogo || settings.headerLogo);
+    image.hidden = !source;
+    byId("tracking-brand-mark").hidden = Boolean(source);
+    if (source) image.src = source;
+    if (source) byId("tracking-icon").href = source;
+    CFBranding.theme(document, settings);
+  }
+
+  function playReady() {
+    if (!sound || sound.state !== "running" || played) return;
+    try { if (sessionStorage.getItem(soundKey)) return; } catch {}
+    const bell = sound.createOscillator(), level = sound.createGain(), now = sound.currentTime;
+    bell.type = "sine";
+    bell.frequency.setValueAtTime(660, now);
+    bell.frequency.setValueAtTime(880, now + .16);
+    level.gain.setValueAtTime(.12, now);
+    level.gain.exponentialRampToValueAtTime(.001, now + .48);
+    bell.connect(level).connect(sound.destination);
+    bell.start(now);
+    bell.stop(now + .5);
+    played = true;
+    try { sessionStorage.setItem(soundKey, "1"); } catch {}
+  }
+
+  updateIdentity();
+  CFBranding.load().then(updateIdentity).catch(() => {});
+  soundButton.addEventListener("click", async () => {
+    if (sound?.state === "running") {
+      await sound.suspend();
+      soundButton.setAttribute("aria-pressed","false");
+      soundButton.textContent = "تفعيل صوت التنبيه";
+      return;
+    }
+    try {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) throw Error("Audio unavailable");
+      sound ??= new Audio();
+      await sound.resume();
+      soundButton.setAttribute("aria-pressed","true");
+      soundButton.textContent = "إيقاف صوت التنبيه";
+      if (order?.status === "preparing" && order.ready_at) playReady();
+    } catch { soundButton.textContent = "تعذّر تفعيل الصوت"; }
+  });
   const refreshButton = byId("tracking-refresh");
   const copy = byId("tracking-copy");
   let order = null;
@@ -53,16 +107,30 @@
     } finally { reviewBusy = false; }
   }
   function renderOrder(next) {
-    const message = states[next.status];
-    if (!Object.hasOwn(states, next.status)) throw Error("Invalid tracking status");
-    const changed = order?.status !== next.status;
+    const effective = item => item?.status === "preparing" && item.ready_at ? "ready" : item?.status;
+    const stage = effective(next), previous = effective(order);
+    if (!Object.hasOwn(states, stage)) throw Error("Invalid tracking status");
     order = next;
     number.hidden = steps.hidden = false;
     copy.hidden = !navigator.clipboard;
     renderNumber();
-    if (changed) {
-      state(next.status, ...message);
-      const current = Object.keys(states).indexOf(next.status);
+    const branch = next.branch_name || CF.tenant?.branchName;
+    const label = byId("tracking-branch");
+    label.textContent = branch || "";
+    label.hidden = !branch;
+    if (previous !== stage || stage === "new") {
+      let [title, description] = states[stage];
+      if (stage === "new" && Number.isInteger(next.ahead) && next.ahead > 0) {
+        description = "طلبات تنتظر التجهيز قبلك " + CF.formatNumber.format(next.ahead);
+      }
+      if (stage === "ready") {
+        description = next.mode === "car" ? "انتظر طلبك عند نقطة الاستلام من السيارة."
+          : next.table_number ? "يوصل طلبك إلى الطاولة " + CF.formatNumber.format(next.table_number) + "."
+          : "تقدر تستلم طلبك من الكاونتر.";
+        playReady();
+      }
+      state(stage, title, description);
+      const current = Object.keys(states).indexOf(stage);
       [...steps.children].forEach((step, index) => {
         step.classList.toggle("done", index < current);
         step.classList.toggle("current", index === current);
@@ -71,7 +139,7 @@
       });
     }
     if (next.status === "delivered") {
-      refreshButton.hidden = true;
+      refreshButton.hidden = soundButton.hidden = true;
       review.hidden = false;
       stopPolling();
       refreshReview();
@@ -101,7 +169,7 @@
     const feedback = byId("tracking-share-message");
     try {
       if (navigator.share) {
-        await navigator.share({title: "منيو سينامون فليفر", url: menuUrl});
+        await navigator.share({title: "منيو " + cafeName, url: menuUrl});
         return;
       }
     } catch (error) {
@@ -135,6 +203,7 @@
   }
 
   refreshButton.hidden = false;
+  soundButton.hidden = !(window.AudioContext || window.webkitAudioContext);
   refreshButton.addEventListener("click", refresh);
   CFSettings.englishNumbers.subscribe(renderNumber);
   CFSettings.englishNumbers.load().catch(() => {});

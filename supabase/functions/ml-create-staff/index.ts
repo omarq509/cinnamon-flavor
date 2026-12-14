@@ -19,6 +19,10 @@ Deno.serve(async (request: Request) => {
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body?.password === "string" ? body.password : "";
   if (body?.store !== slug) return respond(403, "OWNER_REQUIRED");
+  const branch = body?.branch;
+  if (branch != null && (typeof branch !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(branch))) {
+    return respond(400, "INVALID_BRANCH");
+  }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return respond(400, "INVALID_EMAIL");
   if (password.length < 8 || password.length > 72) return respond(400, "INVALID_PASSWORD");
 
@@ -27,7 +31,7 @@ Deno.serve(async (request: Request) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !anonKey || !serviceKey) return respond(503, "SERVICE_UNAVAILABLE");
 
-  const rpc = (name: string, input: Record<string, string>, schema?: string) => fetch(url + "/rest/v1/rpc/" + name, {
+  const rpc = (name: string, input: Record<string, string | null>, schema?: string) => fetch(url + "/rest/v1/rpc/" + name, {
     method: "POST",
     headers: {apikey: anonKey, Authorization: authorization, "Content-Type": "application/json",
       ...(schema ? {"Content-Profile": schema} : {})},
@@ -35,15 +39,19 @@ Deno.serve(async (request: Request) => {
   });
 
   try {
-    const lookup = await rpc("ml_menu_runtime", {p_slug: slug});
+    const lookup = branch ? await rpc("ml_branch_runtime", {p_slug:slug,p_branch:branch,p_source:null})
+      : await rpc("ml_menu_runtime", {p_slug:slug});
     if (!lookup.ok) return respond(403, "OWNER_REQUIRED");
-    const schema = (await lookup.json())?.schema;
+    const route = await lookup.json();
+    const schema = route?.schema;
+    const profile = branch ? route?.profileSlug : slug;
+    if (typeof profile !== "string" || (branch && route?.branchId !== branch.toLowerCase())) return respond(403, "OWNER_REQUIRED");
     if (!/^(ml_menu_[0-9]+|mlm_[a-f0-9]{32})$/.test(schema || "")) return respond(403, "OWNER_REQUIRED");
     const identity = await rpc("cf_order_identity", {}, schema);
     if (identity.status === 401) return respond(401, "SIGN_IN_REQUIRED");
     if (!identity.ok || (await identity.json())?.role !== "owner") return respond(403, "OWNER_REQUIRED");
 
-    const access = await rpc("ml_dashboard_member", {p_slug: slug});
+    const access = await rpc("ml_dashboard_member", {p_slug: profile});
     if (!access.ok) return respond(503, "SERVICE_UNAVAILABLE");
     const dashboard = await access.json();
     if (!Array.isArray(dashboard?.locked)) return respond(503, "SERVICE_UNAVAILABLE");
@@ -60,7 +68,7 @@ Deno.serve(async (request: Request) => {
       if (create.status === 429) return respond(429, "RATE_LIMITED");
       if (!["email_exists", "user_already_exists"].includes(code)) return respond(503, "CREATE_FAILED");
     }
-    const registered = await rpc("ml_enable_cafe_staff", {p_slug: slug, p_email: email});
+    const registered = await rpc("ml_enable_cafe_staff", {p_slug: profile, p_email: email});
     if (registered.ok) return respond(create.ok ? 201 : 200, {created: create.ok});
     const failure = await registered.json().catch(() => null);
     if (create.ok && typeof newAccount?.id === "string" && /^[a-f0-9-]{36}$/.test(newAccount.id)) {

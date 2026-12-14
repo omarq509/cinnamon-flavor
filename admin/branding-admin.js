@@ -33,6 +33,17 @@ window.initBrandingAdmin = ({optimize, previewImage, requireOwner}) => {
     draft.primaryColor = color(form.elements.primaryColor.value);
     draft.backgroundColor = color(form.elements.backgroundColor.value, defaultBackgroundColor);
     render(preview, draft, urls);
+    const panel = document.getElementById("tracking-brand-preview");
+    if (panel) {
+      CFBranding.theme(panel,draft);
+      panel.style.backgroundColor = "var(--green)";
+      panel.style.color = "var(--on-green)";
+      const image = document.getElementById("tracking-brand-preview-logo");
+      const logo = urls.trackingLogo || CF.imageUrl(draft.trackingLogo) || urls.headerLogo || CF.imageUrl(draft.headerLogo);
+      image.hidden = !logo;
+      if (logo) image.src = logo;
+      document.getElementById("tracking-brand-preview-name").textContent = draft.headerName.replace(/\s+/g, " ") || "تتبّع طلبك";
+    }
   }
 
   function populate() {

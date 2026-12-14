@@ -33,7 +33,7 @@
   const permissionPanels = Object.fromEntries(Object.entries(panels)
     .flatMap(([panel, permissions]) => permissions.map(permission => [permission, panel])));
   let role, granted = [], locked = new Set(), ready = false, generation = 0;
-  const slug = () => CF.tenant?.slug || "cinnamon-flavor";
+  const slug = () => CF.tenant?.profileSlug || CF.tenant?.slug || "cinnamon-flavor";
 
   function set(identity) {
     generation++;

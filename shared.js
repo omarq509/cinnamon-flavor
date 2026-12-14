@@ -4,7 +4,13 @@
   const tenant = config.tenant || null;
   const schema = tenant?.schema || "public";
   const imageBucket = tenant?.imageBucket || "cf-menu-images";
-  const storageKey = key => tenant ? key + ":" + tenant.slug : key;
+  const storageKey = key => tenant ? key + ":" + tenant.slug + (tenant.branchId ? ":" + tenant.branchId : "") : key;
+  function branchUrl(path, branch = tenant?.branchId) {
+    const url = new URL(path,location.href);
+    if (branch) url.searchParams.set("branch", branch);
+    else url.searchParams.delete("branch");
+    return url.href;
+  }
   const preview = config.preview === true && ["localhost", "127.0.0.1", "::1"].includes(location.hostname);
   const previewMenuKey = "cinnamon-menu-preview-v1";
   const connected = !preview && /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(config.supabaseUrl || "") && !!config.supabaseKey;
@@ -35,6 +41,9 @@
     if (typeof image !== "string") return null;
     if (/^local:[a-z0-9-]+\.webp$/.test(image)) return root + "assets/images/" + image.slice(6);
     if (preview && /^data:image\/webp;base64,/.test(image)) return image;
+    if (client && tenant?.parentImageBucket && /^parent-storage:[a-f0-9-]+\.webp$/.test(image)) {
+      return client.storage.from(tenant.parentImageBucket).getPublicUrl(image.slice(15)).data.publicUrl;
+    }
     if (client && /^storage:[a-f0-9-]+\.webp$/.test(image)) return client.storage.from(imageBucket).getPublicUrl(image.slice(8)).data.publicUrl;
     return null;
   }
@@ -217,5 +226,5 @@
     window.CFMenuManagement?.recordPreviewChange(collection, old, next);
   }
 
-  window.CF = {tenant,schema,imageBucket,storageKey,normalizePhone,client,connected,preview,previewMenuKey,changePreviewMenu,make,imageUrl,priceNode,productPriceNode,offerPrice,configuredOfferPrice,campaignOffer,campaignPrice,isSoldOut,effectivePrice,discountRate,loadMenu,initialMenu,formatNumber,formatPrice,setEnglishNumbers,getError};
+  window.CF = {branchUrl,tenant,schema,imageBucket,storageKey,normalizePhone,client,connected,preview,previewMenuKey,changePreviewMenu,make,imageUrl,priceNode,productPriceNode,offerPrice,configuredOfferPrice,campaignOffer,campaignPrice,isSoldOut,effectivePrice,discountRate,loadMenu,initialMenu,formatNumber,formatPrice,setEnglishNumbers,getError};
 })();

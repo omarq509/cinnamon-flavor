@@ -19,7 +19,7 @@
     const b=make("button","btn btn-secondary",label); b.type="button"; b.onclick=fn; return b;
   }
   function sourceLink(code) {
-    const url=new URL("../",location.href);
+    const url=new URL(CF.branchUrl("../"));
     url.searchParams.set("src",code);
     return url.href;
   }

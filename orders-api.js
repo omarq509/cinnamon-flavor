@@ -390,7 +390,7 @@
   }
 
   function trackingUrl(token) {
-    return "./track.html#" + encodeURIComponent(token);
+    return CF.branchUrl("./track.html#" + encodeURIComponent(token));
   }
 
   function validTrackingToken(token) {
@@ -401,7 +401,7 @@
     if (!validTrackingToken(token)) return null;
     if (preview) {
       const order = localOrders().find(order => order.tracking_token === token);
-      return order ? {number: order.number, status: order.status} : null;
+      return order ? {number: order.number, status: order.status, ready_at: order.ready_at, mode: order.mode, table_number: order.table_number} : null;
     }
     if (!client) throw Error("تعذر الاتصال بخدمة التتبّع.");
     const {data, error} = await client.rpc("cf_track_order", {p_token: token});
@@ -424,11 +424,14 @@
     const {data, error} = await client.rpc("cf_search_orders", {p_filter: filter, p_page: page, p_page_size: 20});
     if (error) throw error;
     if (data?.rows?.length) {
-      const {data: branches} = await client.from("cf_orders").select("number,branch_name")
+      const {data: branches} = await client.from("cf_orders").select("number,branch_name,ready_at")
         .in("number", data.rows.map(order => order.number));
       if (branches) {
-        const names = new Map(branches.map(order => [order.number, order.branch_name]));
-        data.rows.forEach(order => { order.branch_name = names.get(order.number); });
+        const details = new Map(branches.map(order => [order.number, order]));
+        data.rows.forEach(order => {
+          const row = details.get(order.number);
+          if (row) Object.assign(order, {branch_name: row.branch_name, ready_at: row.ready_at});
+        });
       }
     }
     return data;
@@ -469,6 +472,20 @@
 
   function setPreviewRole(role) {
     identity = {role, label: role === "owner" ? "المدير · معاينة" : "موظف · معاينة"};
+  }
+
+  async function markReady(order) {
+    if (preview) return lockedWrite(async () => {
+      const orders = localOrders(), current = orders.find(item => item.number === order.number);
+      if (!current || current.status !== "preparing" || current.version !== order.version || current.ready_at) {
+        throw Error("CF_ORDER_CONFLICT");
+      }
+      current.ready_at = new Date().toISOString();
+      current.version++;
+      saveOrders(orders);
+    });
+    const {error} = await client.rpc("cf_mark_order_ready", {p_number: order.number, p_version: order.version});
+    if (error) throw error;
   }
 
   async function advance(order, applyPoints) {
@@ -563,6 +580,6 @@
     };
   }
 
-  window.CFOrders = {awardLoyalty, deductCustomerPoints, customerPointDeductions, loyaltyBalances, previewLoyaltyBalance, previewNamedLoyaltyBalance, cashierShifts, openCashierShift, closeCashierShift, placeCashier, canOrderFromCar, searchCustomers, saveCustomer, deleteCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl,
+  window.CFOrders = {markReady,awardLoyalty, deductCustomerPoints, customerPointDeductions, loyaltyBalances, previewLoyaltyBalance, previewNamedLoyaltyBalance, cashierShifts, openCashierShift, closeCashierShift, placeCashier, canOrderFromCar, searchCustomers, saveCustomer, deleteCustomer, customerOrders, addSampleOrders, place, search, get, session, setPreviewRole, advance, watch, track, trackingUrl,
     previewOrders: localOrders, previewIdentity: () => identity, validTrackingToken, statusLabels, transitions};
 })();

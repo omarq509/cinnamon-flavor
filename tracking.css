@@ -313,3 +313,8 @@
   .brew-serving { transition:none; }
   .tracking-brew[data-stage="delivered"] .brew-cup-vapor { animation:none; opacity:.8; }
 }
+
+.tracking-page { background: var(--menu-intro-bg, var(--bg)); }
+.tracking-header, .tracking-brew { background: var(--green); color: var(--on-green,var(--white)); }
+.tracking-brand img { max-height: 36px; width: auto; }
+.tracking-timeline { grid-template-columns: repeat(4, minmax(0,1fr)); }
