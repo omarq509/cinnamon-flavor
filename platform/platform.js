@@ -14,6 +14,15 @@
     car: ["طلبات السيارة", "يظهر الاستلام من السيارة للزبون المؤهل."],
     loyalty: ["برنامج الولاء", "تُتاح النقاط والاستبدال للمقهى."]
   };
+  const dashboardTools = {
+    "orders-panel": "الطلبات", "invoices-panel": "المعلومات والفواتير", "customers-panel": "الزبائن",
+    "products-panel": "المنتجات", "categories-panel": "الأقسام", "options-panel": "خيارات المنتجات",
+    "availability-panel": "توفر الأصناف", "loyalty-panel": "برنامج الولاء",
+    "cafe-contacts-panel": "معلومات المقهى", "feedback-panel": "اقتراحات وشكاوى",
+    "showcase-panel": "العروض", "website-settings-panel": "الإعدادات", "menu-sources-panel": "رموز QR للمنيو",
+    "menu-weekly-panel": "التقرير الأسبوعي", "menu-performance-panel": "أداء الأصناف",
+    "menu-audit-panel": "سجل التعديلات", "staff-panel": "الموظفين"
+  };
   const packageDefaults = {
     menu: {branch_limit: 1, orders: false, tables: false, car: false, loyalty: false},
     orders: {branch_limit: 2, orders: true, tables: true, car: false, loyalty: false},
@@ -51,7 +60,7 @@
     {"name":"كيكة الليمون","category":"حلى","price":"16","options":"","note":""}
   ];
   const logoTypes = ["image/png", "image/jpeg", "image/webp"];
-  const maximumLogoSourceSize = 10 * 1024 * 1024;
+  const maximumLogoSourceSize = 12.5 * 1024 * 1024;
   const maximumLogoLength = 72000;
   const rights = {
     catalog: ["تعديل الأصناف", "إضافة الأصناف وتعديل الأسعار والخيارات."],
@@ -73,7 +82,7 @@
   };
   const events = {
     created: "إنشاء منشأة", identity: "تحديث بيانات المنشأة أو النشر", branding: "تحديث الهوية والمعلومات",
-    plan: "تطبيق باقة المنشأة", catalog: "تحديث الأصناف", features: "تحديث خصائص المنشأة", grant_member: "منح أو تعديل صلاحيات مستخدم",
+    dashboard_tools: "تحديث أدوات لوحة المقهى", plan: "تطبيق باقة المنشأة", catalog: "تحديث الأصناف", features: "تحديث خصائص المنشأة", grant_member: "منح أو تعديل صلاحيات مستخدم",
     revoke_member: "إلغاء وصول مستخدم", sms: "تسجيل استهلاك الرسائل", delete_store: "حذف منشأة"
   };
   const errors = {
@@ -86,6 +95,8 @@
     ML_PRIMARY_OWNER: "عيّن مالكًا جديدًا قبل إزالة المالك الحالي.",
     ML_OWNER_NOT_FOUND: "البريد غير مرتبط بحساب مفعّل. خلّ المستخدم ينشئ حسابه ويؤكد بريده أولًا.",
     ML_INVALID_PERMISSIONS: "راجع الصلاحيات المختارة.", ML_INVALID_USAGE: "تأكد من العدد والتاريخ.",
+    ML_CUSTOM_PLAN_REQUIRED: "طبّق الباقة الخاصة قبل ضبط مربعات لوحة المقهى.",
+    ML_INVALID_DASHBOARD_TOOLS: "تعذّر التحقق من أدوات لوحة المقهى.",
     ML_FEATURE_NOT_INCLUDED: "الميزة غير مشمولة في باقة المنشأة.",
     ML_BRANCH_LIMIT: "وصلت إلى الحد المسموح للفروع في الباقة.",
     ML_BRANCH_LIMIT_EXISTING: "أرشف الفروع الزائدة قبل اختيار هذه الباقة.",
@@ -98,7 +109,7 @@
     ML_INVALID_FEATURES: "تعذّر التحقق من الخصائص المحددة.", ML_MEMBER_NOT_FOUND: "هذا الحساب لم يعد مرتبطًا بالمنشأة.",
     ML_DELETE_CONFIRM: "اكتب معرّف المنشأة كما هو لتأكيد الحذف.",
     ML_LOGO_INVALID: "تعذّر فتح الصورة. اختر ملف PNG أو JPG أو WebP صالحًا.",
-    ML_LOGO_SIZE: "الحد الأقصى لحجم الصورة ١٠ ميغابايت.",
+    ML_LOGO_SIZE: "الحد الأقصى لحجم الصورة 12.5 ميغابايت.",
     ML_LEGACY_STORE: "نشر سينامون وتغيير نوعه يُدار من لوحة المقهى.", "23505": "معرّف الرابط مستخدم بالفعل."
   };
   let client, session, signingUp = false, busy = false, dataVersion = 0, accessStore = "";
@@ -813,10 +824,33 @@
     return url.href;
   }
 
+  function dashboardToolsForm(store, settings) {
+    const hidden = new Set(settings.locked);
+    const form = group("form", "form");
+    for (const [tool,label] of Object.entries(dashboardTools)) {
+      const check = n("input");
+      check.type = "checkbox";
+      check.name = tool;
+      check.checked = !hidden.has(tool);
+      form.append(group("label","toggle-row",n("span",label),check));
+    }
+    const status = settings.requests.length
+      ? n("p","طلبات ترقية من المقهى · " + settings.requests.map(tool => dashboardTools[tool]).join("، "),"notice")
+      : null;
+    return section("مربعات لوحة المقهى", n("p","المربع المحدد متاح. المربع غير المحدد يعرض رسالة الترقية عند فتحه.","subtle"),
+      ...[status].filter(Boolean), bindSave(form, "حفظ صلاحيات المربعات", () => rpc("ml_set_dashboard_tools", {
+        p_store: store.id,
+        p_locked: Object.keys(dashboardTools).filter(tool => !form.elements.namedItem(tool).checked)
+      }), "تم حفظ صلاحيات المربعات."));
+  }
+
   function accessPanelForStore(store) {
     const outlet = n("div");
     outlet.textContent = "جارٍ تحميل الباقة والفروع…";
-    rpc("ml_store_access", {p_store: store.id}).then(result => {
+    Promise.all([
+      rpc("ml_store_access", {p_store: store.id}),
+      rpc("ml_dashboard_tools_admin", {p_store: store.id})
+    ]).then(([result, tools]) => {
       if (!outlet.isConnected) return;
       const fields = packageFields(result.plan, result.access);
       const planForm = group("form", "form", fields.element);
@@ -855,6 +889,7 @@
           const choice = fields.read();
           return rpc("ml_set_store_access", {p_store: store.id, p_plan: choice.plan, p_custom: choice.custom});
         }, "تم تطبيق الباقة.")),
+        ...(result.plan === "custom" && result.access ? [dashboardToolsForm(store, tools)] : []),
         section("الفروع", n("p", fmt.format(activeCount) + " / " + fmt.format(result.access?.branch_limit ?? 1), "subtle"),
           ...(activeCount < (result.access?.branch_limit ?? 1) ? [
             bindSave(branchForm, "إضافة فرع", () => rpc("ml_add_store_branch", {

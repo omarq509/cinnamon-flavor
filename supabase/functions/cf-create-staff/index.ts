@@ -38,6 +38,16 @@ Deno.serve(async (request: Request) => {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length>254) return respond(400,"INVALID_EMAIL");
     if (!password) return respond(400,"INVALID_PASSWORD");
 
+    const access = await fetch(url + "/rest/v1/rpc/ml_dashboard_member", {
+      method: "POST",
+      headers: {apikey: anonKey, Authorization: authorization, "Content-Type": "application/json"},
+      body: JSON.stringify({p_slug: "cinnamon-flavor"}),
+    });
+    if (!access.ok) return respond(503,"SERVICE_UNAVAILABLE");
+    const dashboard = await access.json();
+    if (!Array.isArray(dashboard?.locked)) return respond(503,"SERVICE_UNAVAILABLE");
+    if (dashboard.locked.includes("staff-panel")) return respond(403,"ML_DASHBOARD_TOOL_LOCKED");
+
     const result = await fetch(url + "/auth/v1/admin/users",{
       method:"POST",
       headers:{apikey:serviceKey,Authorization:"Bearer " + serviceKey,"Content-Type":"application/json"},

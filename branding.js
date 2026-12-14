@@ -22,7 +22,8 @@
   const imageFields = ["headerLogo", "heroLogo", "heroPhoto", "footerLogo"];
   const limits = {headerName: 50, tagline: 120, caption: 60};
   const defaultColor = "#253722";
-  const color = value => /^#[0-9a-fA-F]{6}$/.test(value || "") ? value : defaultColor;
+  const defaultBackgroundColor = "#efebdc";
+  const color = (value, fallback = defaultColor) => /^#[0-9a-fA-F]{6}$/.test(value || "") ? value.toLowerCase() : fallback;
 
   async function load() {
     if (preview) return JSON.parse(localStorage.getItem(key) || "{}");
@@ -41,16 +42,25 @@
     if (error) throw error;
   }
 
+  function luminance(value) {
+    return [1,3,5].map((index, channel) => {
+      const n = parseInt(value.slice(index,index+2),16) / 255;
+      return (n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4) * [.2126,.7152,.0722][channel];
+    }).reduce((sum, channel) => sum + channel, 0);
+  }
+
   function render(root, values = {}, localImages = {}) {
     const primary = color(values.primaryColor);
-    const rgb = [1,3,5].map(i => parseInt(primary.slice(i,i+2),16));
-    const luminance = rgb.map(v => {
-      const n = v / 255;
-      return n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4;
-    }).reduce((sum,v,i) => sum + v * [.2126,.7152,.0722][i],0);
+    const background = color(values.backgroundColor, defaultBackgroundColor);
+    const topLight = luminance(primary);
+    const backgroundLight = luminance(background);
+    const contrast = (Math.max(topLight, backgroundLight) + .05) / (Math.min(topLight, backgroundLight) + .05);
     const theme = root === document ? document.documentElement : root;
     theme.style.setProperty("--green", primary);
-    theme.style.setProperty("--on-green", luminance > .179 ? "#17231c" : "#fffdf8");
+    theme.style.setProperty("--on-green", topLight > .179 ? "#17231c" : "#fffdf8");
+    theme.style.setProperty("--menu-intro-bg", background);
+    theme.style.setProperty("--menu-intro-text", background === defaultBackgroundColor || contrast >= 4.5
+      ? primary : backgroundLight > .179 ? "#17231c" : "#fffdf8");
     for (const [name, fallback] of Object.entries(defaults)) {
       const node = root.querySelector(`[data-brand-text="${name}"]`);
       const value = typeof values[name] === "string" ? values[name].slice(0, limits[name]) : fallback;
@@ -78,7 +88,7 @@
     root.querySelector('[data-brand-image="heroPhoto"]').alt = CF.tenant || values.heroPhoto || localImages.heroPhoto ? "صورة واجهة المنيو" : "سينابون من سينامون فليفر";
   }
 
-  window.CFBranding = {defaults, defaultColor, color, imageFields, load, save, render};
+  window.CFBranding = {defaults, defaultColor, defaultBackgroundColor, color, imageFields, load, save, render};
   if (!document.body.hasAttribute("data-public-branding")) return;
   if (CF.tenant) render(document);
   let loading = false;

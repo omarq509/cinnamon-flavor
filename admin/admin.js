@@ -5,15 +5,33 @@
   const {has} = CFStaffAccess;
   const branding = initBrandingAdmin({optimize, previewImage, requireOwner});
   let data={categories:[],products:[],groups:[]}, currentUser=null, editingProduct=null, editingCategory=null;
+  let panelAccess = {};
+  function syncPanelAccess() {
+    const access = {
+      settings: has("menu_settings"), feedback: has("feedback"), sources: has("menu_sources"),
+      offers: has("offers"), customers: has("customer_admin") || has("loyalty_view") || has("loyalty_adjust")
+    };
+    const handlers = {settings: branding, feedback: CFAdminPremium, sources: CFAdminGrowth,
+      offers: CFAdminCampaigns, customers: CFCustomersAdmin};
+    for (const key of Object.keys(access)) {
+      if (access[key] !== panelAccess[key]) handlers[key].setOwner(access[key]);
+    }
+    panelAccess = access;
+  }
+  document.addEventListener("cf:dashboard-access", syncPanelAccess);
   function error(id,msg){const n=$(id);n.textContent=msg||"";n.hidden=!msg;}
   function notice(msg,failed=false){const n=$("notice");n.className=failed?"error":"success";n.textContent=msg;n.hidden=false;}
   function setBusy(form,yes){for(const b of form.querySelectorAll("button[type=submit]"))b.disabled=yes;}
-  function textError(e){return e?.message||"تعذر إتمام العملية. حاول مجددًا.";}
+  function textError(e){
+    if (CFStaffAccess.isPackageError(e)) return "باقتك الحالية لا تسمح باستخدام هذه الميزة. اطلب ترقية الباقة.";
+    return e?.message || "تعذّر إتمام العملية. حاول مجددًا.";
+  }
   async function requireOwner(){
     if (!has("menu_settings")) throw Error("ما عندك صلاحية تعديل هوية المنيو.");
   }
   function showLogin(){
     currentUser=null;
+    panelAccess = {};
     CFStaffAccess.set(null);
     branding.setOwner(false);
     CFAdminPremium.setOwner(false);
@@ -51,6 +69,8 @@
     const user = preview ? {id: "preview"} : (await client.auth.getUser()).data.user;
     currentUser = {...user, role: identity.role};
     CFStaffAccess.set(identity);
+    const accessReady = await CFStaffAccess.load();
+    if (currentUser?.id !== user?.id) return;
     $("loyalty-settings-fields").disabled = true;
     favoritesReady = false;
     if ($("staff-permissions-dialog").open) $("staff-permissions-dialog").close();
@@ -69,14 +89,10 @@
     for (const tab of document.querySelectorAll("[data-staff-tab]")) tab.hidden = identity.role !== "staff";
     for (const tab of document.querySelectorAll("[data-manager-view]")) {
       if (tab.hasAttribute("data-owner-tab") && !CFStaffAccess.panelIsDelegated(tab.dataset.managerView)) continue;
-      if (CFStaffAccess.panelIsDelegated(tab.dataset.managerView)) tab.hidden = !CFStaffAccess.openPanel(tab.dataset.managerView);
+      if (CFStaffAccess.panelIsDelegated(tab.dataset.managerView)) tab.hidden = !CFStaffAccess.roleCanOpen(tab.dataset.managerView);
     }
     CFManagementAdmin.setRole(identity.role);
-    branding.setOwner(has("menu_settings"));
-    CFAdminPremium.setOwner(has("feedback"));
-    CFAdminGrowth.setOwner(has("menu_sources"));
-    CFAdminCampaigns.setOwner(has("offers"));
-    CFCustomersAdmin.setOwner(has("customer_admin") || has("loyalty_view") || has("loyalty_adjust"));
+    syncPanelAccess();
     $("preview-role-label").hidden = !preview;
     $("preview-sample-orders").hidden = identity.role !== "owner";
     $("login").hidden = true;
@@ -84,6 +100,7 @@
     $("logout").hidden = preview;
     $("statistics-reset-open").disabled = !has("statistics_reset");
     CFOrdersAdmin.start(currentUser);
+    if (!accessReady) notice("تعذّر التحقق من صلاحيات الباقة. افتح القسم للمحاولة مجددًا.",true);
     try {
       if (["products","categories","options","offers"].some(has)) {
         data = await loadMenu(true);
@@ -139,9 +156,11 @@
       error(prefix + "-error", "");
       if (quickId) error("quick-settings-error", "");
       try { await setting.save(value); }
-      catch {
+      catch (cause) {
         await loadSetting();
-        const message = "تعذّر تأكيد حفظ الإعداد. حاول مجددًا.";
+        const message = CFStaffAccess.isPackageError(cause)
+          ? "باقتك الحالية لا تسمح بحفظ هذا الإعداد. اطلب ترقية الباقة."
+          : "تعذّر تأكيد حفظ الإعداد. حاول مجددًا.";
         error(prefix + "-error", message);
         if (quickId) error("quick-settings-error", message);
       } finally {
@@ -251,7 +270,7 @@
       if (currentUser === user) contactFields.disabled = false;
     }
   });
-  document.querySelectorAll('[data-manager-view="cafe-contacts-panel"]').forEach(tab => tab.addEventListener("click", loadContacts));
+  CFStaffAccess.onPanel("cafe-contacts-panel", loadContacts);
   const favoritesToggle = $("loyalty-favorites-enabled");
   const favoritesCount = $("loyalty-favorites-count");
   const saveFavoritesCount = $("favorites-count-save");
@@ -289,13 +308,13 @@
       renderFavorites();
     }
   }
-  document.querySelectorAll('[data-manager-view="showcase-panel"]').forEach(tab => tab.addEventListener("click", () => {
+  CFStaffAccess.onPanel("showcase-panel", () => {
     loadOffers();
     CFAdminCampaigns.refresh();
     const field = $("schedule-product");
     field.replaceChildren(...data.products.map(product=>option(product.id,product.name)));
     $("schedule-product-open").disabled = !data.products.length;
-  }));
+  });
   $("schedule-product-open").onclick = () => {
     const product = data.products.find(row=>row.id===$("schedule-product").value);
     if (has("offers") && product) openProduct(product,true);
@@ -348,7 +367,7 @@
       if (user === currentUser) loyaltyFields.disabled = false;
     }
   });
-  document.querySelectorAll('[data-manager-view="loyalty-panel"]').forEach(tab => tab.addEventListener("click", () => { loadLoyaltySettings(); updateFavorites(); }));
+  CFStaffAccess.onPanel("loyalty-panel", () => { loadLoyaltySettings(); updateFavorites(); });
   const resetDialog = $("statistics-reset-dialog");
   const resetConfirm = $("statistics-reset-confirm");
   const resetCancel = $("statistics-reset-cancel");
@@ -398,7 +417,7 @@
     if (has("statistics_reset")) tasks.push(loadStatisticsReset());
     return Promise.all(tasks);
   }
-  document.querySelectorAll('[data-manager-view="website-settings-panel"]').forEach(tab => tab.addEventListener("click", loadWebsiteSettings));
+  CFStaffAccess.onPanel("website-settings-panel", loadWebsiteSettings);
   $("logout").addEventListener("click",async()=>{if(client)await client.auth.signOut();showLogin();});
   document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).close());
   function button(label,kind,action){const b=make("button","btn btn-"+kind,label);b.type="button";b.addEventListener("click",async()=>{b.disabled=true;try{await action();}catch(e){notice(textError(e),true);}finally{b.disabled=false;}});return b;}
@@ -603,7 +622,8 @@
     const file=$("product-image").files[0];if(file){previewURL=URL.createObjectURL(file);$("product-preview").src=previewURL;$("product-preview").hidden=false;$("remove-image").checked=false;}
   };
   async function optimize(file){
-    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>15*1024*1024)throw Error("اختر صورة JPG أو PNG أو WebP بحجم لا يتجاوز 15 ميجابايت.");
+    if (!["image/jpeg","image/png","image/webp"].includes(file.type)) throw Error("اختر صورة بصيغة JPG أو PNG أو WebP.");
+    if (file.size > 18.75 * 1024 * 1024) throw Error("حجم الصورة يتجاوز الحد المسموح 18.75 ميغابايت.");
     const bitmap=await createImageBitmap(file);
     try{
       const ratio=Math.min(1,1000/Math.max(bitmap.width,bitmap.height));const canvas=document.createElement("canvas");
@@ -797,7 +817,7 @@
       if (user===currentUser && request===staffListRequest) status.textContent = "تعذّر تحميل قائمة الموظفين. افتح القسم مجددًا.";
     }
   }
-  document.querySelectorAll('[data-manager-view="staff-panel"]').forEach(control=>control.addEventListener("click",renderStaff));
+  CFStaffAccess.onPanel("staff-panel", renderStaff);
 
   const permissionsDialog = $("staff-permissions-dialog");
   const permissionsForm = $("staff-permissions-form");
@@ -859,6 +879,7 @@
     OWNER_ACCOUNT: "هذا البريد لحساب المالك الأساسي.",
     ACCOUNT_UNAVAILABLE: "هذا البريد مسجّل، لكنه غير جاهز للدخول بكلمة مرور.",
     OWNER_REQUIRED: "هذه العملية متاحة للمالك فقط.",
+    ML_DASHBOARD_TOOL_LOCKED: "باقتك الحالية لا تشمل إدارة الموظفين.",
     SIGN_IN_REQUIRED: "سجّل الدخول مجددًا ثم حاول مرة أخرى.",
     RATE_LIMITED: "حاول مرة أخرى بعد قليل.",
   };
