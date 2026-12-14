@@ -92,3 +92,38 @@ test("assigned cafes use v1 while older cafes retain their current bundle", asyn
   assert.equal((await request("no-bundle")).status, 503);
   assert.equal((await request("cafe-v1", "/style.css?template=future")).status, 404);
 });
+
+test("registry outages only reuse recent published runtime for the same storefront", async () => {
+  const entries = new Map();
+  const runtimeCache = {
+    match: request => entries.get(request.url)?.clone(),
+    put: (request, response) => entries.set(request.url, response),
+    delete: request => entries.delete(request.url)
+  };
+  let available = true;
+  let published = true;
+  let now = Date.parse("2026-12-14T14:00:00Z");
+  const fixture = createWorker({
+    files: {"/index.html": "<main>المنيو</main>", "/admin/index.html": "<main>الإدارة</main>"},
+    clock: () => now, runtimeCache,
+    fetchImpl: async () => available && published
+      ? Response.json({slug: "menu-01", name: "مقهى", schema: "ml_menu_01", imageBucket: "ml_menu_01-images", published})
+      : available ? Response.json(null) : new Response(null, {status: 503})
+  });
+  const request = (path, host = "menu-01") => fixture.fetch(new Request("https://" + host + ".menulak.site" + path), env);
+  assert.equal((await request("/")).status, 200);
+  available = false;
+  assert.equal((await request("/")).status, 200);
+  assert.equal((await request("/config.js")).status, 200);
+  assert.equal((await request("/admin/")).status, 503);
+  assert.equal((await request("/?preview=1")).status, 503);
+  assert.equal((await request("/", "menu-02")).status, 503);
+  now += 91000;
+  assert.equal((await request("/")).status, 503);
+  available = true;
+  assert.equal((await request("/")).status, 200);
+  published = false;
+  assert.equal((await request("/")).status, 404);
+  available = false;
+  assert.equal((await request("/")).status, 503);
+});

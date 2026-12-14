@@ -7,7 +7,18 @@
   const stamp = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {timeZone: "Asia/Riyadh", dateStyle: "medium", timeStyle: "short"});
   const short = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {timeZone: "UTC", day: "numeric", month: "short"});
   const names = {overview: "نظرة عامة", stores: "المنشآت", access: "الصلاحيات", history: "سجل النشاط"};
-  const plans = {custom: "تخصيص حر", menu: "المنيو", orders: "المنيو والطلبات", complete: "الباقة الكاملة"};
+  const plans = {menu: "الباقة الأولى · المنيو", orders: "الباقة الثانية · المنيو والطلبات", complete: "الباقة الثالثة · الكاملة", custom: "الباقة الخاصة"};
+  const packageFeatures = {
+    orders: ["استقبال الطلبات", "يقدر الزبون يطلب من المنيو."],
+    tables: ["رموز QR للطاولات", "يُربط الطلب بالفرع ورقم الطاولة."],
+    car: ["طلبات السيارة", "يظهر الاستلام من السيارة للزبون المؤهل."],
+    loyalty: ["برنامج الولاء", "تُتاح النقاط والاستبدال للمقهى."]
+  };
+  const packageDefaults = {
+    menu: {branch_limit: 1, orders: false, tables: false, car: false, loyalty: false},
+    orders: {branch_limit: 2, orders: true, tables: true, car: false, loyalty: false},
+    complete: {branch_limit: 3, orders: true, tables: true, car: true, loyalty: true}
+  };
   const kinds = {cafe: "مقهى", restaurant: "مطعم"};
   const states = {draft: "مسودة", live: "منشور"};
   const roles = {staff: "موظف", owner: "مالك"};
@@ -62,7 +73,7 @@
   };
   const events = {
     created: "إنشاء منشأة", identity: "تحديث بيانات المنشأة أو النشر", branding: "تحديث الهوية والمعلومات",
-    catalog: "تحديث الأصناف", features: "تحديث خصائص المنشأة", grant_member: "منح أو تعديل صلاحيات مستخدم",
+    plan: "تطبيق باقة المنشأة", catalog: "تحديث الأصناف", features: "تحديث خصائص المنشأة", grant_member: "منح أو تعديل صلاحيات مستخدم",
     revoke_member: "إلغاء وصول مستخدم", sms: "تسجيل استهلاك الرسائل", delete_store: "حذف منشأة"
   };
   const errors = {
@@ -75,6 +86,15 @@
     ML_PRIMARY_OWNER: "عيّن مالكًا جديدًا قبل إزالة المالك الحالي.",
     ML_OWNER_NOT_FOUND: "البريد غير مرتبط بحساب مفعّل. خلّ المستخدم ينشئ حسابه ويؤكد بريده أولًا.",
     ML_INVALID_PERMISSIONS: "راجع الصلاحيات المختارة.", ML_INVALID_USAGE: "تأكد من العدد والتاريخ.",
+    ML_FEATURE_NOT_INCLUDED: "الميزة غير مشمولة في باقة المنشأة.",
+    ML_BRANCH_LIMIT: "وصلت إلى الحد المسموح للفروع في الباقة.",
+    ML_BRANCH_LIMIT_EXISTING: "أرشف الفروع الزائدة قبل اختيار هذه الباقة.",
+    ML_BRANCH_NAME: "أدخل اسم فرع من 1 إلى 80 حرفًا.",
+    ML_BRANCH_BACKEND: "جهّز رابط وبيانات المنشأة أولًا.",
+    ML_INVALID_BRANCH: "تعذّر تعديل هذا الفرع.",
+    ML_INVALID_TABLE: "اختَر فرعًا وأدخل رقم طاولة من 1 إلى 999.",
+    ML_TABLES_DISABLED: "رموز الطاولات غير مشمولة في الباقة.",
+    "23505": "هذا الاسم مستخدم بالفعل في المنشأة.",
     ML_INVALID_FEATURES: "تعذّر التحقق من الخصائص المحددة.", ML_MEMBER_NOT_FOUND: "هذا الحساب لم يعد مرتبطًا بالمنشأة.",
     ML_DELETE_CONFIRM: "اكتب معرّف المنشأة كما هو لتأكيد الحذف.",
     ML_LOGO_INVALID: "تعذّر فتح الصورة. اختر ملف PNG أو JPG أو WebP صالحًا.",
@@ -418,9 +438,9 @@
     return group("div", "", heading("المنشآت", "المقاهي والمطاعم وإعدادات المنيو."), group("div", "panel", tools, results));
   }
 
-  function qrDialog(store) {
+  function qrDialog(store, url = menuLink(store), title = "رمز منيو " + store.name, filename = store.slug + "-qr.png") {
     const qr = qrcode(0, "M");
-    qr.addData(menuLink(store));
+    qr.addData(url);
     qr.make();
     const canvas = n("canvas", null, "qr");
     canvas.setAttribute("aria-label", "رمز QR للمنيو");
@@ -434,9 +454,9 @@
       for (let col = 0; col < count; col++) if (qr.isDark(row, col)) ink.fillRect((col + quiet) * size, (row + quiet) * size, size, size);
     }
     const download = link("تحميل الرمز PNG", canvas.toDataURL(), "primary");
-    download.download = store.slug + "-qr.png";
+    download.download = filename;
     download.removeAttribute("target");
-    openDialog("رمز منيو " + store.name, group("div", "", canvas, download));
+    openDialog(title, group("div", "", canvas, download));
   }
 
   async function copy(url) {
@@ -559,11 +579,12 @@
       input("معرّف الرابط", "slug", store?.slug || "", {required: true, readonly: Boolean(store), dir: "ltr",
         maxlength: "63", pattern: "[a-z0-9]+(-[a-z0-9]+)*", placeholder: "cafe-name"}),
       picker("النوع", "kind", store?.kind || "cafe", kinds, Boolean(store?.legacy)),
-      picker("مرجع الباقة", "plan", store?.plan || "custom", plans),
       ...(!store?.legacy ? [input("تاريخ إيقاف المنيو","menu_closes_on",
         data.closing_schedules?.[store?.id]?.date || "",{type:"date"})] : []),
       ...(store ? [picker("حالة النشر", "status", store.status, states, Boolean(store.legacy || awaitingDomain))] : [])
-    ), n("p", "تختار الخصائص بشكل مستقل من تبويب الخصائص بعد الحفظ.", "subtle"));
+    ));
+    const packageInput = store ? null : packageFields("menu");
+    if (packageInput) form.append(packageInput.element);
     if (!store?.legacy) form.append(n("p","يقفل المنيو مع بداية التاريخ المحدد بتوقيت السعودية. اترك الخانة فارغة للإتاحة دون موعد إيقاف.","subtle"));
     const assignment = data.templateStock?.assignments?.[store?.id];
     if (assignment) form.append(n("p", "نسخة القالب: cinnamon-" + String(assignment.slot).padStart(2, "0") + " · v1", "subtle"));
@@ -585,11 +606,15 @@
     }
     if (awaitingDomain) form.append(n("p","يتاح النشر بعد تجهيز رابط المنشأة.","subtle"));
     return bindSave(form, store ? "حفظ البيانات" : "إنشاء المنشأة", async showProgress => {
-      const payload = Object.fromEntries(["name", "slug", "kind", "plan"].map(key => [key, formValue(form, key)]));
+      const payload = Object.fromEntries(["name", "slug", "kind"].map(key => [key, formValue(form, key)]));
+      const choice = packageInput?.read();
+      payload.plan = choice?.plan || store.plan;
       payload.status=store ? formValue(form,"status") : "draft";
       if (!store?.legacy) payload.menu_closes_on=formValue(form,"menu_closes_on");
       if (!store) payload.owner_email = formValue(form, "owner_email");
-      const storeId = await write(store, "identity", payload);
+      const storeId = store
+        ? await write(store, "identity", payload)
+        : await rpc("ml_create_store_with_access", {p_data: payload, p_custom: choice.custom});
       if (!store) {
         if (autoDomainsAvailable) {
           showProgress("جارٍ تجهيز رابط المنشأة…");
@@ -735,6 +760,112 @@
     }, "تم تحديث الأصناف.");
   }
 
+  function packageFields(initialPlan, saved = null) {
+    const select = picker("الباقة", "package_plan", initialPlan, plans);
+    const chosen = select.lastElementChild;
+    const limit = input("الحد الأقصى للفروع", "package_limit", saved?.branch_limit ?? 1,
+      {type: "number", min: "1", max: "50", step: "1"});
+    const limitControl = limit.lastElementChild;
+    const checkboxes = switches(packageFeatures, {...saved, tables: saved?.tables_enabled});
+    checkboxes.querySelectorAll("input").forEach(control => control.removeAttribute("role"));
+    const boxes = Object.fromEntries([...checkboxes.querySelectorAll("input")].map(control => [control.name, control]));
+    const preview = n("p", "", "subtle");
+    const custom = group("div", "form", limit, checkboxes);
+
+    function sync() {
+      const isCustom = chosen.value === "custom";
+      custom.hidden = !isCustom;
+      limitControl.disabled = !isCustom;
+      boxes.orders.disabled = !isCustom;
+      for (const feature of ["tables", "car", "loyalty"]) {
+        boxes[feature].disabled = !isCustom || !boxes.orders.checked;
+      }
+      const defaults = packageDefaults[chosen.value];
+      preview.hidden = !defaults;
+      if (defaults) {
+        preview.textContent = "عدد الفروع " + fmt.format(defaults.branch_limit) + " · " +
+          (Object.keys(packageFeatures).filter(key => defaults[key]).map(key => packageFeatures[key][0]).join("، ") || "عرض المنيو");
+      }
+    }
+    chosen.addEventListener("change", sync);
+    boxes.orders.addEventListener("change", sync);
+    sync();
+
+    return {
+      element: group("div", "form", select, preview, custom),
+      read() {
+        const plan = chosen.value;
+        return {plan, custom: plan === "custom" ? {
+          branch_limit: Number(limitControl.value),
+          orders: boxes.orders.checked,
+          tables: !boxes.tables.disabled && boxes.tables.checked,
+          car: !boxes.car.disabled && boxes.car.checked,
+          loyalty: !boxes.loyalty.disabled && boxes.loyalty.checked
+        } : null};
+      }
+    };
+  }
+
+  function routeLink(store, source) {
+    const url = new URL(menuLink(store));
+    if (source) url.searchParams.set("src", source);
+    else url.searchParams.set("branch", "main");
+    return url.href;
+  }
+
+  function accessPanelForStore(store) {
+    const outlet = n("div");
+    outlet.textContent = "جارٍ تحميل الباقة والفروع…";
+    rpc("ml_store_access", {p_store: store.id}).then(result => {
+      if (!outlet.isConnected) return;
+      const fields = packageFields(result.plan, result.access);
+      const planForm = group("form", "form", fields.element);
+      if (!result.access) planForm.append(n("p", "اختر الباقة واحفظها لتطبيق حدودها ومزاياها على المنشأة.", "subtle"));
+      const branchForm = group("form", "form", input("اسم الفرع", "branch_name", "", {required: true, maxlength: "80"}));
+      const activeCount = result.branches.filter(branch => branch.active).length;
+      const branches = result.branches.map(branch => {
+        const showLink = branch.active && (store.legacy || usesSharedMenu(store));
+        const actions = showLink ? group("div", "actions",
+          link("فتح منيو الفرع", routeLink(store, branch.source_code)),
+          button("رمز الفرع", () => qrDialog(store, routeLink(store, branch.source_code), "رمز " + branch.name,
+            store.slug + "-" + (branch.source_code || "main") + ".png"))) : null;
+        const card = section(branch.name);
+        if (actions) card.append(actions);
+        if (!branch.is_default) {
+          const form = group("form", "form");
+          card.append(bindSave(form, branch.active ? "أرشفة الفرع" : "إعادة تشغيل الفرع", () => rpc("ml_change_store_branch", {
+            p_store: store.id, p_branch: branch.id, p_active: !branch.active
+          }), branch.active ? "تمت أرشفة الفرع وإيقاف روابطه." : "تم تشغيل الفرع."));
+        }
+        if (branch.active && result.access?.tables_enabled) {
+          const form = group("form", "form",
+            input("رقم الطاولة", "table_number", "", {type: "number", min: "1", max: "999", required: true}));
+          card.append(bindSave(form, "حفظ رمز الطاولة", () => rpc("ml_add_store_table", {
+            p_store: store.id, p_branch: branch.id, p_number: Number(formValue(form, "table_number"))
+          }), "رمز الطاولة جاهز."));
+          if (showLink && branch.tables.length) card.append(table(["الطاولة", "رمز QR"], branch.tables.map(seat => [
+            fmt.format(seat.table_number), button("عرض الرمز", () => qrDialog(store, routeLink(store, seat.source_code),
+              branch.name + " · طاولة " + fmt.format(seat.table_number), store.slug + "-" + seat.source_code + ".png"))
+          ])));
+        }
+        return card;
+      });
+      outlet.replaceChildren(group("div", "detail-content",
+        section("الباقة", bindSave(planForm, "تطبيق الباقة", () => {
+          const choice = fields.read();
+          return rpc("ml_set_store_access", {p_store: store.id, p_plan: choice.plan, p_custom: choice.custom});
+        }, "تم تطبيق الباقة.")),
+        section("الفروع", n("p", fmt.format(activeCount) + " / " + fmt.format(result.access?.branch_limit ?? 1), "subtle"),
+          ...(activeCount < (result.access?.branch_limit ?? 1) ? [
+            bindSave(branchForm, "إضافة فرع", () => rpc("ml_add_store_branch", {
+              p_store: store.id, p_name: formValue(branchForm, "branch_name")
+            }), "تمت إضافة الفرع.")
+          ] : [])),
+        ...branches));
+    }).catch(error => { if (outlet.isConnected) outlet.textContent = errorText(error); });
+    return outlet;
+  }
+
   function featureForm(store) {
     const definitions = store.legacy ? liveFeatures : displayFeatures;
     const options = store.legacy ? store.operations : store.features;
@@ -876,7 +1007,7 @@
     if (data.admin || !store.legacy && isAllowed(store, "branding")) tabs.push(["features", "الخصائص والهوية"]);
     if (!store.legacy && isAllowed(store, "catalog")) tabs.push(["catalog", "الأصناف"]);
     if (isAllowed(store, "reports")) tabs.push(["reports", "التقارير"]);
-    if (data.admin) tabs.push(["members", "الصلاحيات"]);
+    if (data.admin) tabs.push(["access-plan", "الباقة والفروع"], ["members", "الصلاحيات"]);
     if (isAllowed(store, "activity")) tabs.push(["activity", "السجل"]);
     const active = tabs.some(([id]) => id === requested) ? requested : "details";
     const nav = group("div", "tabs", ...tabs.map(([id, title]) => {
@@ -896,6 +1027,7 @@
     if (!domainJob && !closed && store.status === "live") actions.push(button("نسخ رابط المنيو", () => copy(menuLink(store))), button("رمز QR", () => qrDialog(store)));
     let content;
     switch (active) {
+      case "access-plan": content = accessPanelForStore(store); break;
       case "features":
         content = group("div", "detail-content", section("خصائص المنشأة", featureForm(store)));
         if (data.admin && typeof data.checkout_phone_verification?.[store.id] === "boolean") {
@@ -933,7 +1065,7 @@
           group("div", "list-item", n("span", "معرّف الرابط"), n("bdi", store.slug)),
           ...(domainPanel ? [domainPanel] : []),
           ...(usesSharedMenu(store) ? [group("div", "list-item", n("span", "اسم النطاق"), n("bdi", new URL(menuLink(store)).hostname))] : []),
-          group("div", "list-item", n("span", "مرجع الباقة"), n("strong", plans[store.plan])),
+          group("div", "list-item", n("span", "الباقة"), n("strong", plans[store.plan])),
           group("div", "list-item", n("span", "تاريخ الإضافة"), n("strong", stamp.format(new Date(store.created_at)))),
           group("div", "actions", ...(data.admin ? [button("تعديل بيانات المنشأة", () => openDialog("تعديل المنشأة", identityForm(store)), "primary")] : []),
             ...(usesSharedMenu(store) ? [button("نسخ رابط لوحة التحكم", () => copy(adminLink(store)))] : [])));

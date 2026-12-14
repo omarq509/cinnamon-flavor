@@ -591,7 +591,7 @@
         }
         const selection = redemption;
         const appliedCoupon = coupon;
-        const signature = JSON.stringify([details, lines, selection, appliedCoupon]);
+        const signature = JSON.stringify([details, lines, selection, appliedCoupon, CFMenuGrowth.source()]);
         if (signature !== requestSignature) {
           requestId = crypto.randomUUID();
           requestSignature = signature;
@@ -627,6 +627,10 @@
           const notice = byId("menu-message");
           notice.hidden = false; notice.textContent = "استقبال الطلبات متوقف حاليًا. يمكنك تصفح المنيو ومتابعة طلبك السابق.";
           CFSettings.load().catch(() => {});
+        } else if (message.includes("CF_ORDER_TABLES_DISABLED")) {
+          report("cart-error", "الطلب من رمز الطاولة متوقف حاليًا. اطلب من رابط الفرع أو من الكاونتر.");
+        } else if (message.includes("CF_ORDER_SOURCE_INVALID")) {
+          report("cart-error", "رابط الفرع أو الطاولة متوقف. استخدم الرمز المتاح في المقهى.");
         } else if (message.includes("CF_ORDER_PHONE_VERIFICATION")) {
           openVerification();
         } else if (/CF_ORDER_(PRICE_CHANGED|UNAVAILABLE|SOLD_OUT)/.test(message)) {

@@ -423,6 +423,14 @@
     }
     const {data, error} = await client.rpc("cf_search_orders", {p_filter: filter, p_page: page, p_page_size: 20});
     if (error) throw error;
+    if (data?.rows?.length) {
+      const {data: branches} = await client.from("cf_orders").select("number,branch_name")
+        .in("number", data.rows.map(order => order.number));
+      if (branches) {
+        const names = new Map(branches.map(order => [order.number, order.branch_name]));
+        data.rows.forEach(order => { order.branch_name = names.get(order.number); });
+      }
+    }
     return data;
   }
 
