@@ -6,7 +6,8 @@
   const ymd = new Intl.DateTimeFormat("sv-SE", {timeZone: "Asia/Riyadh"});
   const stamp = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {timeZone: "Asia/Riyadh", dateStyle: "medium", timeStyle: "short"});
   const short = new Intl.DateTimeFormat("ar-SA-u-ca-gregory", {timeZone: "UTC", day: "numeric", month: "short"});
-  const names = {overview: "نظرة عامة", stores: "المنشآت", access: "الصلاحيات", history: "سجل النشاط"};
+  const names = {overview: "نظرة عامة", stores: "المنشآت", access: "الصلاحيات", history: "سجل النشاط", requests: "الطلبات", feedback: "الشكاوى والاقتراحات"};
+  const inboxPlans = {menu:"الأساسية", orders:"المتقدمة", complete:"الاحترافية", custom:"المخصصة"};
   const plans = {menu: "الباقة الأولى · المنيو", orders: "الباقة الثانية · المنيو والطلبات", complete: "الباقة الثالثة · الكاملة", custom: "الباقة الخاصة"};
   const packageFeatures = {
     orders: ["استقبال الطلبات", "يقدر الزبون يطلب من المنيو."],
@@ -93,6 +94,8 @@
     ML_FORBIDDEN: "حسابك لا يملك الصلاحية لهذا الإجراء.", ML_INVALID_PERIOD: "اختر فترة صحيحة لا تتجاوز ٣٦٦ يومًا.",
     ML_INVALID_STORE: "راجع اسم المنشأة ومعرّفها والبيانات المدخلة.", ML_INVALID_CATALOG: "راجع بيانات الأصناف والأسعار.",
     ML_PRIMARY_OWNER: "عيّن مالكًا جديدًا قبل إزالة المالك الحالي.",
+    ML_REQUEST_NOT_FOUND: "ما لقينا هذا الطلب. حدّث القائمة وحاول مرة ثانية.",
+    ML_REQUEST_ALREADY_PROCESSED: "سبق إنشاء منشأة لهذا الطلب. حدّث القائمة لفتحها.",
     ML_OWNER_NOT_FOUND: "البريد غير مرتبط بحساب مفعّل. خلّ المستخدم ينشئ حسابه ويؤكد بريده أولًا.",
     ML_INVALID_PERMISSIONS: "راجع الصلاحيات المختارة.", ML_INVALID_USAGE: "تأكد من العدد والتاريخ.",
     ML_CUSTOM_PLAN_REQUIRED: "طبّق الباقة الخاصة قبل ضبط مربعات لوحة المقهى.",
@@ -585,18 +588,18 @@
       }), "تمت إضافة نسخ القالب."));
   }
 
-  function identityForm(store) {
+  function identityForm(store, request = null) {
     const awaitingDomain = autoDomainsAvailable && store?.status === "draft" && data.domain_jobs?.[store.id] && !usesSharedMenu(store);
     const form = group("form", "form", group("div", "form-grid",
-      input("اسم المنشأة", "name", store?.name || "", {required: true, maxlength: "120"}),
-      input("معرّف الرابط", "slug", store?.slug || "", {required: true, readonly: Boolean(store), dir: "ltr",
+      input("اسم المنشأة", "name", store?.name || request?.store_name || "", {required: true, maxlength: "120"}),
+      input("معرّف الرابط", "slug", store?.slug || request?.slug || "", {required: true, readonly: Boolean(store), dir: "ltr",
         maxlength: "63", pattern: "[a-z0-9]+(-[a-z0-9]+)*", placeholder: "cafe-name"}),
-      picker("النوع", "kind", store?.kind || "cafe", kinds, Boolean(store?.legacy)),
+      picker("النوع", "kind", store?.kind || request?.store_kind || "cafe", kinds, Boolean(store?.legacy)),
       ...(!store?.legacy ? [input("تاريخ إيقاف المنيو","menu_closes_on",
         data.closing_schedules?.[store?.id]?.date || "",{type:"date"})] : []),
       ...(store ? [picker("حالة النشر", "status", store.status, states, Boolean(store.legacy || awaitingDomain))] : [])
     ));
-    const packageInput = store ? null : packageFields("menu");
+    const packageInput = store ? null : packageFields(request?.plan || "menu");
     if (packageInput) form.append(packageInput.element);
     if (!store?.legacy) form.append(n("p","يقفل المنيو مع بداية التاريخ المحدد بتوقيت السعودية. اترك الخانة فارغة للإتاحة دون موعد إيقاف.","subtle"));
     const assignment = data.templateStock?.assignments?.[store?.id];
@@ -605,10 +608,10 @@
       if (data.templateStock) {
         form.append(n("p", `النسخ المتبقية: ${fmt.format(data.templateStock.available)}. تُحجز نسخة تلقائيًا عند الحفظ.`, "subtle"));
       }
-      form.firstElementChild.append(input("بريد مالك المنشأة", "owner_email", session?.user?.email || "",
+      form.firstElementChild.append(input("بريد مالك المنشأة", "owner_email", request?.email || session?.user?.email || "",
         {type:"email",required:true,dir:"ltr"}));
       const slugField = form.elements.namedItem("slug");
-      const example = n("bdi", "cafe-name.menulak.site");
+      const example = n("bdi", (slugField.value || "cafe-name") + ".menulak.site");
       slugField.closest("label").after(group("p", "subtle", document.createTextNode("اسم النطاق بعد تفعيله "), example));
       slugField.addEventListener("input", () => {
         const slug = slugField.value.trim();
@@ -627,7 +630,9 @@
       if (!store) payload.owner_email = formValue(form, "owner_email");
       const storeId = store
         ? await write(store, "identity", payload)
-        : await rpc("ml_create_store_with_access", {p_data: payload, p_custom: choice.custom});
+        : await rpc(request ? "ml_create_store_from_request" : "ml_create_store_with_access", {
+          p_data: payload, p_custom: choice.custom, ...(request ? {p_request:request.id} : {})
+        });
       if (!store) {
         if (autoDomainsAvailable) {
           showProgress("جارٍ تجهيز رابط المنشأة…");
@@ -1170,16 +1175,97 @@
     return group("div", "", heading(store.name, subtitle, actions), nav, content);
   }
 
+  function inboxDetails(entry) {
+    const isOrder = entry.kind === "order";
+    const fields = [["الاسم",entry.name],["البريد الإلكتروني",n("bdi",entry.email)],
+      ["تاريخ الاستلام",stamp.format(new Date(entry.created_at))]];
+    if (isOrder) {
+      fields.push(["اسم المنشأة",entry.store_name],["النوع",kinds[entry.store_kind]],["الباقة",inboxPlans[entry.plan]],
+        ["مدة الاشتراك",entry.billing === "annual" ? "سنوي" : "شهري"],["الدومين",n("bdi",entry.slug + ".menulak.site")]);
+    } else fields.push(["النوع",entry.category === "complaint" ? "شكوى" : "اقتراح"]);
+    fields.push([isOrder ? "الملاحظة" : "الرسالة",entry.message || "—"]);
+    const content = group("div","form inbox-details", ...fields.map(([label,value]) =>
+      group("div","list-item",n("strong",label),typeof value === "string" ? n("span",value) : value)));
+    if (isOrder) {
+      const store = data.stores.find(item => item.id === entry.store_id);
+      if (store) content.append(button("فتح المنشأة", () => { exitDialog(); show("stores",store.slug); },"primary"));
+      else if (entry.processed_at) content.append(n("p","تمت معالجة هذا الطلب.","subtle"));
+      else content.append(button("إنشاء المنشأة", () => {
+        openDialog("إنشاء منشأة من الطلب",identityForm(null,entry));
+      },"primary"));
+    } else if (!entry.processed_at) {
+      content.append(bindSave(n("form",null,"form"),"تمت المراجعة", async () => {
+        const {error} = await client.from("ml_platform_inbox").update({processed_at:new Date().toISOString()})
+          .eq("id",entry.id).is("processed_at",null);
+        if (error) throw error;
+      },"تم تسجيل مراجعة الرسالة."));
+    }
+    openDialog(isOrder ? "تفاصيل طلب الاشتراك" : "تفاصيل الرسالة",content);
+  }
+
+  function inboxView(kind) {
+    const isOrder = kind === "order";
+    const output = n("div");
+    const processed = picker("الحالة","processed","new",{
+      new:"الجديدة", done:isOrder ? "المنشآت التي أُنشئت" : "تمت مراجعتها"
+    });
+    const filter = processed.lastElementChild;
+    const previous = button("السابق", () => load(page - 1));
+    const next = button("التالي", () => load(page + 1));
+    const controls = group("div","tools",processed,button("تحديث",() => load(page)));
+    const pagination = group("div","actions",previous,next);
+    pagination.hidden = true;
+    const limit = 30;
+    let page = 0, requestVersion = 0;
+    async function load(index) {
+      const version = ++requestVersion;
+      page = Math.max(0,index);
+      pagination.hidden = true;
+      output.replaceChildren(empty("جارٍ التحميل…"));
+      const query = client.from("ml_platform_inbox")
+        .select("id,kind,name,email,store_name,store_kind,slug,plan,billing,category,message,created_at,processed_at,store_id")
+        .eq("kind",kind).order("created_at",{ascending:false}).order("id",{ascending:false})
+        .range(page * limit, (page + 1) * limit);
+      if (filter.value === "new") query.is("processed_at",null);
+      else query.not("processed_at","is",null);
+      const {data: entries,error} = await query;
+      if (version !== requestVersion) return;
+      if (error) {
+        output.replaceChildren(empty("تعذّر تحميل القائمة. جرّب التحديث."));
+        return;
+      }
+      const headers = isOrder ? ["الاسم","اسم المنشأة","الباقة","الدومين","الملاحظة","التفاصيل"]
+        : ["الاسم","نوع الرسالة","الرسالة","التاريخ","التفاصيل"];
+      const rows = entries.slice(0,limit).map(entry => {
+        const preview = n("span",entry.message || "—","inbox-note");
+        const details = button("التفاصيل",() => inboxDetails(entry));
+        return isOrder
+          ? [entry.name,entry.store_name,inboxPlans[entry.plan],n("bdi",entry.slug + ".menulak.site"),preview,details]
+          : [entry.name,entry.category === "complaint" ? "شكوى" : "اقتراح",preview,stamp.format(new Date(entry.created_at)),details];
+      });
+      output.replaceChildren(rows.length ? table(headers,rows) : empty(isOrder ? "ما فيه طلبات في هذه القائمة." : "ما فيه رسائل في هذه القائمة."));
+      previous.disabled = page === 0;
+      next.disabled = entries.length <= limit;
+      pagination.hidden = previous.disabled && next.disabled;
+    }
+    filter.addEventListener("change",() => load(0));
+    load(0);
+    return group("div","",heading(isOrder ? "الطلبات" : "الشكاوى والاقتراحات"),
+      section(isOrder ? "طلبات الاشتراك" : "الرسائل الواردة",controls,output,pagination));
+  }
+
   function render() {
     clearTimeout(domainPoll);
     if (!session) return;
-    const {page, slug, tab} = route();
+    const current = route();
+    const {slug, tab} = current;
+    const page = !data.admin && ["requests","feedback"].includes(current.page) ? "overview" : current.page;
     const store = data.stores.find(item => item.slug === slug);
     for (const item of $("navigation").querySelectorAll("[data-page]")) {
       if (item.dataset.page === page) item.setAttribute("aria-current", "page");
       else item.removeAttribute("aria-current");
     }
-    $("nav-access").hidden = !data.admin;
+    $("nav-access").hidden = $("nav-requests").hidden = $("nav-feedback").hidden = !data.admin;
     $("add-store").hidden = !data.admin;
     const stockButton = $("template-stock");
     stockButton.hidden = !data.admin;
@@ -1190,7 +1276,8 @@
     $("account-role").textContent = data.admin ? "مدير المنصة" : "حساب منشأة";
     $("account-email").textContent = session.user?.email || "";
     $("breadcrumb").textContent = store ? "المنشآت / " + store.name : names[page];
-    const pages = {overview: viewOverview, stores: viewStores, access: viewAccess, history: viewHistory};
+    const pages = {overview:viewOverview,stores:viewStores,access:viewAccess,history:viewHistory,
+      requests:() => inboxView("order"), feedback:() => inboxView("feedback")};
     $("view").replaceChildren(page === "stores" && store ? storeView(store, tab) : pages[page]());
     if (page === "stores" && menuDomainJob(store)?.state === "working") {
       domainPoll = setTimeout(refreshView,2500);

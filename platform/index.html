@@ -8,11 +8,11 @@
   <meta name="robots" content="noindex">
   <meta name="menulak-auto-domains" content="true">
   <title>منيو لك | إدارة المنصة</title>
-  <link rel="stylesheet" href="platform.css?v=3">
+  <link rel="stylesheet" href="platform.css?v=inbox-1">
   <script defer src="../config.js"></script>
   <script defer src="../vendor/supabase.js"></script>
   <script defer src="../vendor/qrcode-generator.js"></script>
-  <script defer src="platform.js?v=branch-workspaces-1"></script>
+  <script defer src="platform.js?v=inbox-1"></script>
 </head>
 <body>
   <section id="auth" class="auth" hidden>
@@ -39,6 +39,8 @@
       <nav id="navigation" aria-label="أقسام المنصة">
         <button type="button" data-page="overview"><span class="nav-icon nav-overview" aria-hidden="true"></span>نظرة عامة</button>
         <button type="button" data-page="stores"><span class="nav-icon nav-stores" aria-hidden="true"></span>المنشآت</button>
+        <button type="button" data-page="requests" id="nav-requests" hidden>الطلبات</button>
+        <button type="button" data-page="feedback" id="nav-feedback" hidden>الشكاوى والاقتراحات</button>
         <button type="button" data-page="access" id="nav-access"><span class="nav-icon nav-access" aria-hidden="true"></span>الصلاحيات</button>
         <button type="button" data-page="history"><span class="nav-icon nav-history" aria-hidden="true"></span>سجل النشاط</button>
       </nav>

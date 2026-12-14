@@ -177,3 +177,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .logo-drop-info { display: grid; gap: .35rem; min-width: 0; }
 .logo-preview { width: 68px; height: 68px; flex-shrink: 0; object-fit: contain; border: 1px solid var(--line); background: white; border-radius: 12px; }
 .danger-actions { margin-top: 1.15rem; padding-top: .9rem; border-top: 1px solid var(--line); }
+
+.inbox-note { display:block;max-inline-size:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+.inbox-details .list-item { align-items:start }
+.inbox-details .list-item > :last-child { min-inline-size:0;white-space:pre-wrap;overflow-wrap:anywhere }
