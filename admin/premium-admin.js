@@ -353,7 +353,7 @@
   byId("feedback-prev").onclick = () => { page--; loadFeedback(); };
   byId("feedback-next").onclick = () => { page++; loadFeedback(); };
   for (const [panel,handler] of [["feedback-panel",loadFeedback],["showcase-panel",()=>{ loadCoupons(); loadCouponVisibility(); }],["loyalty-panel",()=>{ loadBonus(); loadPoints(); }]]) {
-    document.querySelectorAll(`[data-manager-view="${panel}"]`).forEach(control=>control.addEventListener("click",handler));
+    CFStaffAccess.onPanel(panel,handler);
   }
   window.addEventListener("focus",refreshCounts);
   document.addEventListener("visibilitychange",refreshCounts);

@@ -565,6 +565,43 @@
       renderChart(); byId("chart-dialog").showModal();
     };
   }
+  const packageDialog = byId("dashboard-package-dialog");
+  const upgradeButton = byId("dashboard-package-upgrade");
+  let packageView = null;
+  let attemptingView = false;
+
+  function showPackageNotice(view, label, available) {
+    packageView = available ? view : null;
+    byId("dashboard-package-title").textContent = available ? label : "تعذّر التحقق من الصلاحيات";
+    byId("dashboard-package-message").textContent = available
+      ? "باقتك الحالية لا تشمل هذه الميزة."
+      : "أعد فتح القسم للتحقق من باقتك.";
+    upgradeButton.hidden = !available;
+    upgradeButton.disabled = false;
+    message("dashboard-package-status");
+    if (!packageDialog.open) packageDialog.showModal();
+  }
+
+  byId("dashboard-package-close").addEventListener("click", () => packageDialog.close());
+  upgradeButton.addEventListener("click", async () => {
+    if (!packageView || upgradeButton.disabled) return;
+    const view = packageView;
+    const currentSession = session;
+    upgradeButton.disabled = true;
+    try {
+      await CFStaffAccess.requestUpgrade(view);
+      if (session === currentSession && packageDialog.open && view === packageView) {
+        message("dashboard-package-status", "وصل طلب الترقية لإدارة منيو لك.");
+      }
+    } catch (error) {
+      if (session !== currentSession || !packageDialog.open || view !== packageView) return;
+      upgradeButton.disabled = false;
+      message("dashboard-package-status", error?.message === "ML_TOOL_ALREADY_AVAILABLE"
+        ? "الميزة متاحة الآن. أغلق الرسالة وافتح القسم مجددًا."
+        : "تعذّر إرسال طلب الترقية. حاول مجددًا.");
+    }
+  });
+
   function select(view) {
     const prefix = view === "invoices-panel" || !has("orders") ? "invoices" : "orders";
     selected = prefix;
@@ -586,6 +623,7 @@
       );
       transition.id = "dashboard-panel";
     }
+    document.dispatchEvent(new CustomEvent("cf:manager-view",{detail:view}));
     if (view === "customers-panel") CFCustomersAdmin.refresh();
     else if (view === "orders-panel" || view === "invoices-panel") refresh(prefix);
     CFManagementAdmin.select(view);
@@ -603,8 +641,8 @@
     if (!menu.open) menuToggle.setAttribute("aria-expanded", "false");
   });
   for (const control of viewControls) {
-    control.addEventListener("click", () => {
-      if (control.closest("[hidden]")) return;
+    control.addEventListener("click", async () => {
+      if (control.closest("[hidden]") || attemptingView) return;
       const view = control.dataset.managerView;
       if (menu.open) menu.close();
       if (view==="staff-panel" && managerRole!=="owner") {
@@ -612,7 +650,20 @@
         if (!restricted.open) restricted.showModal();
         return;
       }
-      if (!CFStaffAccess.openPanel(view)) return;
+      if (!CFStaffAccess.roleCanOpen(view)) return;
+      if (view !== "home-panel") {
+        const currentSession = session;
+        attemptingView = true;
+        const available = await CFStaffAccess.load();
+        if (currentSession !== session) return;
+        attemptingView = false;
+        if (!available || CFStaffAccess.isLocked(view)) {
+          const label = control.querySelector("span")?.textContent?.trim() || control.textContent.trim();
+          showPackageNotice(view, label, available);
+          return;
+        }
+        if (!CFStaffAccess.openPanel(view)) return;
+      }
       select(view);
       const heading = byId(view).querySelector("h1, h2");
       if (heading) {
@@ -639,7 +690,7 @@
         states[prefix] = {filter: emptyFilter(prefix), page: 1, version: 0, result: null, latest: null, ...preferences(prefix)};
         byId(prefix + "-filters").reset(); byId(prefix + "-layout").value = states[prefix].layout;
       }
-      stopWatch = CFOrders.watch(() => {
+      if (has("orders") || has("invoices")) stopWatch = CFOrders.watch(() => {
         if (has(selected)) { states[selected].page = 1; refresh(selected); }
         if (byId("chart-dialog").open) {
           byId("chart-group").onchange();
@@ -653,7 +704,9 @@
       stopWatch?.(); stopWatch = null; session++; chartVersion++; selectedInvoice = null;
       menuToggle.hidden = true;
       managerRole = null;
-      for (const id of ["manager-menu", "staff-access-dialog", "invoice-dialog", "chart-dialog", "columns-dialog", "loyalty-award-dialog", "loyalty-confirm-dialog"]) if (byId(id).open) byId(id).close();
+      attemptingView = false;
+      packageView = null;
+      for (const id of ["dashboard-package-dialog", "manager-menu", "staff-access-dialog", "invoice-dialog", "chart-dialog", "columns-dialog", "loyalty-award-dialog", "loyalty-confirm-dialog"]) if (byId(id).open) byId(id).close();
       for (const prefix of ["orders", "invoices"]) {
         if (states[prefix]) states[prefix].version++;
         byId(prefix + "-results").replaceChildren(); byId(prefix + "-metrics").replaceChildren();
