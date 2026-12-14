@@ -57,7 +57,44 @@ async function getTenant(slug, env, fetchImpl) {
   return tenant;
 }
 
-export function createWorker({files, releases = {}, releaseShells = releases, assetOrigin, fetchImpl = fetch}) {
+const runtimeFallbackSeconds = 90;
+
+function cacheExpiry(now) {
+  const day = 86400000, riyadhOffset = 10800000;
+  return Math.min(now + runtimeFallbackSeconds * 1000, Math.floor((now + riyadhOffset) / day + 1) * day - riyadhOffset);
+}
+
+async function runtimeForRequest(url, slug, env, fetchImpl, cache, now, allowFallback) {
+  const key = new Request(new URL("/.well-known/menulak-runtime-cache", url.origin));
+  let tenant;
+  try {
+    tenant = await getTenant(slug, env, fetchImpl);
+  } catch (error) {
+    if (allowFallback && cache) {
+      try {
+        const cached = await cache.match(key);
+        const fallback = cached && await cached.json();
+        if (fallback?.expiresAt > now && fallback.tenant?.slug === slug) return fallback.tenant;
+      } catch {}
+    }
+    throw error;
+  }
+  if (cache) {
+    try {
+      if (tenant?.published && !tenant.closed) {
+        const expiresAt = cacheExpiry(now);
+        await cache.put(key, new Response(JSON.stringify({tenant, expiresAt}),
+          {headers: {"Cache-Control": "public, max-age=" + Math.max(1, Math.ceil((expiresAt - now) / 1000))}}));
+      } else {
+        await cache.delete(key);
+      }
+    } catch {}
+  }
+  return tenant;
+}
+
+export function createWorker({files, releases = {}, releaseShells = releases, assetOrigin, fetchImpl = fetch,
+  runtimeCache = globalThis.caches?.default, clock = Date.now}) {
   return {
     async fetch(request, env) {
       const url = new URL(request.url);
@@ -72,7 +109,8 @@ export function createWorker({files, releases = {}, releaseShells = releases, as
       const shell = shellPaths.get(path);
       if (path === "/config.js" || shell) {
         let tenant;
-        try { tenant = await getTenant(slug, env, fetchImpl); }
+        const allowFallback = (shell === "/index.html" || path === "/config.js") && !url.searchParams.has("preview");
+        try { tenant = await runtimeForRequest(url, slug, env, fetchImpl, runtimeCache, clock(), allowFallback); }
         catch { return reply("تعذّر تحميل إعدادات المنيو.", 503); }
         if (!tenant) return reply("المنيو غير متاح.", 404);
         if (path === "/config.js") {

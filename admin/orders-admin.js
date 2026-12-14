@@ -121,6 +121,11 @@
   function units(order) { return order.items.reduce((sum, item) => sum + item.quantity, 0); }
   function valueNode(order, column) {
     if (column === "total") return priceNode(order.total_halalas / 100);
+    if (column === "number" && order.branch_name) {
+      const value = make("span", "order-phone-details");
+      value.append(make("span", "", "#" + formatNumber.format(order.number)), make("small", "badge", order.branch_name));
+      return value;
+    }
     const text = {
       number: "#" + formatNumber.format(order.number), date: dates.format(new Date(order.created_at)),
       mode: orderMode(order), phone: order.phone || "—", car: order.mode === "car" ? pickup(order) : "—",
@@ -311,6 +316,7 @@
       const card = make("article", "manager-order");
       const head = make("div", "manager-order-top");
       head.append(make("h2", "", "طلب #" + formatNumber.format(order.number)), valueNode(order, "status")); card.append(head);
+      if (order.branch_name) card.append(make("p", "badge", order.branch_name));
       const info = make("dl", "compact-record-info");
       for (const column of visible.filter(column => !["number", "status"].includes(column.id))) {
         const item = make("div"); const dd = make("dd"); dd.append(valueNode(order, column.id));
