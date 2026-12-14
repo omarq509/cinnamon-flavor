@@ -26,7 +26,7 @@
   };
   const packageDefaults = {
     menu: {branch_limit: 1, orders: false, tables: false, car: false, loyalty: false},
-    orders: {branch_limit: 2, orders: true, tables: true, car: false, loyalty: false},
+    orders: {branch_limit: 1, orders: true, tables: false, car: false, loyalty: false},
     complete: {branch_limit: 3, orders: true, tables: true, car: true, loyalty: true}
   };
   const kinds = {cafe: "مقهى", restaurant: "مطعم"};

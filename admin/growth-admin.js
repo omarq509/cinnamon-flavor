@@ -203,7 +203,21 @@
       refreshSources();
     }
   }
-  byId("table-qr-open").onclick = () => showTables(true);
+  byId("table-qr-open").onclick = async () => {
+    const available = await CFStaffAccess.load();
+    if (!owner) return;
+    if (!available || CFStaffAccess.isLocked("table-qr-page")) {
+      CFOrdersAdmin.showPackageNotice("table-qr-page", "الطاولات", available);
+      return;
+    }
+    showTables(true);
+  };
+  byId("locked-table-qr").onclick = async () => {
+    const available = await CFStaffAccess.load();
+    if (!available || CFStaffAccess.isLocked("table-qr-page")) {
+      CFOrdersAdmin.showPackageNotice("table-qr-page", "الطاولات", available);
+    }
+  };
   byId("table-qr-back").onclick = () => showTables(false);
   byId("table-qr-prev").onclick = () => { tablePageIndex--; refreshTables(); };
   byId("table-qr-next").onclick = () => { tablePageIndex++; refreshTables(); };

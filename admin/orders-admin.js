@@ -582,12 +582,12 @@
   let attemptingView = false;
 
   function showPackageNotice(view, label, available) {
-    packageView = available ? view : null;
+    packageView = available && view !== "table-qr-page" ? view : null;
     byId("dashboard-package-title").textContent = available ? label : "تعذّر التحقق من الصلاحيات";
     byId("dashboard-package-message").textContent = available
-      ? "باقتك الحالية لا تشمل هذه الميزة."
+      ? "الميزة غير متاحة في باقة منشأتك."
       : "أعد فتح القسم للتحقق من باقتك.";
-    upgradeButton.hidden = !available;
+    upgradeButton.hidden = !packageView;
     upgradeButton.disabled = false;
     message("dashboard-package-status");
     if (!packageDialog.open) packageDialog.showModal();
@@ -656,7 +656,6 @@
       if (control.closest("[hidden]") || attemptingView) return;
       const view = control.dataset.managerView;
       if (menu.open) menu.close();
-      if (!CFStaffAccess.roleCanOpen(view)) return;
       if (view !== "home-panel") {
         const currentSession = session;
         attemptingView = true;
@@ -680,6 +679,7 @@
     });
   }
   window.CFOrdersAdmin = {
+    showPackageNotice,
     openInvoice,
     statisticsReset() {
       for (const prefix of ["orders", "invoices"]) {

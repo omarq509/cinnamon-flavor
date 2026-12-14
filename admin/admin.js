@@ -18,7 +18,16 @@
     }
     panelAccess = access;
   }
-  document.addEventListener("cf:dashboard-access", syncPanelAccess);
+  document.addEventListener("cf:dashboard-access", () => {
+    for (const control of document.querySelectorAll("[data-manager-view]")) {
+      const view = control.dataset.managerView;
+      if (CFStaffAccess.panelIsDelegated(view)) {
+        control.hidden = !(CFStaffAccess.roleCanOpen(view) || CFStaffAccess.isLocked(view));
+      }
+    }
+    $("locked-table-qr").hidden = !CFStaffAccess.isLocked("table-qr-page");
+    syncPanelAccess();
+  });
   function error(id,msg){const n=$(id);n.textContent=msg||"";n.hidden=!msg;}
   function notice(msg,failed=false){const n=$("notice");n.className=failed?"error":"success";n.textContent=msg;n.hidden=false;}
   function setBusy(form,yes){for(const b of form.querySelectorAll("button[type=submit]"))b.disabled=yes;}
@@ -105,7 +114,7 @@
     for (const tab of document.querySelectorAll("[data-staff-tab]")) tab.hidden = identity.role !== "staff";
     for (const tab of document.querySelectorAll("[data-manager-view]")) {
       if (tab.hasAttribute("data-owner-tab") && !CFStaffAccess.panelIsDelegated(tab.dataset.managerView)) continue;
-      if (CFStaffAccess.panelIsDelegated(tab.dataset.managerView)) tab.hidden = !CFStaffAccess.roleCanOpen(tab.dataset.managerView);
+      if (CFStaffAccess.panelIsDelegated(tab.dataset.managerView)) tab.hidden = !(CFStaffAccess.roleCanOpen(tab.dataset.managerView) || CFStaffAccess.isLocked(tab.dataset.managerView));
     }
     CFManagementAdmin.setRole(identity.role);
     syncPanelAccess();

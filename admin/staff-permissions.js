@@ -47,7 +47,8 @@
   function roleCanOpen(panel) { return !panels[panel] || panels[panel].some(roleHas); }
   function isLocked(panel) { return locked.has(panel); }
   function has(permission) {
-    return ready && roleHas(permission) && !isLocked(permissionPanels[permission]);
+    return ready && roleHas(permission) && !isLocked(permissionPanels[permission])
+      && (!["loyalty_view","loyalty_adjust"].includes(permission) || !isLocked("loyalty-panel"));
   }
   function openPanel(panel) { return ready && roleCanOpen(panel) && !isLocked(panel); }
 
