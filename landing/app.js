@@ -348,17 +348,12 @@
   const feedbackDialog = get("feedback-dialog");
   const orderForm = get("order-form");
   const feedbackForm = get("feedback-form");
-  const existing = orderForm.elements.existing;
   const slug = orderForm.elements.slug;
   const password = orderForm.elements.password;
   const confirmation = orderForm.elements.confirm;
   let signedUpEmail = "";
   const reservedSlugs = new Set(["admin","www","cinnamon-flavor"]);
 
-  existing.addEventListener("change", () => {
-    orderForm.querySelector("fieldset").hidden = existing.checked;
-    password.disabled = confirmation.disabled = existing.checked;
-  });
   slug.addEventListener("input", () => {
     slug.value = slug.value.toLowerCase();
     slug.setCustomValidity(reservedSlugs.has(slug.value) ? "هذا الرابط محجوز للمنصة. اختر رابطًا آخر." : "");
@@ -381,7 +376,6 @@
     dialog.addEventListener("close", () => {
       if (!form.hidden) return;
       form.reset();
-      if (kind === "order") existing.dispatchEvent(new Event("change"));
       form.hidden = false;
       status.hidden = true;
       requestId = undefined;
@@ -391,7 +385,7 @@
       if (sending) return;
       const fields = new FormData(form);
       const email = fields.get("email").trim().toLowerCase();
-      const needsAccount = kind === "order" && !existing.checked;
+      const needsAccount = kind === "order";
       if (needsAccount && password.value !== confirmation.value) {
         confirmation.setCustomValidity("كلمتا المرور غير متطابقتين.");
         confirmation.reportValidity();
@@ -419,9 +413,8 @@
         form.hidden = true;
         if (kind === "order") password.value = confirmation.value = "";
         status.removeAttribute("data-error");
-        status.textContent = kind === "feedback" ? "وصلتنا رسالتك." : needsAccount
-          ? "وصلنا طلب اشتراكك. أكّد بريدك من رسالة التفعيل عشان نقدر نربط المنشأة بحسابك."
-          : "وصلنا طلب اشتراكك. بنراجعه ونربط المنشأة بحسابك بعد الموافقة.";
+        status.textContent = kind === "feedback" ? "وصلتنا رسالتك."
+          : "وصلنا طلب اشتراكك. إذا حسابك جديد، أكّد بريدك من رسالة التفعيل عشان نقدر نربط المنشأة بحسابك.";
         close.disabled = false;
         close.focus();
       } catch (error) {

@@ -199,7 +199,6 @@ button { cursor:pointer }
 .request-form textarea { resize:vertical }
 .request-form small,.request-form .optional { color:var(--muted);font-size:.78rem;font-weight:400 }
 .request-form .optional { display:inline }
-.request-form .request-check { display:flex;align-items:center;gap:7px }
 .domain-field { display:flex;align-items:center;gap:6px }
 .domain-field span { flex:none;color:var(--muted);font-size:.78rem }
 .request-status { margin:12px 0 0;padding:8px 10px;border-radius:8px;background:var(--soft) }
