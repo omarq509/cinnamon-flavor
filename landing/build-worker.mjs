@@ -1,5 +1,5 @@
 import {readFile,writeFile} from "node:fs/promises";
-const types = {"/index.html":"text/html; charset=utf-8","/styles.css":"text/css; charset=utf-8","/app.js":"application/javascript; charset=utf-8"};
+const types = {"/index.html":"text/html; charset=utf-8","/styles.css":"text/css; charset=utf-8","/app.js":"application/javascript; charset=utf-8","/saudi-riyal.svg":"image/svg+xml"};
 const files = Object.fromEntries(await Promise.all(Object.keys(types).map(async path=>[path,await readFile(new URL("."+path,import.meta.url),"utf8")])));
 const output = `const files = ${JSON.stringify(files)};
 const types = ${JSON.stringify(types)};
@@ -11,7 +11,7 @@ export default {fetch(request) {
   return new Response(request.method === "HEAD" ? null : files[path], {headers:{
     "Content-Type":types[path],
     "Cache-Control":path === "/index.html" ? "no-cache" : "public, max-age=300",
-    "Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://shocujuravtryqqqtrkv.supabase.co; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "X-Content-Type-Options":"nosniff",
     "Referrer-Policy":"strict-origin-when-cross-origin"
   }});

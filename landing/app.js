@@ -331,4 +331,110 @@
   search.addEventListener("input",filter);
   select(active);
   filter();
+  const api = "https://shocujuravtryqqqtrkv.supabase.co";
+  const publicKey = "sb_publishable_cipckEPT2Ld8s7tf7abP7A_vcHF5ron";
+  async function submitJson(path, payload) {
+    const response = await fetch(api + path, {
+      method:"POST", headers:{apikey:publicKey,"Content-Type":"application/json",Prefer:"return=minimal"},
+      body:JSON.stringify(payload)
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(()=>({}));
+      throw Object.assign(new Error("Submission failed"), {code:error.error_code || error.code, status:response.status});
+    }
+  }
+
+  const orderDialog = get("order-dialog");
+  const feedbackDialog = get("feedback-dialog");
+  const orderForm = get("order-form");
+  const feedbackForm = get("feedback-form");
+  const existing = orderForm.elements.existing;
+  const slug = orderForm.elements.slug;
+  const password = orderForm.elements.password;
+  const confirmation = orderForm.elements.confirm;
+  let signedUpEmail = "";
+  const reservedSlugs = new Set(["admin","www","cinnamon-flavor"]);
+
+  existing.addEventListener("change", () => {
+    orderForm.querySelector("fieldset").hidden = existing.checked;
+    password.disabled = confirmation.disabled = existing.checked;
+  });
+  slug.addEventListener("input", () => {
+    slug.value = slug.value.toLowerCase();
+    slug.setCustomValidity(reservedSlugs.has(slug.value) ? "هذا الرابط محجوز للمنصة. اختر رابطًا آخر." : "");
+  });
+  for (const field of [password,confirmation]) field.addEventListener("input", () => confirmation.setCustomValidity(""));
+
+  document.querySelectorAll("[data-order]").forEach(button => button.addEventListener("click", () => {
+    if (!orderForm.hidden && button.dataset.order) orderForm.elements.plan.value = button.dataset.order;
+    orderDialog.showModal();
+  }));
+  get("open-feedback").addEventListener("click", () => feedbackDialog.showModal());
+
+  function connectRequest(form, dialog, kind) {
+    const submit = form.querySelector("button[type=submit]");
+    const close = dialog.querySelector("[data-close]");
+    const status = dialog.querySelector(".request-status");
+    let requestId, sending = false;
+    close.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("cancel", event => { if (sending) event.preventDefault(); });
+    dialog.addEventListener("close", () => {
+      if (!form.hidden) return;
+      form.reset();
+      if (kind === "order") existing.dispatchEvent(new Event("change"));
+      form.hidden = false;
+      status.hidden = true;
+      requestId = undefined;
+    });
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (sending) return;
+      const fields = new FormData(form);
+      const email = fields.get("email").trim().toLowerCase();
+      const needsAccount = kind === "order" && !existing.checked;
+      if (needsAccount && password.value !== confirmation.value) {
+        confirmation.setCustomValidity("كلمتا المرور غير متطابقتين.");
+        confirmation.reportValidity();
+        return;
+      }
+      const payload = {
+        id:(requestId ??= crypto.randomUUID()), kind, email,
+        name:fields.get("name").trim(), message:fields.get("message").trim()
+      };
+      if (kind === "order") {
+        for (const key of ["store_name","store_kind","slug","plan","billing"]) payload[key] = fields.get(key).trim();
+      } else payload.category = fields.get("category");
+      sending = submit.disabled = close.disabled = true;
+      status.hidden = true;
+      try {
+        if (needsAccount && signedUpEmail !== email) {
+          await submitJson("/auth/v1/signup", {email,password:password.value});
+          signedUpEmail = email;
+        }
+        try {
+          await submitJson("/rest/v1/ml_platform_inbox", payload);
+        } catch (error) {
+          if (error.code !== "23505") throw error;
+        }
+        form.hidden = true;
+        if (kind === "order") password.value = confirmation.value = "";
+        status.removeAttribute("data-error");
+        status.textContent = kind === "feedback" ? "وصلتنا رسالتك." : needsAccount
+          ? "وصلنا طلب اشتراكك. أكّد بريدك من رسالة التفعيل عشان نقدر نربط المنشأة بحسابك."
+          : "وصلنا طلب اشتراكك. بنراجعه ونربط المنشأة بحسابك بعد الموافقة.";
+        close.disabled = false;
+        close.focus();
+      } catch (error) {
+        status.setAttribute("data-error","");
+        status.textContent = error.status === 429
+          ? "تم إرسال طلبات كثيرة. جرّب مرة ثانية بعد قليل."
+          : "تعذّر إرسال الطلب. تأكد من البيانات وكلمة المرور، ثم حاول مرة ثانية.";
+      } finally {
+        sending = submit.disabled = close.disabled = false;
+        status.hidden = false;
+      }
+    });
+  }
+  connectRequest(orderForm, orderDialog, "order");
+  connectRequest(feedbackForm, feedbackDialog, "feedback");
 })();

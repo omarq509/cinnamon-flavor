@@ -8,8 +8,8 @@
 <meta property="og:title" content="منيو لك | تعرّف على لوحة التحكم">
 <meta property="og:description" content="استكشف مزايا الطاولات والطلبات والموظفين والتقارير من خلال معاينة توضيحية للوحة التحكم.">
 <title>منيو لك | تعرّف على لوحة التحكم</title>
-<link rel="stylesheet" href="/styles.css?v=pricing-1">
-<script src="/app.js?v=previews-2" defer></script>
+<link rel="stylesheet" href="/styles.css?v=requests-1">
+<script src="/app.js?v=requests-1" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">تجاوز إلى المحتوى</a>
@@ -27,6 +27,7 @@
     <p class="eyebrow">للمقاهي والمطاعم</p>
     <h1 id="intro-title">تعرّف على منيو لك</h1>
     <p>أنشئ قائمة المقهى، خصّص رمزًا لكل طاولة، وتابع الطلبات والعروض والولاء من لوحة واحدة.</p>
+    <button class="request-button" type="button" data-order>اطلب الآن</button>
   </section>
 
   <section id="dashboard" aria-labelledby="dashboard-title">
@@ -69,8 +70,8 @@
       <article class="plan-card" aria-labelledby="plan-basic">
         <h3 id="plan-basic">الأساسية</h3>
         <div class="plan-prices">
-          <p><span>شهريًا</span><span><del>29</del> <strong>21</strong> ريال</span></p>
-          <p><span>سنويًا</span><span><del>290</del> <strong>210</strong> ريال</span></p>
+          <p><span>شهريًا</span><span><del>29</del> <strong>21</strong> <img class="riyal" src="/saudi-riyal.svg" alt="ريال سعودي" width="18" height="20"></span></p>
+          <p><span>سنويًا</span><span><del>290</del> <strong>210</strong> <img class="riyal" src="/saudi-riyal.svg" alt="ريال سعودي" width="18" height="20"></span></p>
         </div>
         <ul>
           <li>منيو إلكتروني مع رابط ورمز QR</li>
@@ -78,12 +79,13 @@
           <li>تعديل معلومات المنشأة والشعار والألوان</li>
           <li>فرع واحد</li>
         </ul>
+        <button class="request-button" type="button" data-order="menu">اطلب الآن</button>
       </article>
       <article class="plan-card" aria-labelledby="plan-advanced">
         <h3 id="plan-advanced">المتقدمة</h3>
         <div class="plan-prices">
-          <p><span>شهريًا</span><span><del>59</del> <strong>43</strong> ريال</span></p>
-          <p><span>سنويًا</span><span><del>590</del> <strong>430</strong> ريال</span></p>
+          <p><span>شهريًا</span><span><del>59</del> <strong>43</strong> <img class="riyal" src="/saudi-riyal.svg" alt="ريال سعودي" width="18" height="20"></span></p>
+          <p><span>سنويًا</span><span><del>590</del> <strong>430</strong> <img class="riyal" src="/saudi-riyal.svg" alt="ريال سعودي" width="18" height="20"></span></p>
         </div>
         <ul>
           <li>جميع مزايا الأساسية</li>
@@ -92,12 +94,13 @@
           <li>عروض وخصومات على الأصناف</li>
           <li>تحديد الأصناف غير المتوفرة ومنع طلبها</li>
         </ul>
+        <button class="request-button" type="button" data-order="orders">اطلب الآن</button>
       </article>
       <article class="plan-card plan-card-pro" aria-labelledby="plan-pro">
         <h3 id="plan-pro">الاحترافية</h3>
         <div class="plan-prices">
-          <p><span>شهريًا</span><span><del>89</del> <strong>65</strong> ريال</span></p>
-          <p><span>سنويًا</span><span><del>890</del> <strong>650</strong> ريال</span></p>
+          <p><span>شهريًا</span><span><del>89</del> <strong>65</strong> <img class="riyal" src="/saudi-riyal.svg" alt="ريال سعودي" width="18" height="20"></span></p>
+          <p><span>سنويًا</span><span><del>890</del> <strong>650</strong> <img class="riyal" src="/saudi-riyal.svg" alt="ريال سعودي" width="18" height="20"></span></p>
         </div>
         <ul>
           <li>جميع مزايا المتقدمة</li>
@@ -107,12 +110,13 @@
           <li>تقارير أسبوعية وأداء الأصناف</li>
           <li>حتى 3 فروع</li>
         </ul>
+        <button class="request-button" type="button" data-order="complete">اطلب الآن</button>
       </article>
       <article class="plan-card" aria-labelledby="plan-custom">
         <h3 id="plan-custom">المخصصة</h3>
         <div class="plan-prices">
-          <p><span>شهريًا</span><span>من <del>149</del> <strong>109</strong> ريال</span></p>
-          <p><span>سنويًا</span><span>من <del>1,490</del> <strong>1,090</strong> ريال</span></p>
+          <p><span>شهريًا</span><span>من <del>149</del> <strong>109</strong> <img class="riyal" src="/saudi-riyal.svg" alt="ريال سعودي" width="18" height="20"></span></p>
+          <p><span>سنويًا</span><span>من <del>1,490</del> <strong>1,090</strong> <img class="riyal" src="/saudi-riyal.svg" alt="ريال سعودي" width="18" height="20"></span></p>
         </div>
         <ul>
           <li>اختيار مزايا الطلبات والطاولات والسيارة والولاء</li>
@@ -120,6 +124,7 @@
           <li>تطويرات خاصة حسب الاتفاق</li>
           <li>أولوية الدعم</li>
         </ul>
+        <button class="request-button" type="button" data-order="custom">اطلب الآن</button>
       </article>
     </div>
     <p class="pricing-note">الأسعار بالريال السعودي. تُحسب الأسعار السنوية قبل العرض وبعده على أساس 10 أشهر. الرسائل النصية تُحسب بشكل منفصل.</p>
@@ -135,9 +140,52 @@
         <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg></span>
         <span><strong>البريد الإلكتروني</strong><bdi dir="ltr">wcoffeebusiness@gmail.com</bdi></span>
       </a>
+      <button class="request-button feedback-button" id="open-feedback" type="button">الشكاوى والاقتراحات</button>
     </address>
   </section>
 </main>
 <footer class="site-footer"><div class="container"><a class="brand" href="/">منيو لك</a><span>منيو إلكتروني للمقاهي والمطاعم</span></div></footer>
+<dialog class="request-dialog" id="order-dialog" aria-labelledby="order-title">
+  <header class="request-head">
+    <div><p class="eyebrow">ابدأ مع منيو لك</p><h2 id="order-title">اطلب اشتراك لمنشأتك</h2></div>
+    <button type="button" class="header-link" data-close>إغلاق</button>
+  </header>
+  <form id="order-form" class="request-form">
+    <label>اسمك<input name="name" autocomplete="name" maxlength="120" required></label>
+    <label>اسم المقهى أو المطعم<input name="store_name" autocomplete="organization" maxlength="120" required></label>
+    <label>نوع المنشأة<select name="store_kind"><option value="cafe">مقهى</option><option value="restaurant">مطعم</option></select></label>
+    <label>رابط المنيو
+      <span class="domain-field" dir="ltr"><input name="slug" dir="ltr" maxlength="63" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="cafe-name" autocapitalize="none" spellcheck="false" required><span>.menulak.site</span></span>
+      <small>حروف إنجليزية صغيرة وأرقام، وتقدر تستخدم شرطة بين الكلمات.</small>
+    </label>
+    <label>الباقة<select name="plan" required>
+      <option value="">اختر الباقة</option><option value="menu">الأساسية</option><option value="orders">المتقدمة</option><option value="complete">الاحترافية</option><option value="custom">المخصصة</option>
+    </select></label>
+    <label>مدة الاشتراك<select name="billing"><option value="monthly">شهري</option><option value="annual">سنوي</option></select></label>
+    <label>البريد الإلكتروني<input name="email" type="email" dir="ltr" autocomplete="email" maxlength="254" required></label>
+    <label class="request-check"><input name="existing" type="checkbox">عندي حساب في منيو لك</label>
+    <fieldset class="request-credentials">
+      <label>كلمة المرور<input name="password" type="password" autocomplete="new-password" dir="ltr" minlength="10" maxlength="72" required><small>10 أحرف على الأقل.</small></label>
+      <label>تأكيد كلمة المرور<input name="confirm" type="password" autocomplete="new-password" dir="ltr" minlength="10" maxlength="72" required></label>
+    </fieldset>
+    <label>ملاحظة <span class="optional">(اختياري)</span><textarea name="message" rows="3" maxlength="1500"></textarea></label>
+    <button class="request-button" type="submit">إرسال الطلب</button>
+  </form>
+  <p class="request-status" role="status" hidden></p>
+</dialog>
+<dialog class="request-dialog" id="feedback-dialog" aria-labelledby="feedback-title">
+  <header class="request-head">
+    <h2 id="feedback-title">الشكاوى والاقتراحات</h2>
+    <button type="button" class="header-link" data-close>إغلاق</button>
+  </header>
+  <form id="feedback-form" class="request-form">
+    <label>الاسم<input name="name" autocomplete="name" maxlength="120" required></label>
+    <label>البريد الإلكتروني<input name="email" type="email" dir="ltr" autocomplete="email" maxlength="254" required></label>
+    <label>نوع الرسالة<select name="category"><option value="suggestion">اقتراح</option><option value="complaint">شكوى</option></select></label>
+    <label>الرسالة<textarea name="message" rows="5" maxlength="1500" required></textarea></label>
+    <button class="request-button" type="submit">إرسال الرسالة</button>
+  </form>
+  <p class="request-status" role="status" hidden></p>
+</dialog>
 </body>
 </html>
