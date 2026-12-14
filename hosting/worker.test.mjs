@@ -134,7 +134,7 @@ test("branch links use separate config while old QR routes to the same branch", 
     files:{"/index.html":'<script src="config.js"></script>',"/admin/index.html":'<script src="../config.js"></script>'},
     fetchImpl:async (endpoint,{body}) => {
       const args=JSON.parse(body);
-      if(endpoint.endsWith("/ml_branch_runtime") && (args.p_branch===branch || args.p_source==="seat-7-1234567812345678")){
+      if(endpoint.endsWith("/ml_branch_runtime") && (args.p_branch===branch || (args.p_source==="seat-7-1234567812345678" || args.p_source==="branch-14d8e2cc71a24a8a8a6454cd5a9e2680"))){
         return Response.json({slug:"menu-01",name:"الفرع الثاني",branchId:branch,schema:"ml_menu_02",imageBucket:"ml_menu_02-images",published:true});
       }
       if(endpoint.endsWith("/ml_menu_runtime")){
@@ -147,6 +147,9 @@ test("branch links use separate config while old QR routes to the same branch", 
   const oldQr=await req("/?src=seat-7-1234567812345678");
   assert.equal(oldQr.status,307);
   assert.equal(new URL(oldQr.headers.get("location")).searchParams.get("branch"),branch);
+  assert.equal(new URL(oldQr.headers.get("location")).searchParams.get("src"),"seat-7-1234567812345678");
+  const branchQr=await req("/?src=branch-14d8e2cc71a24a8a8a6454cd5a9e2680");
+  assert.equal(new URL(branchQr.headers.get("location")).searchParams.has("src"),false);
   assert((await (await req("/admin/?branch="+branch)).text()).includes("../config.js?branch="+branch));
   assert((await (await req("/config.js?branch="+branch)).text()).includes("ml_menu_02"));
   assert((await (await req("/config.js")).text()).includes("ml_menu_01"));

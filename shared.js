@@ -16,7 +16,7 @@
   const connected = !preview && /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(config.supabaseUrl || "") && !!config.supabaseKey;
   const client = connected && window.supabase ? window.supabase.createClient(config.supabaseUrl, config.supabaseKey, {
     db: { schema },
-    auth: { storageKey: storageKey("cf-menu-auth"), persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+    auth: { storageKey: tenant ? "cf-menu-auth:" + tenant.slug : "cf-menu-auth", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   }) : null;
   const isAdmin = location.pathname.includes("/admin/") || location.pathname.endsWith("/admin");
   const root = isAdmin ? "../" : "./";

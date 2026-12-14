@@ -139,8 +139,10 @@ export function createWorker({files, releases = {}, releaseShells = releases, as
         }
         catch { return reply("تعذّر تحميل إعدادات المنيو.", 503); }
         if (!tenant) return reply("المنيو غير متاح.", 404);
-        if (tenant.branchId && shell === "/index.html" && !url.searchParams.has("branch")) {
+        if (tenant.branchId && shell === "/index.html" &&
+            (!url.searchParams.has("branch") || (url.searchParams.get("src") || "").startsWith("branch-"))) {
           url.searchParams.set("branch", tenant.branchId);
+          if (url.searchParams.get("src")?.startsWith("branch-")) url.searchParams.delete("src");
           return Response.redirect(url, 307);
         }
         if (path === "/config.js") {
