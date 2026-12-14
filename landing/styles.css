@@ -20,6 +20,7 @@ button { cursor:pointer }
 .brand-mark { width:36px;height:36px;display:grid;place-content:center;grid-template-columns:repeat(2,7px);grid-template-rows:repeat(2,7px);gap:3px;border-radius:11px;background:var(--green) }
 .brand-mark i { background:#dcebd7;border-radius:1px }
 .brand-mark i:last-child { border:1px solid #dcebd7;background:none }
+.header-nav { display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end }
 .header-link { padding:6px 10px;border:1px solid var(--line);border-radius:9px;font-size:.83rem;font-weight:700;color:var(--green);white-space:nowrap }
 .header-link:hover { background:var(--soft) }
 .intro { margin:26px 0 35px;padding:clamp(23px,5vw,50px);border-radius:21px;background:linear-gradient(110deg,#234432,#365b41);color:#f5f8ef }
@@ -71,15 +72,34 @@ button { cursor:pointer }
 .sample-wallet strong { font-size:1.35rem }
 .sample-wallet>span:last-child { color:var(--muted);font-size:.75rem }
 .empty { padding:13px;border:1px dashed #9db6a1;border-radius:11px;color:var(--muted) }
+#pricing { margin-block-end:clamp(26px,5vw,52px);scroll-margin-top:14px }
+.pricing-grid { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px }
+.plan-card { min-width:0;padding:clamp(12px,1.8vw,20px);background:var(--paper);border:1px solid var(--line);border-radius:15px;box-shadow:0 3px 9px #19382309 }
+.plan-card-pro { border-color:#89ae92;background:#f7fbf6 }
+.plan-card h3 { margin:0 0 10px;font-size:1.16rem }
+.plan-prices { display:grid;gap:5px;padding-block:8px;border-block:1px solid var(--line) }
+.plan-prices p { display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;column-gap:8px;margin:0;color:var(--muted);font-size:.79rem }
+.plan-prices p>span:last-child { white-space:nowrap }
+.plan-prices del { margin-inline-end:3px }
+.plan-prices strong { color:var(--deep);font-size:1.27rem;font-variant-numeric:tabular-nums }
+.plan-card ul { margin:11px 0 0;padding-inline-start:18px;font-size:.83rem }
+.plan-card li+li { margin-block-start:4px }
+.plan-card li::marker { color:var(--green) }
+.pricing-note { margin:11px 0 0;color:var(--muted);font-size:.78rem }
 .site-footer { border-top:1px solid var(--line);color:var(--muted);background:#edf2eb;font-size:.78rem }
 .site-footer .container { min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:10px }
 .site-footer .brand { color:var(--ink);font-size:1rem }
+@media(max-width:1000px) {
+  .pricing-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
 @media(max-width:760px) {
   .dashboard-layout { grid-template-columns:1fr }
   .feature-preview { position:static }
 }
 @media(max-width:480px) {
   .container { width:calc(100% - 26px) }
+  .pricing-grid { grid-template-columns:1fr }
+  .header-link { padding-inline:6px;font-size:.77rem }
   .intro { margin-block:16px 23px }
   .feature-grid { grid-template-columns:repeat(2,minmax(0,1fr));gap:8px }
   .feature-card { min-height:87px;padding:9px }
