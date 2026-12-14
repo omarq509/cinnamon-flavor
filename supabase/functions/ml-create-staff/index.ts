@@ -43,6 +43,12 @@ Deno.serve(async (request: Request) => {
     if (identity.status === 401) return respond(401, "SIGN_IN_REQUIRED");
     if (!identity.ok || (await identity.json())?.role !== "owner") return respond(403, "OWNER_REQUIRED");
 
+    const access = await rpc("ml_dashboard_member", {p_slug: slug});
+    if (!access.ok) return respond(503, "SERVICE_UNAVAILABLE");
+    const dashboard = await access.json();
+    if (!Array.isArray(dashboard?.locked)) return respond(503, "SERVICE_UNAVAILABLE");
+    if (dashboard.locked.includes("staff-panel")) return respond(403, "ML_DASHBOARD_TOOL_LOCKED");
+
     const authHeaders = {apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json"};
     const create = await fetch(url + "/auth/v1/admin/users", {
       method: "POST", headers: authHeaders, body: JSON.stringify({email, password, email_confirm: true})
@@ -62,6 +68,7 @@ Deno.serve(async (request: Request) => {
     }
     if (failure?.message === "CF_STAFF_OWNER") return respond(409, "OWNER_ACCOUNT");
     if (failure?.message === "CF_STAFF_ACCOUNT") return respond(409, "ACCOUNT_UNAVAILABLE");
+    if (failure?.message === "ML_DASHBOARD_TOOL_LOCKED") return respond(403, "ML_DASHBOARD_TOOL_LOCKED");
     if (failure?.message === "CF_FORBIDDEN") return respond(403, "OWNER_REQUIRED");
     return respond(503, "CREATE_FAILED");
   } catch {
