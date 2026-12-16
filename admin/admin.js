@@ -603,17 +603,64 @@
     if(previewURL){URL.revokeObjectURL(previewURL);previewURL=null;}
     const file=$("product-image").files[0];if(file){previewURL=URL.createObjectURL(file);$("product-preview").src=previewURL;$("product-preview").hidden=false;$("remove-image").checked=false;}
   };
-  async function optimize(file){
-    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>15*1024*1024)throw Error("اختر صورة JPG أو PNG أو WebP بحجم لا يتجاوز 15 ميجابايت.");
-    const bitmap=await createImageBitmap(file);
-    try{
-      const ratio=Math.min(1,1000/Math.max(bitmap.width,bitmap.height));const canvas=document.createElement("canvas");
-      canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
-      canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
-      const result=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("تعذر تجهيز الصورة.")),"image/webp",.85));
-      if(result.type!=="image/webp"||result.size>2097152)throw Error("تعذر تجهيز الصورة بحجم مناسب.");
-      return result;
-    }finally{bitmap.close();}
+  async function decodeUploadImage(file) {
+    if (typeof createImageBitmap === "function") {
+      try { return await createImageBitmap(file); } catch { /* Try the image element decoder. */ }
+    }
+    const source = URL.createObjectURL(file);
+    try {
+      return await new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(Error("تعذّر قراءة الصورة. اختر صورة JPG أو PNG أو WebP سليمة."));
+        image.src = source;
+      });
+    } finally {
+      URL.revokeObjectURL(source);
+    }
+  }
+  async function optimize(file) {
+    const imageTypes = ["image/jpeg", "image/png", "image/webp"];
+    if ((!imageTypes.includes(file.type) && (file.type || !/\.(jpe?g|png|webp)$/i.test(file.name))) ||
+        file.size > 15 * 1024 * 1024) {
+      throw Error("اختر صورة JPG أو PNG أو WebP بحجم لا يتجاوز 15 ميجابايت.");
+    }
+    const maxBytes = 2 * 1024 * 1024;
+    const image = await decodeUploadImage(file);
+    try {
+      const width = image.naturalWidth || image.width;
+      const height = image.naturalHeight || image.height;
+      if (file.type === "image/webp" && Math.max(width, height) <= 1000 && file.size <= maxBytes) return file;
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+      if (!context) throw Error("تعذّر تجهيز الصورة في هذا المتصفح.");
+      let encodeWebP;
+      for (const { edge, quality } of [{ edge: 1000, quality: 85 }, { edge: 720, quality: 72 }]) {
+        const ratio = Math.min(1, edge / Math.max(width, height));
+        canvas.width = Math.max(1, Math.round(width * ratio));
+        canvas.height = Math.max(1, Math.round(height * ratio));
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        let result;
+        if (!encodeWebP) {
+          result = await new Promise(resolve => {
+            try { canvas.toBlob(resolve, "image/webp", quality / 100); } catch { resolve(null); }
+          });
+        }
+        if (result?.type !== "image/webp") {
+          try {
+            ({ encodeWebP } = await import("../vendor/webp/encode.js"));
+            const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+            result = await encodeWebP(pixels, quality);
+          } catch {
+            throw Error("تعذّر تحويل الصورة. أعد تحميل الصفحة وحاول مجددًا.");
+          }
+        }
+        if (result.size > 0 && result.size <= maxBytes) return result;
+      }
+      throw Error("حجم الصورة بعد الضغط يتجاوز الحد المسموح (2 ميجابايت).");
+    } finally {
+      image.close?.();
+    }
   }
   $("remove-product-offer").onclick = async () => {
     const product = editingProduct;
