@@ -1,0 +1,78 @@
+{
+  "source": "62ee98dded8ceba9e877de0a3726cbd917d504e7",
+  "pages": "e01adf866e12f8adadd5a3a255b057a626228482",
+  "preview": "f8a40501b58a040dae447c7eb635b720cbcc9e34",
+  "active": {
+    "platform-dashboard": [
+      [
+        {
+          "version_id": "b9bc3008-8b5c-42a7-9479-33d16ff258ab",
+          "percentage": 100
+        }
+      ],
+      {
+        "file-2.js": "86ae54951dfe9f99c2a1470e551f6509cd37d229d7db15677e8f8413f8945ad8",
+        "file-3.js": "b76f07639a1a716c99fdb26f4b55e639667a7a5950aa6757f92821f66f4de048",
+        "file-4.js": "67abe91898b1887d98a33a046147ad790ab6ee8b6941235a92f965e1e579429e",
+        "file-5.js": "d27f4691e095b6b9c097d768b652fe0a8d32b40dd5706b8a46871b9fd6ca90d1",
+        "worker.js": "28db3586bb20f1a8d475c4ca455d5bb29f18df797c4a7fb7f162a3638a9173f7",
+        "file-0.js": "f5164cc42db67354ad15744322b1029f00130a70b91b97fcd54ecbf597420b63",
+        "file-1.js": "3b55b6c7f7574951585964a15532103b54e9cf0b7e0bb283141fdaf143e95641"
+      },
+      []
+    ],
+    "landing": [
+      [
+        {
+          "version_id": "772f4965-92d5-4525-8740-d1a888518230",
+          "percentage": 100
+        }
+      ],
+      {
+        "worker.mjs": "f40dc74fccbbc487a470994b65206e5e1c2842b4802ad4025238bc23eba36d26"
+      },
+      []
+    ],
+    "shared-pilot": [
+      [
+        {
+          "version_id": "2fe2d661-f51b-48f8-abf0-4a977d672c5f",
+          "percentage": 100
+        }
+      ],
+      {
+        "worker.mjs": "3da3324b17384648b36d1c6b098b0d3ae3cae6387cf0eec6947d847f8ce8d701"
+      },
+      [
+        "SUPABASE_PUBLISHABLE_KEY",
+        "SUPABASE_URL"
+      ]
+    ],
+    "tenant-router": [
+      [
+        {
+          "version_id": "d766e1f5-f2aa-463a-bdb0-1a688f3446da",
+          "percentage": 100
+        }
+      ],
+      {
+        "worker.mjs": "0c9596ec341b0f40f7bfb618ea128d624f98ef812c5626d28ad4df28f78b46b6"
+      },
+      [
+        "MENULAK_STOREFRONT"
+      ]
+    ],
+    "preview-v3": [
+      [
+        {
+          "version_id": "89c7069c-7c04-4a77-bff8-27268691d79f",
+          "percentage": 100
+        }
+      ],
+      {
+        "worker.js": "b1e549a37b15cf212d83a6f36390728421774881fde2b36b340851002b11a733"
+      },
+      []
+    ]
+  }
+}
