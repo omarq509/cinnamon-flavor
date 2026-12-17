@@ -9,14 +9,14 @@ export default {async fetch(req){
  const headers={'Content-Security-Policy':policy,'Cache-Control':'no-store','X-Preview-Git':revision,'X-Robots-Tag':'noindex, nofollow, noarchive','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Type':mime.html};
  const reply=(body,status=200)=>new Response(req.method==='HEAD'?null:body,{headers,status});
  const gate=(err=false)=>{
-  headers['Content-Security-Policy']=policy.replace("form-action 'none'","form-action 'self'");
+  headers['Referrer-Policy']='same-origin';headers['Content-Security-Policy']=policy.replace("form-action 'none'","form-action 'self'");
   return reply('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دخول المعاينة</title><body style="background:#f6f3eb;color:#183f33;font:17px/1.8 system-ui;padding:8vw"><form autocomplete="off" method="post" style="max-width:380px;margin:auto;background:white;border-radius:24px;padding:28px"><b>منيو لك · '+version+'</b><h2>دخول المعاينة الخاصة</h2><label>رمز المعاينة فقط<input required name="access" type="password" autocomplete="off" dir="ltr" style="display:block;box-sizing:border-box;width:100%;padding:12px;border:1px solid #aaa;border-radius:9px"></label><p>'+(err?'الرمز غير صحيح. حاول مرة ثانية.':'لا تستخدم بيانات حسابك الحقيقي.')+'</p><button style="width:100%;padding:12px;background:#174232;color:white;font:inherit;border:0;border-radius:9px">دخول المعاينة</button></form></body></html>',err?403:401)
  };
  const restricted=path.startsWith('/admin/')||path.startsWith('/platform/');
  const page=path.endsWith('/')||path.endsWith('/index.html');
  const cookie='__Host-mlpreview';
  if(req.method==='POST'&&restricted&&page&&Object.hasOwn(files,path.endsWith('/')?path+'index.html':path)){
-   if(req.headers.get('Origin')!==url.origin||!req.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded')||Number(req.headers.get('Content-Length')||999)>256)return reply(null,403);
+   if(req.headers.get('Origin')!==url.origin||!req.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded')||Number(req.headers.get('Content-Length')||0)>256)return reply(null,403);
    const value=new URLSearchParams(await req.text()).get('access')||'';
    if(!/^[\w-]{24}$/.test(value)||await digest(value)!==verifier)return gate(true);
    headers['Set-Cookie']=cookie+'='+value+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800';
