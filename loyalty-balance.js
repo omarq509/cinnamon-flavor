@@ -63,7 +63,13 @@
     const hasBalance = balance !== null && remembered;
     const open = byId("quick-loyalty-open");
     const quickEnabled = settings.enabled && !settings.selfService;
-    open.hidden = false;
+    open.hidden = !CFSettings.enabled();
+    if (open.hidden) {
+      for (const id of ["quick-loyalty-dialog", "loyalty-dialog"]) {
+        const account = byId(id);
+        if (account?.open) account.close();
+      }
+    }
     open.setAttribute("aria-controls", settings.enabled && settings.selfService ? "loyalty-dialog" : "quick-loyalty-dialog");
     const hasProfile = Boolean(remembered?.phone && remembered?.name);
     byId("quick-loyalty-profile").hidden = !hasProfile || editing;
@@ -126,6 +132,7 @@
       report();
     }
     byId("quick-loyalty-open").addEventListener("click", () => {
+      if (!CFSettings.enabled()) return;
       if (CFLoyalty.shopperEnabled()) { CFLoyalty.openAccount(); return; }
       editing = false;
       fillForm();
@@ -179,6 +186,7 @@
       if (!CFLoyalty.settings().enabled) { balance = null; checkedAt = 0; report(); }
       render(); refresh();
     });
+    CFSettings.subscribe(render);
     CFSettings.englishNumbers.subscribe(render);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);

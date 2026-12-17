@@ -1,3 +1,17 @@
+const platformOrigin='https://admin.menulak.site';
+const issuer={"key_ops":["verify"],"ext":true,"kty":"EC","x":"rM8zxu489i-mSauwKSKG34LrVDozKmmWhfkQ_I-dPZo","y":"1Tspy24GClOi_l-YWXkcM5U04zoM-UXoY7IGKMoORnU","crv":"P-256"};
+const previewTargets={menu:'/',store:'/admin/',branch:'/b/admin/',orders:'/admin/?view=orders-panel',platform:'/platform/',releases:'/platform/releases/'};
+async function validPreviewPass(raw,initial=false){
+ try {
+  if(!/^\d{13}:[a-z]+:[a-f0-9-]{36}:[a-f0-9]{128}$/.test(raw))return null;
+  const [issued,target,nonce,hex]=raw.split(':'),age=Date.now()-Number(issued);
+  if(age< -5000||age>(initial?60000:1800000)||!Object.hasOwn(previewTargets,target))return null;
+  const key=await crypto.subtle.importKey('jwk',issuer,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+  const message='menulak-preview-v3|'+issued+':'+target+':'+nonce;
+  const ok=await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,Uint8Array.from(hex.match(/../g),v=>parseInt(v,16)),new TextEncoder().encode(message));
+  return ok?previewTargets[target]:null
+ }catch{return null}
+}
 const mime={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',svg:'image/svg+xml',woff:'font/woff',png:'image/png',webp:'image/webp'};
 const policy="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
 async function digest(value){
@@ -15,6 +29,14 @@ export default {async fetch(req){
  const restricted=path.startsWith('/admin/')||path.startsWith('/platform/');
  const page=path.endsWith('/')||path.endsWith('/index.html');
  const cookie='__Host-mlpreview';
+ if(path==='/session'&&req.method==='POST'){
+   if(url.origin!=='https://menulak-preview-v3.rgqr-42.workers.dev'||req.headers.get('origin')!==platformOrigin||!req.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')||Number(req.headers.get('content-length'))>512)return reply(null,403);
+   const value=new URLSearchParams(await req.text()).get('proof')||'';
+   const target=await validPreviewPass(value,true);
+   if(!target)return reply('انتهت صلاحية الرابط. افتح المعاينة مجددًا من لوحة منيو لك.',403);
+   headers['Set-Cookie']=cookie+'='+value+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=1800';
+   headers.Location=target;return reply(null,303)
+ }
  if(req.method==='POST'&&restricted&&page&&Object.hasOwn(files,path.endsWith('/')?path+'index.html':path)){
    if(req.headers.get('Origin')!==url.origin||!req.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded')||Number(req.headers.get('Content-Length')||0)>256)return reply(null,403);
    const value=new URLSearchParams(await req.text()).get('access')||'';
@@ -29,7 +51,7 @@ export default {async fetch(req){
  if(!Object.hasOwn(files,key))return reply('المسار غير متاح',404);
  if(restricted){
    const token=(req.headers.get('Cookie')||'').split(/; */).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
-   if(!token||await digest(token)!==verifier)return page?gate():reply(null,401)
+   if(!token||(await digest(token)!==verifier&&!await validPreviewPass(token)))return page?gate():reply(null,401)
  }
  headers['Content-Type']=mime[key.split('.').pop()];
  const raw=files[key];return reply(typeof raw==='string'?raw:Uint8Array.from(atob(raw.b64),c=>c.charCodeAt(0)))
