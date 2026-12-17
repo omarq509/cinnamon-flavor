@@ -1,8 +1,30 @@
-import {execFileSync} from "node:child_process";
-const git=(...args)=>execFileSync("git",args);
-const sha=git("rev-parse","HEAD").toString().trim();
-const read=(paths,encoding)=>Object.fromEntries(paths.map(p=>[p,git("show",sha+":"+p.slice(1)).toString(encoding)]));
-const files=read(["/index.html","/style.css","/menu-theme.js","/menu-data.js","/shared.js","/branding.js","/site-settings.js","/options.js","/orders-core.js","/orders-api.js","/loyalty.js","/loyalty-balance.js","/menu-growth.js","/menu-management.js","/premium.js","/feedback.js","/menu.js"],"utf8");
-const images=read(["/assets/fonts/NotoSansArabic-Regular.woff","/assets/fonts/NotoSansArabic-Bold.woff","/assets/images/brand-emblem.png","/assets/favicon.svg","/assets/images/logo.png","/assets/images/hero.webp","/assets/images/iced-coffee-day.webp","/assets/images/iced-americano.webp","/assets/images/caramel-latte.webp","/assets/images/iced-mocha.webp","/assets/images/hot-coffee-day.webp","/assets/images/latte.webp","/assets/images/espresso.webp","/assets/images/hot-chocolate.webp","/assets/images/waffle.webp","/assets/images/cinnamon-caramel.webp","/assets/images/cinnamon-tiramisu.webp","/assets/images/cinnamon-apple.webp","/assets/images/cinnamon-chocolate.webp"],"base64");
-const template="// Build with node .preview/worker.mjs > /tmp/preview.mjs in a clean Git checkout.\nconst sha=\"__GIT_SHA__\";\nconst allowed=new Set([\"/index.html\",\"/style.css\",\"/menu-theme.js\",\"/config.js\",\"/vendor/supabase.js\",\"/menu-data.js\",\"/shared.js\",\"/branding.js\",\"/site-settings.js\",\"/options.js\",\"/orders-core.js\",\"/orders-api.js\",\"/loyalty.js\",\"/loyalty-balance.js\",\"/menu-growth.js\",\"/menu-management.js\",\"/premium.js\",\"/feedback.js\",\"/checkout.js\",\"/menu.js\"]);\nconst types={html:\"text/html; charset=utf-8\",js:\"text/javascript; charset=utf-8\",css:\"text/css; charset=utf-8\",woff:\"font/woff\",woff2:\"font/woff2\",png:\"image/png\",webp:\"image/webp\",svg:\"image/svg+xml\",jpg:\"image/jpeg\"};\nconst policy=\"default-src 'none'; connect-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\";\nexport default {async fetch(request){\n  if(![\"GET\",\"HEAD\"].includes(request.method))return new Response(null,{status:405});\n  let path=new URL(request.url).pathname;\n  if(path===\"/\")path=\"/index.html\";\n  if(!allowed.has(path)&&!/^\\/assets\\/(?:images\\/|fonts\\/)?[\\w.-]+\\.(woff2?|png|webp|svg|jpg)$/.test(path))return new Response(null,{status:404});\n  const headers={\"Content-Type\":types[path.split(\".\").pop()],\"Content-Security-Policy\":policy,\"X-Robots-Tag\":\"noindex, nofollow\",\"Cache-Control\":\"no-store\",\"X-Preview-Git\":sha,\"X-Content-Type-Options\":\"nosniff\"};\n  let body;\n  if(path===\"/config.js\")body=\"window.CF_CONFIG={preview:true};\";\n  else if(path===\"/vendor/supabase.js\")body=\"// Offline\";\n  else if(path===\"/checkout.js\")body=\"window.CFCheckout={bind:()=>({updateDock(){},setEnabled(){},productAction(){return null}})};\";\n  else {\n    const src=Object.hasOwn(files,path)?new Response(files[path]):Object.hasOwn(images,path)?new Response(Uint8Array.from(atob(images[path]),x=>x.charCodeAt(0))):null;\n    if(!src)return new Response(\"Preview asset unavailable\",{status:502});\n    if(path===\"/index.html\")body=(await src.text())\n      .replace(/<meta http-equiv=\"Content-Security-Policy\"[^>]*>/,\"\")\n      .replace(/<div id=\"preview-banner\"[\\s\\S]*?<\\/div>/,'<div id=\"preview-banner\" class=\"wrap\" style=\"padding:10px;text-align:center;background:#244636;color:white;border-radius:14px;margin:12px auto\"><b>معاينة <bdi>v3</bdi></b> · للعرض فقط · بيانات تجريبية <small dir=\"ltr\">'+sha.slice(0,8)+'</small></div>')\n      .replace(\"</head>\",\"<style>#order-dock,#quick-loyalty-open,#feedback-open,#footer-whatsapp,.menulak-credit,.order-dialog:not(#product-details-dialog):not(#image-viewer){display:none!important}</style></head>\");\n    else if(path===\"/shared.js\")body=(await src.text()).replace(/const preview = .*?;/,\"const preview = true;\");\n    else body=src.body;\n  }\n  return new Response(request.method===\"HEAD\"?null:body,{headers});\n}};";
-process.stdout.write("const files="+JSON.stringify(files)+",images="+JSON.stringify(images)+";\n"+template.replace("__GIT_SHA__",sha));
+// PREVIEW_SHA and PREVIEW_HASH are build inputs. Deploy only to an isolated workers.dev script.
+import {readFileSync as read} from 'node:fs';
+const revision=process.env.PREVIEW_SHA,verifier=process.env.PREVIEW_HASH,version=process.env.PREVIEW_VERSION||'v3';
+if(!/^[a-f0-9]{40}$/.test(revision)||!/^[a-f0-9]{64}$/.test(verifier)||!/^v[0-9]+$/.test(version))throw Error('Invalid release inputs');
+const files={};
+function replace(s,from,to){if(!s.includes(from))throw Error('Check preview hook: '+from);return s.replace(from,to)}
+const sources=['index.html','track.html','admin/index.html','platform/index.html','site/index.html'];
+const overlay=p=>/^(platform|site)\//.test(p)?'.preview/'+p:p;
+for(const path of sources){
+ let html=read(overlay(path),'utf8').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/gi,'').replace(/<script[^>]+src="[^"]*(config|vendor\/supabase)\.js[^"]*"><\/script>/g,'').replace(/<div id="preview-banner"[\s\S]*?<\/div>/,'<div hidden id="preview-banner" style="display:none"></div>').replace('https://menulak.site/','/site/');
+ for(const match of html.matchAll(/(?:src|href)="([^"?]+\.(?:js|css))\b/g)){
+   const key=new URL(match[1],'https://preview.invalid/'+path).pathname;
+   files[key]=read(overlay(key.slice(1)),'utf8')
+ }
+ const privatePage=/^(admin|platform)/.test(path);
+ const banner='<div style="position:relative;z-index:10;text-align:center;padding:8px;background:#163d32;color:#fff;font:14px/1.7 system-ui;overflow-wrap:anywhere"><b id="lab-label">معاينة '+version+' · '+revision.slice(0,8)+'</b> · بيانات وهمية على هذا المتصفح فقط '+(privatePage?'<a style="color:white" href="/exit">قفل المعاينة</a>':' · استخدم بيانات وهمية فقط')+'</div>';
+ files['/'+path]=html.replace('<head>','<head><script src="/lab.js"></script>').replace(/<body[^>]*>/,m=>m+banner).replaceAll('autocomplete="current-password"','autocomplete="off"')
+}
+for(const p of Object.keys(files)){
+ if(!p.endsWith('.js')||p.startsWith('/vendor/')||p.startsWith('/site/')||p.startsWith('/platform/'))continue;
+ files[p]=files[p].replace(/\blocalStorage\b/g,'Lab.local').replace(/\bsessionStorage\b/g,'Lab.sessionStore')
+}
+files['/shared.js']=replace(files['/shared.js'],'config.preview === true && ["localhost", "127.0.0.1", "::1"].includes(location.hostname)','true');
+files['/admin/admin.js']=replace(files['/admin/admin.js'],'if(preview){\n    $("admin-preview-banner")','if(preview && Lab.demoLogin){showLogin()}else if(preview){\n    $("admin-preview-banner")');
+files['/menu-growth.js']=replace(files['/menu-growth.js'],'function previewSourceActive(code) {','function previewSourceActive(code) { if(tableNumber(code)&&!Lab.rights().tables)return false;');
+files['/lab.js']=read('.preview/runtime.js','utf8');
+for(const name of JSON.parse(read('.preview/assets.json','utf8')))files[name]={b64:read('.'+name).toString('base64')};
+const bundle=JSON.stringify(files);
+if(/sb_publishable_|shocujuravtryqqqtrkv|TRUNCATED|service_role/.test(bundle))throw Error('Rejected preview bundle');
+process.stdout.write('const revision="'+revision+'",version="'+version+'",verifier="'+verifier+'",files='+bundle+';\n'+read('.preview/server.mjs','utf8'));
