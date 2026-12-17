@@ -13,7 +13,7 @@ function change(name,edits){
 const literal=s=>JSON.stringify(s).slice(1,-1);
 change('file-0.js',[
  ["form-action 'self'","form-action 'self' https://menulak-preview-v3.rgqr-42.workers.dev"],
- ["package-access-1","platform-releases-2"],
+ ["package-access-1","platform-releases-3"],
  [literal('<button type="button" data-page="history">'),literal('<button type="button" data-page="releases" id="nav-releases" hidden><span class="nav-icon nav-history" aria-hidden="true"></span>إدارة الإصدارات</button><button type="button" data-page="history">')]
 ]);
 change('file-1.js',[

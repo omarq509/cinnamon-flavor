@@ -7,20 +7,20 @@
         if(busy||!data.admin)return;
         busy=true;
         message.textContent="جارٍ التحقق من صلاحية الدخول…";
-        try{
+        let stage="جلسة المدير";try{
           const token=(await client.auth.getSession()).data.session?.access_token;
           if(!token)throw Error();
-          const res=await fetch("/api/preview-pass",{method:"POST",redirect:"error",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({target})});
+          stage="اتصال اللوحة";const res=await window.fetch("/api/preview-pass",{method:"POST",redirect:"error",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({target})});
           if(!res.ok){message.textContent="تعذر الدخول للمعاينة · "+res.status+" · "+(({401:"حدّث جلسة الدخول",403:"تحقق من صلاحية المدير",502:"تعذر التحقق من المنصة",503:"تعذر تجهيز رابط الدخول",422:"تعذر التحقق من مصدر الطلب"})[res.status]||"حاول مرة أخرى");return}
-          const {proof}=await res.json();
+          stage="استجابة الخادم";const {proof}=await res.json();
           if(!proof)throw Error();
-          const form=n("form"),value=n("input");
+          stage="فتح الصفحة";const form=n("form"),value=n("input");
           form.action="https://menulak-preview-v3.rgqr-42.workers.dev/session";
           form.method="post";
           value.type="hidden";value.name="proof";value.value=proof;
           form.append(value);document.body.append(form);form.submit();form.remove();
           message.textContent="";
-        }catch{message.textContent="تعذر فتح المعاينة. تحقق من الاتصال ومن دخولك بحساب مدير المنصة ثم حاول مجددًا."}
+        }catch(err){message.textContent="تعذر فتح المعاينة · "+stage+" ("+err.name+")"}
         finally{busy=false}
       },style)
     }
