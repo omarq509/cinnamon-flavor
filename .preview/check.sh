@@ -10,3 +10,5 @@ for suite in audit flows; do
   sed "s|/tmp/lab.mjs|$work/lab.mjs|" ".preview/$suite.mjs" > "$work/$suite.mjs"
   node "$work/$suite.mjs"
 done
+
+node .preview/releases/test.mjs

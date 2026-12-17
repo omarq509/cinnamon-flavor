@@ -27,3 +27,21 @@ for(const path of ['/','/admin/','/b/','/b/admin/','/platform/','/site/','/track
  }
 }
 console.log('PASS gate, cross-site denial, no API, noindex, CSP, methods, script syntax and asset graph')
+const hub='/platform/releases/';
+assert.equal((await call(hub)).status,401);
+const html=await (await call(hub,{headers:{cookie}})).text();
+const app=html.match(/src="(app-[a-f0-9]+.js)"/)[1];
+assert.equal((await call(hub+app)).status,401);
+const code=await (await call(hub+app,{headers:{cookie}})).text();
+new vm.Script(code);
+const catalog=JSON.parse(code.split('\n')[0].slice(14,-1));
+for(const pkg of Object.values(catalog)){
+ const path=hub+pkg.digest+'/';
+ assert.equal((await call(path)).status,401);
+ const res=await call(path,{headers:{cookie}});
+ assert.equal(res.status,200);assert.equal(res.headers.get('cache-control'),'no-store');
+ assert((await res.text()).includes(pkg.digest));
+ new vm.Script(await (await call(path+'view.js',{headers:{cookie}})).text());
+}
+assert.equal((await call(hub+'unknown/view.js',{headers:{cookie}})).status,404);
+console.log('PASS protected release hub, both pinned views, cache policy and unknown version');

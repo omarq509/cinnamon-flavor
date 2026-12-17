@@ -29,6 +29,8 @@ files['/tracking.js']=replace(files['/tracking.js'],'const token = location.hash
 files['/lab.js']=read('.preview/runtime.js','utf8');
 for(const name of JSON.parse(read('.preview/assets.json','utf8')))files[name]={b64:read('.'+name).toString('base64')};
 files["/site/saudi-riyal.svg"]=read(".preview/site/saudi-riyal.svg","utf8");
+import {attach} from './releases/build.mjs';
+attach(files,revision);
 const bundle=JSON.stringify(files);
 if(/sb_publishable_|shocujuravtryqqqtrkv|TRUNCATED|service_role/.test(bundle))throw Error('Rejected preview bundle');
 process.stdout.write('const revision="'+revision+'",version="'+version+'",verifier="'+verifier+'",files='+bundle+';\n'+read('.preview/server.mjs','utf8'));

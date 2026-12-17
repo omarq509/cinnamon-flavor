@@ -24,7 +24,7 @@ export default {async fetch(req){
  }
  if(!['GET','HEAD'].includes(req.method))return reply(null,405);
  if(path==='/exit'){headers['Set-Cookie']=cookie+'=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0';headers.Location='/';return reply(null,303)}
- if(['/admin','/platform','/site','/b'].includes(path)){headers.Location=url.pathname+'/';return reply(null,302)}
+ if(['/admin','/platform','/site','/b','/platform/releases'].includes(path)){headers.Location=url.pathname+'/';return reply(null,302)}
  const key=path.endsWith('/')?path+'index.html':path;
  if(!Object.hasOwn(files,key))return reply('المسار غير متاح',404);
  if(restricted){
