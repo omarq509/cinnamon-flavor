@@ -1,5 +1,5 @@
 const platformOrigin='https://admin.menulak.site';
-const issuer={"key_ops":["verify"],"ext":true,"kty":"EC","x":"rM8zxu489i-mSauwKSKG34LrVDozKmmWhfkQ_I-dPZo","y":"1Tspy24GClOi_l-YWXkcM5U04zoM-UXoY7IGKMoORnU","crv":"P-256"};
+const issuer={"kty":"EC","key_ops":["verify"],"ext":true,"crv":"P-256","x":"T19pM-tRMR7-IK22dz9OYxNAbF0zED_B09eWQdaTBHM","y":"XnnmGF4jfC4STnSvTwP5XRZ9bN_NxnZZVvcdyNNvDhI"};
 const previewTargets={menu:'/',store:'/admin/',branch:'/b/admin/',orders:'/admin/?view=orders-panel',platform:'/platform/',releases:'/platform/releases/'};
 async function validPreviewPass(raw,initial=false){
  try {
