@@ -1,7 +1,7 @@
 async function previewPass(request,env) {
   const reply=(status,body={})=>Response.json(body,{status,headers:{"Cache-Control":"no-store"}});
   const origin="https://admin.menulak.site";
-  if(request.method!=="POST"||new URL(request.url).origin!==origin||request.headers.get("Origin")!==origin)return reply(403);
+  if(request.method!=="POST"||new URL(request.url).origin!==origin||request.headers.get("Origin")!==origin)return reply(422);
   const auth=request.headers.get("Authorization");
   if(!auth?.startsWith("Bearer "))return reply(401);
   try {
@@ -13,7 +13,8 @@ async function previewPass(request,env) {
       method:"POST",redirect:"error",headers:{Authorization:auth,apikey:cfg.supabaseKey,"Content-Type":"application/json"},
       body:JSON.stringify({p_from:date,p_to:date})
     });
-    if(!result.ok||(await result.json())?.admin!==true)return reply(403);
+    if(!result.ok)return reply(result.status===401?401:502);
+    if((await result.json())?.admin!==true)return reply(403);
     const payload=Date.now()+":"+target+":"+crypto.randomUUID();
     const key=await crypto.subtle.importKey("jwk",JSON.parse(env.PREVIEW_SIGNING_JWK),{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
     const sig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},key,new TextEncoder().encode("menulak-preview-v3|"+payload));
