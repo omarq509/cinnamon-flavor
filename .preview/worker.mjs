@@ -23,6 +23,9 @@ for(const p of Object.keys(files)){
 files['/shared.js']=replace(files['/shared.js'],'config.preview === true && ["localhost", "127.0.0.1", "::1"].includes(location.hostname)','true');
 files['/admin/admin.js']=replace(files['/admin/admin.js'],'if(preview){\n    $("admin-preview-banner")','if(preview && Lab.demoLogin){showLogin()}else if(preview){\n    $("admin-preview-banner")');
 files['/menu-growth.js']=replace(files['/menu-growth.js'],'function previewSourceActive(code) {','function previewSourceActive(code) { if(tableNumber(code)&&!Lab.rights().tables)return false;');
+files['/orders-api.js']=replace(files['/orders-api.js'],'const orders = localOrders();\n      const existing = orders.find(order => order.request_id === requestId);',
+  'if(!items.length||items.length>30||items.some(i=>!Number.isInteger(i.quantity)||i.quantity<1||i.quantity>20)||items.reduce((n,i)=>n+i.quantity,0)>50)throw Error("CF_ORDER_DETAILS");\n      const orders = localOrders();\n      const existing = orders.find(order => order.request_id === requestId);');
+files['/tracking.js']=replace(files['/tracking.js'],'const token = location.hash.slice(1);','const token = location.hash.slice(1)||CFOrders.previewOrders().find(o=>o.tracking_token)?.tracking_token;');
 files['/lab.js']=read('.preview/runtime.js','utf8');
 for(const name of JSON.parse(read('.preview/assets.json','utf8')))files[name]={b64:read('.'+name).toString('base64')};
 files["/site/saudi-riyal.svg"]=read(".preview/site/saudi-riyal.svg","utf8");

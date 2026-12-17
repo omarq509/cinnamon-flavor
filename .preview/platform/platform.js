@@ -476,6 +476,12 @@
     feedback.hidden = true;
     const submit = button(label, null, "primary", "submit");
     form.append(feedback, group("div", "actions", submit));
+    if(!["تطبيق الباقة","حفظ صلاحيات المربعات","تمت المراجعة"].includes(label)){
+      const fieldset=n("fieldset");fieldset.disabled=true;
+      fieldset.style.cssText="border:0;margin:0;padding:0;min-width:0;display:grid;gap:12px";
+      fieldset.append(...form.childNodes);form.append(fieldset,n("small","للعرض فقط · لا تتوفر محاكاة لهذا التغيير.","subtle"));
+      form.onsubmit=e=>e.preventDefault();return form;
+    }
     form.addEventListener("submit", async event => {
       event.preventDefault();
       if (busy) return;
@@ -875,13 +881,16 @@
         if (branch.active && !branch.is_default && !branch.independent && !store.legacy && usesSharedMenu(store)) {
           card.append(provisionBranch(store,branch));
         }
-        if (!branch.is_default) {
+        if (!branch.is_default && !branch.independent) {
           const form = group("form", "form");
           card.append(bindSave(form, branch.active ? "أرشفة الفرع" : "إعادة تشغيل الفرع", () => rpc("ml_change_store_branch", {
             p_store: store.id, p_branch: branch.id, p_active: !branch.active
           }), branch.active ? "تمت أرشفة الفرع وإيقاف روابطه." : "تم تشغيل الفرع."));
         }
         if (branch.active && result.access?.tables_enabled) {
+          card.append(link("إدارة رموز الطاولات",independentBranchUrl(store,branch,true)+"?view=table-qr-page"));
+        }
+        if (branch.active && !branch.independent && !branch.is_default && result.access?.tables_enabled) {
           const form = group("form", "form",
             input("رقم الطاولة", "table_number", "", {type: "number", min: "1", max: "999", required: true}));
           card.append(bindSave(form, "حفظ رمز الطاولة", () => rpc("ml_add_store_table", {
@@ -1116,7 +1125,7 @@
             ...(usesSharedMenu(store) ? [button("نسخ رابط لوحة التحكم", () => copy(adminLink(store)))] : [])));
         if (data.admin && !store.legacy) {
           content.append(group("div", "danger-actions",
-            button("حذف المنشأة", () => deleteStoreDialog(store), "danger")));
+            n("small","إنشاء المنشآت وحذفها وتغيير النطاقات مغلق في المعاينة.")));
         }
       }
     }
@@ -1218,9 +1227,9 @@
       else item.removeAttribute("aria-current");
     }
     $("nav-access").hidden = $("nav-requests").hidden = $("nav-feedback").hidden = !data.admin;
-    $("add-store").hidden = !data.admin;
+    $("add-store").hidden = true;
     const stockButton = $("template-stock");
-    stockButton.hidden = !data.admin;
+    stockButton.hidden = true;
     stockButton.disabled = !data.templateStock;
     stockButton.textContent = data.templateStock
       ? "نسخ القالب المتبقية: " + fmt.format(data.templateStock.available)
