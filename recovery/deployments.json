@@ -1,0 +1,41 @@
+{
+  "versions": {
+    "platform-dashboard": {
+      "version": "b9bc3008-8b5c-42a7-9479-33d16ff258ab",
+      "date": "2026-12-14T17:51:50.149723Z",
+      "bindings": []
+    },
+    "landing": {
+      "version": "772f4965-92d5-4525-8740-d1a888518230",
+      "date": "2026-12-14T17:31:52.303483Z",
+      "bindings": []
+    },
+    "tenant-router": {
+      "version": "d766e1f5-f2aa-463a-bdb0-1a688f3446da",
+      "date": "2026-12-08T02:25:17.975378Z",
+      "bindings": [
+        [
+          "service",
+          "MENULAK_STOREFRONT"
+        ]
+      ]
+    },
+    "shared-pilot": {
+      "version": "2fe2d661-f51b-48f8-abf0-4a977d672c5f",
+      "date": "2026-12-14T17:51:40.676297Z",
+      "bindings": [
+        [
+          "plain_text",
+          "SUPABASE_PUBLISHABLE_KEY"
+        ],
+        [
+          "plain_text",
+          "SUPABASE_URL"
+        ]
+      ]
+    }
+  },
+  "pages": "e01adf866e12f8adadd5a3a255b057a626228482",
+  "platformSource": "7f15b3bb07b080b64ec9d3600ad349a6e6d58176",
+  "landingSource": "39a21d351d6e24e5d8bd8c185f88d46ce77088cf"
+}

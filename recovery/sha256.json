@@ -1,0 +1,20 @@
+{
+  "platform-dashboard": {
+    "file-4.js": "67abe91898b1887d98a33a046147ad790ab6ee8b6941235a92f965e1e579429e",
+    "file-5.js": "d27f4691e095b6b9c097d768b652fe0a8d32b40dd5706b8a46871b9fd6ca90d1",
+    "worker.js": "28db3586bb20f1a8d475c4ca455d5bb29f18df797c4a7fb7f162a3638a9173f7",
+    "file-0.js": "f5164cc42db67354ad15744322b1029f00130a70b91b97fcd54ecbf597420b63",
+    "file-1.js": "3b55b6c7f7574951585964a15532103b54e9cf0b7e0bb283141fdaf143e95641",
+    "file-2.js": "86ae54951dfe9f99c2a1470e551f6509cd37d229d7db15677e8f8413f8945ad8",
+    "file-3.js": "b76f07639a1a716c99fdb26f4b55e639667a7a5950aa6757f92821f66f4de048"
+  },
+  "landing": {
+    "worker.mjs": "f40dc74fccbbc487a470994b65206e5e1c2842b4802ad4025238bc23eba36d26"
+  },
+  "tenant-router": {
+    "worker.mjs": "0c9596ec341b0f40f7bfb618ea128d624f98ef812c5626d28ad4df28f78b46b6"
+  },
+  "shared-pilot": {
+    "worker.mjs": "3da3324b17384648b36d1c6b098b0d3ae3cae6387cf0eec6947d847f8ce8d701"
+  }
+}

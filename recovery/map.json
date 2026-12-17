@@ -1,0 +1,205 @@
+{
+  "layers": {
+    "base": {
+      "/branding.js": "layers/base/branding.js",
+      "/checkout.js": "layers/base/checkout.js",
+      "/feedback.js": "layers/base/feedback.js",
+      "/index.html": "layers/base/index.html",
+      "/loyalty-balance.js": "layers/base/loyalty-balance.js",
+      "/loyalty.js": "layers/base/loyalty.js",
+      "/menu-data.js": "layers/base/menu-data.js",
+      "/menu-growth.js": "layers/base/menu-growth.js",
+      "/menu-management.js": "layers/base/menu-management.js",
+      "/menu.js": "layers/base/menu.js",
+      "/options.js": "layers/base/options.js",
+      "/orders-api.js": "layers/base/orders-api.js",
+      "/orders-core.js": "layers/base/orders-core.js",
+      "/premium.js": "layers/base/premium.js",
+      "/shared.js": "layers/base/shared.js",
+      "/site-settings.js": "layers/base/site-settings.js",
+      "/style.css": "layers/base/style.css",
+      "/track.html": "layers/base/track.html",
+      "/tracking.css": "layers/base/tracking.css",
+      "/tracking.js": "layers/base/tracking.js",
+      "/admin/admin.js": "layers/base/admin/admin.js",
+      "/admin/branding-admin.js": "layers/base/admin/branding-admin.js",
+      "/admin/campaigns-admin.js": "layers/base/admin/campaigns-admin.js",
+      "/admin/cashier-shifts.js": "layers/base/admin/cashier-shifts.js",
+      "/admin/cashier.js": "layers/base/admin/cashier.js",
+      "/admin/customers-admin.js": "layers/base/admin/customers-admin.js",
+      "/admin/dashboard.css": "layers/base/admin/dashboard.css",
+      "/admin/growth-admin.js": "layers/base/admin/growth-admin.js",
+      "/admin/index.html": "layers/base/admin/index.html",
+      "/admin/management-admin.js": "layers/base/admin/management-admin.js",
+      "/admin/options-admin.js": "layers/base/admin/options-admin.js",
+      "/admin/orders-admin.js": "layers/base/admin/orders-admin.js",
+      "/admin/premium-admin.js": "layers/base/admin/premium-admin.js",
+      "/admin/staff-permissions.js": "layers/base/admin/staff-permissions.js",
+      "/vendor/qrcode-generator.js": "layers/base/vendor/qrcode-generator.js",
+      "/vendor/supabase.js": "../vendor/supabase.js",
+      "/assets/favicon.svg": "layers/base/assets/favicon.svg",
+      "/assets/saudi-riyal.svg": "layers/base/assets/saudi-riyal.svg",
+      "/assets/fonts/NotoSansArabic-Regular.woff": {
+        "base64": "layers/base/assets/fonts/NotoSansArabic-Regular.woff/base64"
+      },
+      "/assets/fonts/NotoSansArabic-Bold.woff": {
+        "base64": "layers/base/assets/fonts/NotoSansArabic-Bold.woff/base64"
+      }
+    },
+    "v1": {
+      "/index.html": "layers/v1/index.html",
+      "/admin/index.html": "layers/v1/admin/index.html",
+      "/track.html": "layers/v1/track.html",
+      "/style.css": "layers/v1/style.css",
+      "/branding.js": "layers/v1/branding.js",
+      "/loyalty-balance.js": "layers/v1/loyalty-balance.js",
+      "/checkout.js": "layers/v1/checkout.js",
+      "/orders-api.js": "layers/v1/orders-api.js",
+      "/admin/admin.js": "layers/v1/admin/admin.js",
+      "/admin/branding-admin.js": "layers/v1/admin/branding-admin.js"
+    },
+    "qr": {
+      "/index.html": "layers/qr/index.html",
+      "/admin/index.html": "layers/qr/admin/index.html",
+      "/track.html": "layers/qr/track.html",
+      "/style.css": "layers/qr/style.css",
+      "/branding.js": "layers/v1/branding.js",
+      "/loyalty-balance.js": "layers/v1/loyalty-balance.js",
+      "/checkout.js": "layers/qr/checkout.js",
+      "/orders-api.js": "layers/v1/orders-api.js",
+      "/admin/admin.js": "layers/v1/admin/admin.js",
+      "/admin/branding-admin.js": "layers/v1/admin/branding-admin.js",
+      "/admin/growth-admin.js": "layers/qr/admin/growth-admin.js",
+      "/menu-growth.js": "layers/qr/menu-growth.js",
+      "/orders-core.js": "layers/qr/orders-core.js",
+      "/admin/orders-admin.js": "layers/qr/admin/orders-admin.js"
+    },
+    "ui": {
+      "/index.html": "layers/ui/index.html",
+      "/admin/index.html": "layers/ui/admin/index.html",
+      "/track.html": "layers/ui/track.html",
+      "/style.css": "layers/qr/style.css",
+      "/branding.js": "layers/v1/branding.js",
+      "/loyalty-balance.js": "layers/v1/loyalty-balance.js",
+      "/checkout.js": "layers/ui/checkout.js",
+      "/orders-api.js": "layers/v1/orders-api.js",
+      "/admin/admin.js": "layers/v1/admin/admin.js",
+      "/admin/branding-admin.js": "layers/v1/admin/branding-admin.js",
+      "/admin/growth-admin.js": "layers/qr/admin/growth-admin.js",
+      "/menu-growth.js": "layers/qr/menu-growth.js",
+      "/orders-core.js": "layers/qr/orders-core.js",
+      "/admin/orders-admin.js": "layers/ui/admin/orders-admin.js",
+      "/site-settings.js": "layers/ui/site-settings.js",
+      "/admin/premium-admin.js": "layers/ui/admin/premium-admin.js",
+      "/admin/dashboard.css": "layers/ui/admin/dashboard.css"
+    },
+    "branches": {
+      "legacy": {
+        "/orders-api.js": "layers/branches/legacy/orders-api.js",
+        "/admin/orders-admin.js": "layers/branches/legacy/admin/orders-admin.js",
+        "/checkout.js": "layers/branches/legacy/checkout.js",
+        "/menu-growth.js": "layers/branches/legacy/menu-growth.js",
+        "/index.html": "layers/branches/legacy/index.html",
+        "/admin/index.html": "layers/branches/legacy/admin/index.html"
+      },
+      "pinned": {
+        "/orders-api.js": "layers/branches/pinned/orders-api.js",
+        "/admin/orders-admin.js": "layers/branches/pinned/admin/orders-admin.js",
+        "/checkout.js": "layers/branches/pinned/checkout.js",
+        "/menu-growth.js": "layers/branches/pinned/menu-growth.js",
+        "/index.html": "layers/branches/pinned/index.html",
+        "/admin/index.html": "layers/branches/pinned/admin/index.html"
+      }
+    },
+    "tools": {
+      "legacy": {
+        "/branding.js": "layers/tools/legacy/branding.js",
+        "/admin/admin.js": "layers/tools/legacy/admin/admin.js",
+        "/admin/orders-admin.js": "layers/tools/legacy/admin/orders-admin.js",
+        "/admin/branding-admin.js": "layers/tools/legacy/admin/branding-admin.js",
+        "/admin/staff-permissions.js": "layers/tools/legacy/admin/staff-permissions.js",
+        "/admin/premium-admin.js": "layers/tools/legacy/admin/premium-admin.js",
+        "/style.css": "layers/tools/legacy/style.css",
+        "/index.html": "layers/tools/legacy/index.html",
+        "/admin/index.html": "layers/tools/legacy/admin/index.html"
+      },
+      "pinned": {
+        "/branding.js": "layers/tools/legacy/branding.js",
+        "/admin/admin.js": "layers/tools/pinned/admin/admin.js",
+        "/admin/orders-admin.js": "layers/tools/pinned/admin/orders-admin.js",
+        "/admin/branding-admin.js": "layers/tools/legacy/admin/branding-admin.js",
+        "/admin/staff-permissions.js": "layers/tools/legacy/admin/staff-permissions.js",
+        "/admin/premium-admin.js": "layers/tools/pinned/admin/premium-admin.js",
+        "/style.css": "layers/tools/pinned/style.css",
+        "/index.html": "layers/tools/pinned/index.html",
+        "/admin/index.html": "layers/tools/pinned/admin/index.html"
+      }
+    },
+    "workspaces": {
+      "legacy": {
+        "/shared.js": "layers/workspaces/legacy/shared.js",
+        "/branding.js": "layers/workspaces/legacy/branding.js",
+        "/orders-api.js": "layers/workspaces/legacy/orders-api.js",
+        "/menu-growth.js": "layers/workspaces/legacy/menu-growth.js",
+        "/tracking.js": "layers/workspaces/legacy/tracking.js",
+        "/tracking.css": "layers/workspaces/legacy/tracking.css",
+        "/admin/admin.js": "layers/workspaces/legacy/admin/admin.js",
+        "/admin/orders-admin.js": "layers/workspaces/legacy/admin/orders-admin.js",
+        "/admin/branding-admin.js": "layers/workspaces/legacy/admin/branding-admin.js",
+        "/admin/staff-permissions.js": "layers/workspaces/legacy/admin/staff-permissions.js",
+        "/admin/growth-admin.js": "layers/workspaces/legacy/admin/growth-admin.js",
+        "/index.html": "layers/workspaces/legacy/index.html",
+        "/admin/index.html": "layers/workspaces/legacy/admin/index.html",
+        "/track.html": "layers/workspaces/legacy/track.html"
+      },
+      "pinned": {
+        "/shared.js": "layers/workspaces/legacy/shared.js",
+        "/branding.js": "layers/workspaces/legacy/branding.js",
+        "/orders-api.js": "layers/workspaces/pinned/orders-api.js",
+        "/menu-growth.js": "layers/workspaces/pinned/menu-growth.js",
+        "/tracking.js": "layers/workspaces/legacy/tracking.js",
+        "/tracking.css": "layers/workspaces/legacy/tracking.css",
+        "/admin/admin.js": "layers/workspaces/pinned/admin/admin.js",
+        "/admin/orders-admin.js": "layers/workspaces/pinned/admin/orders-admin.js",
+        "/admin/branding-admin.js": "layers/workspaces/legacy/admin/branding-admin.js",
+        "/admin/staff-permissions.js": "layers/workspaces/legacy/admin/staff-permissions.js",
+        "/admin/growth-admin.js": "layers/workspaces/pinned/admin/growth-admin.js",
+        "/index.html": "layers/workspaces/pinned/index.html",
+        "/admin/index.html": "layers/workspaces/pinned/admin/index.html",
+        "/track.html": "layers/workspaces/pinned/track.html"
+      }
+    },
+    "verificationFiles": {
+      "/loyalty.js": "layers/verificationFiles/loyalty.js",
+      "/checkout.js": "layers/verificationFiles/checkout.js"
+    },
+    "staffFiles": {
+      "/admin/admin.js": "layers/staffFiles/admin/admin.js",
+      "/admin/orders-admin.js": "layers/staffFiles/admin/orders-admin.js"
+    },
+    "customFiles": {
+      "/admin/admin.js": "layers/customFiles/admin/admin.js",
+      "/admin/staff-permissions.js": "layers/customFiles/admin/staff-permissions.js",
+      "/admin/growth-admin.js": "layers/customFiles/admin/growth-admin.js",
+      "/admin/management-admin.js": "layers/customFiles/admin/management-admin.js",
+      "/style.css": "layers/customFiles/style.css"
+    },
+    "staffAdminShell": "layers/staffAdminShell.html",
+    "customMenuShell": "layers/customMenuShell.html",
+    "customAdminShell": "layers/customAdminShell.html"
+  },
+  "endings": {
+    "0": ";",
+    "1": ";",
+    "2": ";",
+    "3": ";\n",
+    "4": ";\n",
+    "5": ";\n"
+  },
+  "site": [
+    "/index.html",
+    "/styles.css",
+    "/app.js",
+    "/saudi-riyal.svg"
+  ]
+}

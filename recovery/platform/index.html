@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' __PROJECT_URL__ __PROJECT_WS__ https://*.menulak.site; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#13312b">
+  <meta name="robots" content="noindex">
+  <meta name="menulak-auto-domains" content="true">
+  <title>منيو لك | إدارة المنصة</title>
+  <link rel="stylesheet" href="platform.css?v=inbox-1">
+  <script defer src="../config.js"></script>
+  <script defer src="../vendor/supabase.js"></script>
+  <script defer src="../vendor/qrcode-generator.js"></script>
+  <script defer src="platform.js?v=package-access-1"></script>
+</head>
+<body>
+  <section id="auth" class="auth" hidden>
+    <div class="auth-brand">
+      <span class="brand-mark" aria-hidden="true">م</span>
+      <span class="brand-type">منيو لك</span>
+      <h1>إدارة المقاهي<br>والمطاعم</h1>
+    </div>
+    <div class="auth-entry">
+      <form id="login" class="form auth-form">
+        <div><h2 id="login-title">تسجيل الدخول</h2></div>
+        <label>البريد الإلكتروني<input name="email" type="email" autocomplete="username" dir="ltr" required></label>
+        <label>كلمة المرور<input name="password" type="password" autocomplete="current-password" dir="ltr" required></label>
+        <p id="login-message" class="notice" role="status" hidden></p>
+        <button id="login-submit" type="submit" class="button primary">دخول</button>
+        <button id="auth-switch" type="button" class="button text-button">إنشاء حساب منشأة</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="app" class="workspace" hidden>
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">م</span><div class="brand-type">منيو لك</div></div>
+      <nav id="navigation" aria-label="أقسام المنصة">
+        <button type="button" data-page="overview"><span class="nav-icon nav-overview" aria-hidden="true"></span>نظرة عامة</button>
+        <button type="button" data-page="stores"><span class="nav-icon nav-stores" aria-hidden="true"></span>المنشآت</button>
+        <button type="button" data-page="requests" id="nav-requests" hidden>الطلبات</button>
+        <button type="button" data-page="feedback" id="nav-feedback" hidden>الشكاوى والاقتراحات</button>
+        <button type="button" data-page="access" id="nav-access"><span class="nav-icon nav-access" aria-hidden="true"></span>الصلاحيات</button>
+        <button type="button" data-page="history"><span class="nav-icon nav-history" aria-hidden="true"></span>سجل النشاط</button>
+      </nav>
+      <div class="account">
+        <span id="account-role"></span><bdi id="account-email"></bdi>
+        <button id="sign-out" type="button" class="button sidebar-button">تسجيل الخروج</button>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <p id="breadcrumb"></p>
+        <div class="actions">
+          <button id="template-stock" class="button" type="button" hidden></button>
+          <button id="add-store" class="button primary" type="button" hidden>+ إضافة منشأة</button>
+        </div>
+      </header>
+      <div class="main-inner">
+        <p class="notice" id="status" role="status" hidden></p>
+        <div id="view"></div>
+      </div>
+    </main>
+  </div>
+
+  <main id="public-menu" class="menu-shell" hidden>
+    <header id="menu-brand" class="menu-brand" hidden>
+      <img id="menu-logo" alt="" hidden><h1 id="menu-name"></h1><p id="menu-contact" hidden></p>
+    </header>
+    <p id="menu-status" class="notice" role="status" hidden></p><div id="menu-catalog"></div>
+  </main>
+
+  <dialog id="dialog" class="modal" aria-labelledby="dialog-title">
+    <div class="modal-header"><h2 id="dialog-title"></h2><button id="close-dialog" type="button" class="button plain">إغلاق</button></div>
+    <div id="dialog-body"></div>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: __PROJECT_URL__; connect-src 'self' __PROJECT_URL__ __PROJECT_WS__; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#253722">
+<title>تتبّع طلبك | منيو لك</title>
+<link id="tracking-icon" rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?build=dashboard-expansion-1">
+<link rel="stylesheet" href="tracking.css?template=cinnamon-v1-workspaces1">
+<script defer src="config.js"></script>
+<script defer src="vendor/supabase.js"></script>
+<script defer src="shared.js?template=cinnamon-v1-workspaces1"></script>
+<script defer src="branding.js?template=cinnamon-v1-workspaces1&amp;brand=2"></script>
+<script defer src="site-settings.js?build=tracking-review-1"></script>
+<script defer src="orders-core.js?build=customer-pickup-1"></script>
+<script defer src="orders-api.js?template=cinnamon-v1-workspaces1"></script>
+<script defer src="tracking.js?template=cinnamon-v1-workspaces1"></script>
+</head>
+<body class="tracking-page">
+<header class="tracking-header">
+  <div class="wrap">
+    <a class="tracking-brand" href="./" data-tracking-menu>
+      <span class="mini-mark" id="tracking-brand-mark" aria-hidden="true"></span>
+      <img id="tracking-logo" class="brand-header-logo" alt="" hidden>
+      <span id="tracking-brand-name">منيو لك</span>
+    </a>
+  </div>
+</header>
+<main class="wrap tracking-shell">
+  <div class="tracking-board">
+    <section class="tracking-content" aria-labelledby="tracking-title" data-state="loading">
+      <div class="tracking-heading">
+        <h1 id="tracking-title">تتبّع طلبك</h1>
+        <p id="tracking-branch" class="tracking-feedback" hidden></p>
+        <p id="tracking-number" class="tracking-number" hidden></p>
+      </div>
+      <div class="tracking-state" role="status" aria-atomic="true">
+        <span class="tracking-state-icon" aria-hidden="true"></span>
+        <div>
+          <p id="tracking-status">جارٍ تحميل حالة الطلب…</p>
+          <p id="tracking-description"></p>
+        </div>
+      </div>
+      <ol class="tracking-timeline" id="tracking-steps" aria-label="مراحل الطلب" hidden>
+        <li data-step="new"><span class="tracking-step-dot" aria-hidden="true"></span><span>الاستلام</span></li>
+        <li data-step="preparing"><span class="tracking-step-dot" aria-hidden="true"></span><span>التجهيز</span></li>
+        <li data-step="ready"><span class="tracking-step-dot" aria-hidden="true"></span><span>جاهز</span></li>
+        <li data-step="delivered"><span class="tracking-step-dot" aria-hidden="true"></span><span>التسليم</span></li>
+      </ol>
+      <p id="tracking-error" class="error" role="alert" hidden></p>
+      <section class="tracking-review-panel" id="tracking-review-panel" aria-label="مشاركة وتقييم" hidden>
+        <div class="tracking-review-actions">
+          <a id="tracking-review-link" class="btn btn-primary" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1">قيّم الموقع</a>
+          <button type="button" id="tracking-share" class="btn btn-secondary">مشاركة مع صديق</button>
+        </div>
+        <p id="tracking-review-note">رابط التقييم غير متاح حاليًا.</p>
+        <p id="tracking-share-message" class="tracking-feedback" role="status" hidden></p>
+      </section>
+      <div class="tracking-controls">
+        <a href="./" data-tracking-menu class="btn btn-secondary">العودة للمنيو</a>
+        <button type="button" id="tracking-sound" class="btn btn-secondary" aria-pressed="false" hidden>تفعيل صوت التنبيه</button>
+        <button type="button" id="tracking-refresh" class="btn btn-secondary" hidden>تحديث الحالة</button>
+        <button type="button" id="tracking-copy" class="btn btn-secondary" hidden>نسخ رابط التتبّع</button>
+      </div>
+      <p id="tracking-copy-message" class="tracking-feedback" role="status" hidden></p>
+    </section>
+    <div class="tracking-brew" id="tracking-brew" data-stage="loading" aria-hidden="true">
+      <div class="brew-coffee-lane">
+        <span class="brew-label">V60</span>
+        <div class="brew-route"><i></i><i></i><i></i></div>
+        <div class="brew-serving"><i class="brew-cup-vapor"></i><i class="brew-cup"></i></div>
+        <div class="brew-traveler">
+          <div class="brew-kit">
+            <i class="brew-steam"></i>
+            <i class="brew-dripper"></i>
+            <i class="brew-pour"></i>
+            <i class="brew-server"><i class="brew-coffee"></i></i>
+          </div>
+        </div>
+      </div>
+      <div class="brew-oven-lane">
+        <span class="oven-label">الفرن</span>
+        <div class="oven-scene">
+          <div class="oven">
+            <span class="oven-knobs"><i></i><i></i><i></i></span>
+            <div class="oven-door">
+              <i class="oven-rack"></i>
+              <i class="oven-roll"></i>
+              <i class="oven-vapor"></i>
+            </div>
+          </div>
+          <div class="oven-serving">
+            <i class="serving-plate"></i>
+            <i class="oven-roll"></i>
+            <i class="oven-vapor"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>
