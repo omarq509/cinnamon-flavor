@@ -25,6 +25,7 @@ files['/admin/admin.js']=replace(files['/admin/admin.js'],'if(preview){\n    $("
 files['/menu-growth.js']=replace(files['/menu-growth.js'],'function previewSourceActive(code) {','function previewSourceActive(code) { if(tableNumber(code)&&!Lab.rights().tables)return false;');
 files['/lab.js']=read('.preview/runtime.js','utf8');
 for(const name of JSON.parse(read('.preview/assets.json','utf8')))files[name]={b64:read('.'+name).toString('base64')};
+files["/site/saudi-riyal.svg"]=read(".preview/site/saudi-riyal.svg","utf8");
 const bundle=JSON.stringify(files);
 if(/sb_publishable_|shocujuravtryqqqtrkv|TRUNCATED|service_role/.test(bundle))throw Error('Rejected preview bundle');
 process.stdout.write('const revision="'+revision+'",version="'+version+'",verifier="'+verifier+'",files='+bundle+';\n'+read('.preview/server.mjs','utf8'));
