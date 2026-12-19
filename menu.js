@@ -118,6 +118,7 @@
       b.addEventListener("click",()=>{selected=c.id;display();tabs.querySelector(".selected")?.scrollIntoView({block:"nearest",inline:"nearest"});if(location.hash!=="#"+encodeURIComponent(c.id))history.replaceState(null,"","#"+encodeURIComponent(c.id));});
       return b;
     }));
+    if(window.ml4iCatalog?.refresh){window.ml4iCatalog.refresh();return}
     heading.textContent=c.name;
     const products=data.products.filter(p=>p.category_id===selected);
     count.textContent=formatNumber.format(products.length)+" أصناف";
@@ -225,6 +226,8 @@
   CFSettings.offers.watch();
   CFSettings.englishNumbers.subscribe(display);
   CFSettings.englishNumbers.watch();
+  window.ml4iCatalog={data:()=>data,selected:()=>selected,card:productCard,original:()=>{const draw=window.ml4iCatalog.refresh;try{window.ml4iCatalog.refresh=null;display()}finally{window.ml4iCatalog.refresh=draw}}};
+  window.dispatchEvent(new Event('ml4ready'));
   display();
   const refreshTimedItems = () => { if (!document.hidden && temporalState() !== productState) display(); };
   document.addEventListener("visibilitychange", refreshTimedItems);

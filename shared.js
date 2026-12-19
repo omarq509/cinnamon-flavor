@@ -240,7 +240,7 @@
   const bar=make('div','');bar.className='ml4tools';
   const add=(label,url)=>{const a=make('a',label);a.href=url;a.className='ml4link';bar.append(a)};
   add('عرض المنيو', '/'+location.search);
-  if(slug==='omar-cafe'&&!cfg.tenant?.branchId){const {data}=await cf.client.rpc('p4h_access',{p_branch:null});if(['primary_owner','owner'].includes(data?.staff?.role)&&data.features?.customization&&data.staff.permissions.includes('menu_settings'))add('تخصيص المظهر','/appearance.html')}
+  if(slug==='omar-cafe'&&!cfg.tenant?.branchId){let version=0;const ownerLink=async()=>{const n=++version;bar.querySelector('a[href="/appearance.html"]')?.remove();if(dash.hidden)return;const {data}=await cf.client.rpc('p4h_access',{p_branch:null});if(n===version&&['primary_owner','owner'].includes(data?.staff?.role)&&data.features?.customization&&data.staff.permissions.includes('menu_settings'))add('تخصيص المظهر','/appearance.html')};new MutationObserver(ownerLink).observe(dash,{attributes:true,attributeFilter:['hidden']});ownerLink()}
   const q=make('input','');q.placeholder='بحث في أقسام اللوحة';q.type='search';
   const results=make('div','');q.oninput=()=>{results.replaceChildren();if(!q.value.trim())return;
    for(const b of [...dash.querySelectorAll('nav button, [data-panel], [role=tab]')].filter(b=>b.offsetWidth&&!b.disabled&&b.textContent.includes(q.value.trim())).slice(0,6)){
@@ -251,7 +251,7 @@
  const status=$('#tracking-status');
  if(status){
   const p=make('progress','');p.id='ml4progress';p.max=4;p.setAttribute('aria-label','حالة الطلب');
-  const show=()=>{let t=status.textContent;p.hidden=/ملغ|إلغاء|مرفوض/.test(t);p.value=/تم التسليم|تم الاستلام/.test(t)?4:/جاهز/.test(t)?3:/تحضير|إعداد/.test(t)?2:1};
+  const show=()=>{const stage=status.closest('.tracking-content')?.dataset.state;const step=({new:1,preparing:2,ready:3,delivered:4})[stage];p.hidden=!step;p.value=step||0};
   status.after(p);show();new MutationObserver(show).observe(status,{childList:true,subtree:true,characterData:true});return
  }
  const grid=$('#products');if(!grid)return;
@@ -272,15 +272,110 @@
   d.products=[...groups.values()].flat()
  }
 
- function render(){
-  const list=[...grid.children],query=input.value.trim().toLowerCase();
-  const price=e=>Number((e.querySelector('.price,.product-price')?.textContent||'').replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace('٫','.').match(/\d+(?:\.\d+)?/)?.[0]||0);
-  const view={custom:{order:sort.value},products:list.map(el=>({c:1,name:el.querySelector('h2')?.textContent||'',p:price(el),el}))};
-  orderMenuProducts(view);
-  view.products.forEach(({el:e},i)=>{e.style.order=i;e.style.display=e.textContent.toLowerCase().includes(query)?'':'none'});
-  msg.textContent=query&&!list.some(e=>!e.style.display)?'لا توجد نتائج':'';
+ // Derived from the pinned Omar Worker, synchronized with SQL menu_effective_price.
+// Prices are in riyals at this boundary.
+  function configuredOfferPrice(product) {
+    if (product.offer_price == null) return null;
+    const price = Number(product.offer_price);
+    return price >= 0 && price < Number(product.price) ? price : null;
+  }
+  function isSoldOut(product, now = Date.now()) {
+    return !!product.sold_out_until && Date.parse(product.sold_out_until) > now;
+  }
+  function individualOfferPrice(product, now) {
+    const price = configuredOfferPrice(product);
+    if (price === null) return null;
+    const local = new Date(now + 10800000);
+    const time = local.toISOString().slice(11,23)+'000';
+    const normalizeTime=s=>(s.length===5?s+':00':s).split('.')[0]+'.'+(s.split('.')[1]||'').padEnd(6,'0');
+    if (product.offer_start && product.offer_end) {
+      const start = normalizeTime(product.offer_start);
+      const end = normalizeTime(product.offer_end);
+      const overnight = start > end;
+      if (overnight && time < end) local.setUTCDate(local.getUTCDate() - 1);
+      if (start!==end && !(overnight ? time >= start || time < end : time >= start && time < end)) return null;
+    }
+    const day = local.toISOString().slice(0,10);
+    if (product.offer_from && day < product.offer_from || product.offer_through && day > product.offer_through) return null;
+    if (product.offer_days!=null && !product.offer_days.includes(local.getUTCDay() || 7)) return null;
+    return price;
+  }
+  function campaignOffer(product, now = Date.now()) {
+    const campaign = product.campaign;
+    if (!campaign || individualOfferPrice(product, now) !== null) return null;
+    const day = new Date(now + 10800000).toISOString().slice(0,10);
+    if(!Number.isInteger(campaign.discount_bps)||campaign.discount_bps<=0||campaign.discount_bps>10000)return null;
+    const price = campaignPrice(product.price, campaign.discount_bps);
+    return day >= campaign.starts_on && day <= campaign.ends_on && price < Number(product.price) ? campaign : null;
+  }
+  function campaignPrice(price, bps) {
+    return Math.round(Math.round(Number(price) * 100) * (10000 - bps) / 10000) / 100;
+  }
+  function offerPrice(product, now = Date.now()) {
+    const individual = individualOfferPrice(product, now);
+    if (individual !== null) return product.offer_limit && product.offer_remaining === 0 ? null : individual;
+    const campaign = campaignOffer(product, now);
+    return campaign ? campaignPrice(product.price, campaign.discount_bps) : null;
+  }
+const money=n=>{
+ const match=typeof n==='string'||typeof n==='number'?String(n).match(/^(\d+)(?:\.(\d{1,2})0*)?$/):null;
+ if(!match)throw Error('price');
+ const v=Number(match[1])*100+Number((match[2]||'').padEnd(2,'0'));
+ if(!Number.isSafeInteger(v)||v>2147483647)throw Error('price');
+ return v;
+};
+function normalize(rows,now=Date.now()){
+ const {categories,products,groups,overrides,stock,remaining,campaigns,bucket,url}=rows;
+ const rules=new Map(overrides.map(r=>[r.product+'/'+r.grp,r.choices]));
+ const byCategory=new Map(categories.filter(c=>!c.ml_archived&&c.visible).map(c=>[c.id,[]]));
+ for(const p of products){
+  const list=byCategory.get(p.category_id);
+  if(!list||p.ml_archived||!p.visible)continue;
+  const left=stock[p.id]?.remaining??null;
+  const balance=remaining[p.id]??p.offer_limit;
+  if(left!=null&&(!Number.isSafeInteger(left)||left<0))throw Error('invalid stock');
+  if(p.offer_limit!=null&&(!Number.isSafeInteger(p.offer_limit)||p.offer_limit<1||
+     !Number.isSafeInteger(balance)||balance<0||balance>p.offer_limit))throw Error('invalid offer inventory');
+  const special=offerPrice({...p,offer_remaining:balance,campaign:campaigns[p.id]},now);
+  const options=groups.filter(g=>g.visible&&p.option_group_ids?.includes(g.id)).map(g=>{
+   const choices=rules.get(p.id+'/'+g.id)??g.choices;
+   return {id:g.id,title:g.name,min:g.required?Math.max(1,g.min_select):g.min_select,max:g.max_select,required:g.required,
+    choices:choices.filter(c=>c.visible).map(c=>({id:c.id,name:c.name,selected:c.selected===true||c.default===true,paused:c.paused===true,extra_halalas:c.extra_halalas}))};
+  });
+  const photo=/^storage:[a-f0-9-]+\.webp$/.test(p.image)?url+'/storage/v1/object/public/'+bucket+'/'+p.image.slice(8):
+    /^local:[a-z0-9-]+\.webp$/.test(p.image)?'/assets/images/'+p.image.slice(6):null;
+  list.push({key:p.id,c:p.category_id,name:p.name,desc:p.note||'',name_en:p.name_en||'',photo,p:money(special??p.price),was:special===null?null:money(p.price),
+   showOffer:p.show_offer_remaining===true,offerLimit:p.offer_limit,offerLeft:special!==null&&p.offer_limit&&individualOfferPrice(p,now)!==null?(remaining[p.id]??p.offer_limit):null,left,
+   paused:isSoldOut(p,now)||left===0||options.some(g=>g.required&&g.choices.filter(c=>!c.paused).length<g.min),groups:options});
  }
- input.oninput=sort.onchange=render;new MutationObserver(render).observe(grid,{childList:true});render()
+ return categories.flatMap(c=>(byCategory.get(c.id)||[]).map(p=>({...p,section:c.name})));
+}
+
+ const tabs=$('#tabs'),title=$('#category-title'),count=$('#count');
+ input.placeholder='ابحث في المنيو';
+ const attach=()=>{
+  const ctx=window.ml4iCatalog;
+  if(!ctx||!tabs||!title||!count)return;
+  function render(){
+   const data=ctx.data(),selected=ctx.selected(),query=input.value.trim().toLowerCase();
+   const category=data.categories.find(x=>x.id===selected);
+   if(!category)return;
+   const raw=new Map(data.products.map(p=>[p.id,p]));
+   const rows=normalize({...data,groups:data.groups||[],overrides:[],stock:{},remaining:Object.fromEntries(data.products.map(p=>[p.id,p.offer_remaining])),campaigns:Object.fromEntries(data.products.map(p=>[p.id,p.campaign])),bucket:cfg.tenant?.imageBucket||'cf-menu-images',url:cfg.supabaseUrl});
+   const view={custom:{order:sort.value},products:rows.filter(p=>query?[p.name,p.name_en,p.desc,p.section].join(' ').toLowerCase().includes(query):p.c===selected)};
+   orderMenuProducts(view);
+   const cards=view.products.map(p=>{const card=ctx.card(raw.get(p.key));card.dataset.mlProduct=p.key;return card});
+   if(!cards.length)cards.push(make('p',query?'لا توجد نتائج':'لا توجد أصناف في هذا القسم'));
+   grid.replaceChildren(...cards);title.textContent=query?'نتائج البحث':category.name;
+   count.textContent=cf.formatNumber.format(view.products.length)+' أصناف';
+   grid.dataset.engine='rc3'
+  }
+  const refresh=()=>{try{render()}catch{delete grid.dataset.engine;ctx.original()}};
+  input.oninput=sort.onchange=refresh;tabs.addEventListener('click',()=>{input.value=''},true);
+  ctx.refresh=refresh;refresh()
+ };
+ if(window.ml4iCatalog)attach();else window.addEventListener('ml4ready',attach,{once:true})
+
 }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>activate().catch(()=>{}));else activate().catch(()=>{})
 })();
