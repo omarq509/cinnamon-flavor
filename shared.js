@@ -214,3 +214,73 @@
 
   window.CF = {normalizePhone,client,connected,preview,previewMenuKey,changePreviewMenu,make,imageUrl,priceNode,productPriceNode,offerPrice,configuredOfferPrice,campaignOffer,campaignPrice,isSoldOut,effectivePrice,discountRate,loadMenu,initialMenu,formatNumber,formatPrice,setEnglishNumbers,getError};
 })();
+
+;(()=>{async function activate(){
+ const cfg=window.CF_CONFIG,slug=location.hostname.split('.')[0],cf=window.CF;
+ if(!cf||!cfg||location.hostname!==slug+'.menulak.site'||(cfg.tenant?cfg.tenant.slug!==slug:slug!=='cinnamon-flavor'))return;
+ const r=await fetch(cfg.supabaseUrl+'/rest/v1/rpc/ml4i_runtime',{method:'POST',headers:{apikey:cfg.supabaseKey,'Content-Type':'application/json'},body:JSON.stringify({p_slug:slug}),credentials:'omit',cache:'no-store'});
+ if(!r.ok)return;
+ const state=await r.json();
+ if(state?.slug!==slug||state.engine!=='rc3')return;
+ const $=s=>document.querySelector(s),make=(tag,txt)=>{const el=document.createElement(tag);el.textContent=txt;return el};
+ const root=document.documentElement;root.dataset.menulak='4-RC3';root.dataset.mlTheme=state.theme;
+ const style=make('style',`
+ .ml4tools{display:flex;align-items:center;gap:10px;margin:14px auto;flex-wrap:wrap;font:inherit}
+ .ml4tools input,.ml4tools select,.ml4link{font:inherit;padding:10px 14px;border:1px solid #8886;border-radius:14px;color:inherit;background:transparent;text-decoration:none}
+ .ml4tools input{flex:1;min-width:130px}
+ [data-ml-theme=luxury] body:not(:has(#dashboard)){background:#f6f3ea;color:#18382e}
+ [data-ml-theme=luxury] #products{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:16px}
+ [data-ml-theme=luxury] #products .card{border-radius:22px;background:#fff;color:#18382e;box-shadow:0 6px 22px #17382a12;overflow:hidden;flex-direction:column}
+ [data-ml-theme=luxury] #products .product-photo{width:100%;aspect-ratio:5/3;height:auto}
+ [data-ml-theme=cinnamon] #products .card{border-radius:16px;border:1px solid #99886c44}
+ #ml4progress{width:100%;accent-color:#22664e;height:10px}
+ `);document.head.append(style);
+ const dash=$('#dashboard');
+ if(dash){
+  const bar=make('div','');bar.className='ml4tools';
+  const add=(label,url)=>{const a=make('a',label);a.href=url;a.className='ml4link';bar.append(a)};
+  add('عرض المنيو', '/'+location.search);
+  if(slug==='omar-cafe'&&!cfg.tenant?.branchId){const {data}=await cf.client.rpc('p4h_access',{p_branch:null});if(['primary_owner','owner'].includes(data?.staff?.role)&&data.features?.customization&&data.staff.permissions.includes('menu_settings'))add('تخصيص المظهر','/appearance.html')}
+  const q=make('input','');q.placeholder='بحث في أقسام اللوحة';q.type='search';
+  const results=make('div','');q.oninput=()=>{results.replaceChildren();if(!q.value.trim())return;
+   for(const b of [...dash.querySelectorAll('nav button, [data-panel], [role=tab]')].filter(b=>b.offsetWidth&&!b.disabled&&b.textContent.includes(q.value.trim())).slice(0,6)){
+    const a=make('button',b.textContent.trim());a.type='button';a.className='ml4link';a.onclick=()=>{results.replaceChildren();q.value='';b.click()};results.append(a)
+   }};
+  bar.append(q,results);dash.prepend(bar);return
+ }
+ const status=$('#tracking-status');
+ if(status){
+  const p=make('progress','');p.id='ml4progress';p.max=4;p.setAttribute('aria-label','حالة الطلب');
+  const show=()=>{let t=status.textContent;p.hidden=/ملغ|إلغاء|مرفوض/.test(t);p.value=/تم التسليم|تم الاستلام/.test(t)?4:/جاهز/.test(t)?3:/تحضير|إعداد/.test(t)?2:1};
+  status.after(p);show();new MutationObserver(show).observe(status,{childList:true,subtree:true,characterData:true});return
+ }
+ const grid=$('#products');if(!grid)return;
+ const bar=make('div',''),input=make('input',''),sort=make('select','');bar.className='ml4tools';
+ input.placeholder='ابحث في القسم';input.type='search';sort.setAttribute('aria-label','ترتيب الأصناف');
+ for(const [k,v] of Object.entries({catalog:'ترتيب المنشأة',name:'الاسم',low:'الأقل سعرًا',high:'الأعلى سعرًا'}))sort.add(new Option(v,k));
+ const msg=make('small','');bar.append(input,sort,msg);grid.before(bar);
+ const frame=()=>false; const orderMenuProducts=d=>{
+  const order=frame()?new URLSearchParams(location.search).get('sort'):d.custom?.order
+  if(!['name','low','high'].includes(order))return
+  const collator=new Intl.Collator('ar',{numeric:true})
+  const groups=new Map()
+  for(const p of d.products){
+   if(!groups.has(p.c))groups.set(p.c,[])
+   groups.get(p.c).push(p)
+  }
+  for(const rows of groups.values())rows.sort((a,b)=>order==='name'?collator.compare(a.name,b.name):order==='low'?a.p-b.p:b.p-a.p)
+  d.products=[...groups.values()].flat()
+ }
+
+ function render(){
+  const list=[...grid.children],query=input.value.trim().toLowerCase();
+  const price=e=>Number((e.querySelector('.price,.product-price')?.textContent||'').replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace('٫','.').match(/\d+(?:\.\d+)?/)?.[0]||0);
+  const view={custom:{order:sort.value},products:list.map(el=>({c:1,name:el.querySelector('h2')?.textContent||'',p:price(el),el}))};
+  orderMenuProducts(view);
+  view.products.forEach(({el:e},i)=>{e.style.order=i;e.style.display=e.textContent.toLowerCase().includes(query)?'':'none'});
+  msg.textContent=query&&!list.some(e=>!e.style.display)?'لا توجد نتائج':'';
+ }
+ input.oninput=sort.onchange=render;new MutationObserver(render).observe(grid,{childList:true});render()
+}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>activate().catch(()=>{}));else activate().catch(()=>{})
+})();
